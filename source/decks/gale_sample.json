@@ -1,0 +1,44 @@
+{
+  "name": "Gale sample",
+  "legend": "Gale - Legend",
+  "champion": "Gale - Champion",
+  "main": {
+    "Chaos Recruit": 2,
+    "Mind Surge": 2,
+    "Chaos Blade": 2,
+    "Mind Recruit": 2,
+    "Chaos Martyr": 2,
+    "Chaos Soldier": 2,
+    "Mind Blade": 2,
+    "Mind Bolt": 2,
+    "Chaos Insight": 2,
+    "Chaos Bolt": 2,
+    "Chaos Raider": 2,
+    "Mind Insight": 1,
+    "Chaos Surge": 1,
+    "Mind Martyr": 1,
+    "Mind Raider": 1,
+    "Mind Soldier": 1,
+    "Gale - Signature Trick": 1,
+    "Mind Scout": 1,
+    "Mind Guardian": 1,
+    "Chaos Scout": 1,
+    "Tide - Champion": 1,
+    "Ruin": 1,
+    "Chaos Guardian": 1,
+    "Chaos Veteran": 1,
+    "Chaos Colossus": 1,
+    "Gale - Champion": 1,
+    "Mind Veteran": 1,
+    "Mind Colossus": 1
+  },
+  "runes": {
+    "Chaos Rune": 6,
+    "Mind Rune": 6
+  },
+  "battlefields": [
+    "Glass Lake",
+    "Sunken Ruins",
+    "Old Forge"
+  ]
+}

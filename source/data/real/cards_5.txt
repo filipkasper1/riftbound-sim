@@ -1,0 +1,42 @@
+Warwick - Hunter~Unit~Body~6~1~5~Champion~Dog|Warwick|Zaun~I enter ready. / When I attack, kill all damaged enemy units here.~0
+Watchful Curator~Unit~Calm~3~1~4~~Piltover~Your gear have [Deflect].~0
+Watchful Sentry~Unit~Mind~2~0~1~~Freljord~[Deathknell] — Draw 1.~0
+Whirling Twirligig~Gear~Fury~4~1~0~~~{T}: Play a Gold gear token exhausted. / Kill a friendly gear, {T}: Play a 1 Might Recruit unit token. / Kill a friendly unit, {T}: Play a 3 Might Mech unit token.~0
+Whirlwind~Spell~Chaos~4~1~0~~~Starting with the next player, each player may return a unit to its owner's hand.~0
+Whiteflame Protector~Unit~Calm~8~2~8~~Dragon|Mount Targon~When you play me, give a unit +8 Might this turn.~0
+Wielder of Water~Unit~Calm~3~0~2~~Ionia~While I'm attacking or defending alone, I have +2 Might.~0
+Wild Claw~Spell~Body~7~1~0~~~Look at the top 5 cards of your Main Deck. You may banish a unit or gear from among them and play it, reducing its Energy cost by :rb_energy_5:. Recycle the rest. Then you may do this: Empower it.~0
+Wildclaw Shaman~Unit~Body~4~0~3~~Freljord~When you play me, you may spend a buff to buff me and ready me.~0
+Wily Newtfish~Unit~Body~4~0~4~~Bilgewater~If you've gained XP this turn, I have +1 Might and [Ganking].~0
+Wind Wall~Spell~Calm~3~2~0~~~[Reaction] / Counter a spell.~0
+Wind and Ghosts~Spell~Chaos~3~1~0~~~[Action] / Choose a unit at a battlefield. If it has 3 Might or less, banish it. Otherwise, return it to its owner's hand.~0
+Windsinger~Unit~Chaos~2~0~1~~Ionia~Hidden / When you play me, you may return another unit at a battlefield with 3 Might or less to its owner's hand.~0
+Windswept Hillock~Battlefield~~0~0~0~~~Units here have [Ganking].~0
+Wizened Elder~Unit~Calm~4~0~4~~Ionia~While I'm buffed, I have an additional +1 Might.~0
+World Atlas~Gear~Mind~3~0~0~~Equipment~[Equip] {Mind} / +2 Might When I hold, play two Gold gear tokens exhausted.~0
+Wraith of Echoes~Unit~Mind~6~1~5~~Spirit|Shadow Isles~The first time a friendly unit dies each turn, draw 1.~0
+Wrath of the Freljord~Unit~Body~9~0~7~~Freljord|Spirit~I enter ready. / [Shield 3]~0
+Wuju Apprentice~Unit~Calm~2~0~2~~Ionia~[Hunt] / [Level 6][>] When you play me, draw 1.~0
+Xerath - Freed~Unit~Fury~5~0~5~Champion~Shurima|Xerath~{Fury}, {T}: Deal 3 to a unit. Use this ability only while I'm at a battlefield.~0
+Xin Zhao - Vigilant~Unit~Order~3~1~4~Champion~Demacia|Xin Zhao~[Tank] / I enter ready if you have two or more other units in your base.~0
+Yasuo - Remorseful~Unit~Calm~6~2~6~Champion~Yasuo|Ionia~When I attack, deal damage equal to my Might to an enemy unit here.~0
+Yasuo - Unforgiven~Legend~Calm|Chaos~0~0~0~~Yasuo~:rb_energy_2:, {T}: Move a friendly unit to or from your base.~0
+Yasuo - Windrider~Unit~Chaos~5~1~4~Champion~Yasuo|Ionia~[Ganking] / The third time I move in a turn, you score 1 point.~0
+Yeti Brawler~Unit~Fury~6~0~6~~Noxus~When I conquer, if you assigned 3 or more excess damage, play two Gold gear tokens exhausted.~0
+Yone - Blademaster~Unit~Body~5~1~5~Champion~Yone|Ionia|Demon~[Weaponmaster] / When I conquer a battlefield that was uncontrolled, deal damage equal to my Might to an enemy unit in a base.~0
+Yordle Explorer~Unit~Body~4~0~4~~Yordle|Bandle City~When you play a card with Power cost {Rainbow}{Rainbow} or more, draw 1.~0
+Yuumi - Magical Cat~Unit~Calm~3~1~1~Champion~Fae|Cat|Bandle City|Yuumi~When I attack or defend, give one of your other units here +3 Might and [Tank] this turn.~0
+Zaun Punk~Unit~Order~3~0~3~~Zaun~You may kill a friendly gear as an additional cost to play me. / When you play me, if you paid the additional cost, kill a gear.~0
+Zaun Warrens~Battlefield~~0~0~0~~~When you conquer here, discard 1, then draw 1.~0
+Zaunite Bouncer~Unit~Chaos~4~2~2~~Zaun~When you play me, return another unit at a battlefield to its owner's hand.~0
+Zed - From the Shadows~Unit~Fury~4~1~4~Champion~Ionia|Zed~You may discard 1 as an additional cost to play me. / When you play me, if you paid the additional cost, play a 0 Might Shadow Clone unit token.~0
+Zed - Master of Shadows~Legend~Fury|Chaos~0~0~0~~Zed~When you banish a card you own, empower me. / [Action][>] Disempower me, {T}: Discard 1, then draw 1.~0
+Zed - Without a Sound~Unit~Chaos~5~0~5~Champion~Ionia|Zed~When I conquer, play a 0 Might Shadow Clone unit token to your base. / [Action][>] :rb_energy_1:{Chaos}: Move me and a Shadow Clone you control to each other's locations.~0
+Zenith Blade~Spell~Calm|Order~3~2~0~Signature~Leona~[Action] / Stun an enemy unit at a battlefield. You may move a friendly unit to that enemy unit's battlefield.~0
+Zephyr Sage~Unit~Calm~6~1~6~~Ionia|Bird~[Shield]~0
+Zero Point Inflection~Gear~Mind~9~2~0~~~When you play a card, draw 2. / When you draw 1 or more cards with 9 or more other cards in your hand, discard your hand, kill this, and choose an opponent. They score 1 point.~0
+Zhonya's Hourglass~Gear~Calm~2~0~0~~~[Hidden] / The next time a friendly unit would die, kill this instead. Recall that unit exhausted.~1
+Ziggs - Explosive~Unit~Chaos~4~0~4~Champion~Ziggs|Zaun|Yordle~:rb_energy_1:, {T}: Play a Bomb gear token to a battlefield. / When I defend, you may kill a friendly gear to give me +2 Might this turn.~0
+Ziggs - Hexplosives Expert~Legend~Fury|Chaos~0~0~0~~Ziggs~:rb_energy_1:{Rainbow}, {T}: Play a Bomb gear token to a battlefield.~0
+Ziggs - Short-Fused~Unit~Fury~5~1~5~Champion~Ziggs|Zaun|Yordle~When you play me, play a Bomb gear token to a battlefield. / Abilities of friendly gear deal 1 Bonus Damage.~0
+Zilean - Time Mage~Unit~Mind~5~1~5~Champion~Icathia|Zilean~Once each turn, if you would play a token unit while I'm at a battlefield, you may play that token and an additional copy of it instead.~0

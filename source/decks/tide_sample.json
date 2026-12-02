@@ -1,0 +1,43 @@
+{
+  "name": "Tide sample",
+  "legend": "Tide - Legend",
+  "champion": "Tide - Champion",
+  "main": {
+    "Mind Recruit": 2,
+    "Calm Surge": 2,
+    "Tide - Signature Trick": 2,
+    "Daze": 2,
+    "Calm Martyr": 2,
+    "Calm Bolt": 2,
+    "Mind Surge": 2,
+    "Calm Blade": 2,
+    "Mind Martyr": 2,
+    "Calm Scout": 2,
+    "Calm Recruit": 2,
+    "Calm Guardian": 2,
+    "Calm Soldier": 1,
+    "Mind Bolt": 1,
+    "Mind Soldier": 1,
+    "Mind Raider": 1,
+    "Mind Blade": 1,
+    "Calm Insight": 1,
+    "Calm Raider": 1,
+    "Mind Scout": 1,
+    "Tide - Champion": 1,
+    "Mind Guardian": 1,
+    "Calm Veteran": 1,
+    "Mind Insight": 1,
+    "Calm Colossus": 1,
+    "Mind Colossus": 1,
+    "Mind Veteran": 1
+  },
+  "runes": {
+    "Calm Rune": 6,
+    "Mind Rune": 6
+  },
+  "battlefields": [
+    "Old Forge",
+    "Quiet Grove",
+    "Glass Lake"
+  ]
+}

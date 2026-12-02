@@ -1,0 +1,253 @@
+Dune Drake~Unit~Body~5~0~5~~Dragon|Shurima~When I attack, give me +2 Might this turn if there is a ready enemy unit here.~0
+Dune Surfer~Unit~Fury~3~0~3~~Shurima~You ignore [Tank] while assigning combat damage here.~0
+Dunebreaker~Unit~Fury~7~1~7~~The Void~If you have two or fewer cards in your hand, I enter ready. / When I hold, draw 2.~0
+Durand Memorial~Battlefield~~0~0~0~~~When you defend here, choose a unit you control here. Give it [Tank] this combat.~0
+Dusk Rose Lab~Battlefield~~0~0~0~~~At the start of your Beginning Phase, you may kill a unit you control here to draw 1.~0
+Eager Apprentice~Unit~Mind~3~0~3~~Piltover~While I'm at a battlefield, the Energy costs for spells you play is reduced by :rb_energy_1:, to a minimum of :rb_energy_1:.~0
+Eager Drakehound~Unit~Fury~3~1~3~~Dog|Dragon|Noxus~I enter ready.~0
+Eclipse~Spell~Mind~3~0~0~~~[Reaction] / Give a unit -4 Might this turn. / [Predict].~0
+Eclipse Dragon~Unit~Fury~8~0~8~~Dragon|Mount Targon~[Accelerate] / When I move, if you control 4 or fewer runes, draw 1.~0
+Eclipse Herald~Unit~Calm~7~1~7~~Bird|Mount Targon~When you stun an enemy unit, ready me and give me +1 Might this turn.~0
+Edge of Night~Gear~Chaos~3~0~0~~Equipment~[Hidden] / When you play this from face down, attach it to a unit you control here. / [Equip] {Chaos}~0
+Ekko - Boy Who Shattered Time~Legend~Fury|Mind~0~0~0~~Ekko~[Empower] — :rb_energy_1:, {T} / Disempower me, {T}: Reduce the cost of the next unit you play this turn by :rb_energy_2:{Rainbow} and give it "Kill me at end of turn."~0
+Ekko - Ingenious~Unit~Mind~3~0~4~Champion~Ekko|Zaun~As an additional cost to play me, return a friendly unit to its owner's hand. / [Ganking]~0
+Ekko - Recurrent~Unit~Mind~5~1~5~Champion~Ekko|Zaun~[Accelerate] / [Deathknell] — Recycle me to ready your runes.~1
+Ekko - Revolutionary~Unit~Fury~5~1~4~Champion~Ekko|Zaun~I enter ready. / [Assault] / [Action][>] Discard 1, :rb_energy_1:{Fury}: Banish me, then play me to your base, ignoring my cost.~0
+Elder Dragon~Unit~Body~12~4~10~~Dragon|Demacia~Any amount of your damage is enough to kill enemy units. / When you play me, choose up to one enemy unit at each location. Deal 1 to them.~0
+Elnuk Herd~Unit~Body~6~0~5~~Freljord~[Hidden] / When you play me, give another friendly unit +3 Might this turn, then recycle me if I was played from face down.~0
+Ember Monk~Unit~Chaos~4~0~4~~Bandle City~When you play a card from [Hidden], give me +2 Might this turn.~0
+Eminent Benefactor~Unit~Order~6~0~5~~Piltover~When I hold, play two Gold gear tokens exhausted.~0
+Emperor's Dais~Battlefield~~0~0~0~~~When you conquer here, you may pay :rb_energy_1: and return a unit you control here to its owner's hand. If you do, play a 2 Might Sand Soldier unit token here.~1
+Emperor's Divide~Spell~Calm~2~0~0~~~[Hidden] / [Action] / Move any number of friendly units at a battlefield to their base.~0
+En Garde~Spell~Calm~1~0~0~~~[Reaction] / Give a friendly unit +1 Might this turn, then an additional +1 Might this turn if it is the only unit you control there.~0
+Encore~Spell~Mind|Order~3~1~0~Signature~Seraphine~Choose two —Deal 2 to a unit.Play two 1 Might Recruit unit tokens.Give up to two units each +1 Might this turn.Look at the top 2 cards of your Main Deck, draw 1 and recycle the other.~0
+Endless Riches~Gear~Fury~5~1~0~~~When you play this, banish your hand and trash, then [Burn 7]. / Skip your Draw Phase. / You may play cards from your trash. / If a card would go to your trash from anywhere other than your Main Deck, banish it instead.~0
+Energy Conduit~Gear~Mind~3~0~0~~~{T}: [Reaction] — [Add] :rb_energy_1:.~0
+Enthralling Protector~Unit~Order~2~0~2~~Fae|Ionia~[Hunt] / Spend 2 XP: [Buff] me.~0
+Enthusiastic Promoter~Unit~Calm~3~0~2~~Yordle|Bandle City~[Backline] / When I hold, [Buff] all units here.~0
+Entrenched Boar~Unit~Calm~2~0~2~~Freljord~You may have me enter ready. If you do, I can't move this turn.~0
+Ephemeral Ward~Gear~Calm~4~2~0~~~Your units have +2 Might. / When you play a unit, kill this.~0
+Escaped Grayback~Unit~Order~3~0~3~~Noxus~[Empower] — Kill a friendly unit / [Empowered][>] I have +2 Might.~0
+Esteemed Hierophant~Unit~Calm~5~0~5~~Shurima~While you control 7 or more runes, prevent all damage that enemy spells and abilities would deal to me.~0
+Evelynn - Agony's Embrace~Legend~Body|Chaos~0~0~0~~Evelynn~Once each turn, when you play a card from face down, draw 1. Then, if it's not your turn, discard 1.~0
+Evelynn - Consuming~Unit~Body~5~1~5~Champion~Evelynn|Demon~[Ambush] / When you play a card from face down, ready me and give me +1 Might this turn.~0
+Evelynn - Entrancing~Unit~Chaos~2~0~2~Champion~Evelynn|Demon~[Hidden] / [Backline] / When you play me from face down on your turn, you may move an enemy unit at a different location to my battlefield.~0
+Evelynn - In Control~Unit~Chaos~4~1~4~Champion~Evelynn|Demon~[Disarm] / When I hold, if you control a facedown card here, score 1 point.~0
+Evershade Stalker~Unit~Chaos~3~0~3~~Shadow Isles~When you play me, discard 1, then draw 1.~0
+Existential Dread~Spell~Chaos~1~1~0~~~[Action] / [Repeat] :rb_energy_2: / [Stun] an attacking enemy unit. If it's already stunned, return it to its owner's hand instead.~0
+Experimental Hexplate~Gear~Mind~1~0~0~~Equipment~[Equip] {Mind} / +1 Might I am a Mech.~0
+Explosimian~Unit~Chaos~6~0~6~~Zaun~When I hold, play three Bomb gear tokens to a single battlefield.~0
+Eye of the Herald~Gear~Order~1~0~0~~Equipment~[Equip] {Order} / +0 Might When I move, play a 1 Might Recruit unit token here.~0
+Ezreal - Dashing~Unit~Mind~4~1~3~Champion~Ezreal|Piltover~When I attack or defend, deal damage equal to my Might to an enemy unit here. / I don't deal combat damage. / {Mind}: [Action] — Move me to your base.~0
+Ezreal - Prodigal Explorer~Legend~Mind|Chaos~0~0~0~~Ezreal~{T}: [Reaction] — Draw 1. Use only if you've chosen enemy units and/or gear twice this turn with spells or unit abilities.~0
+Ezreal - Prodigy~Unit~Chaos~3~1~3~Champion~Ezreal|Piltover~When you play me, discard 1, then draw 2. / Optional additional costs you pay cost :rb_energy_1: or {Rainbow} less.~0
+Facebreaker~Spell~Order~2~0~0~~~[Hidden] / [Action] / Stun a friendly unit and an enemy unit at the same battlefield.~0
+Factory Recall~Spell~Chaos~1~0~0~~~[Action] / Return a gear to its owner's hand.~0
+Fading Memories~Spell~Chaos~4~1~0~~~Give a unit at a battlefield or a gear [Temporary].~0
+Fae Dragon~Unit~Body~7~1~7~~Fae|Dragon|Bandle City~When you play me, buff up to four friendly units. / When you spend a buff, play a Gold gear token exhausted.~0
+Fae Porter~Unit~Chaos~4~0~4~~Fae|Ionia~When I move to a battlefield, you may pay {Chaos} to move a unit you control to the same battlefield.~0
+Faithful Manufactor~Unit~Order~3~0~2~~Piltover~When you play me, play a 1 Might Recruit unit token here.~0
+Fallen Feline~Unit~Order~2~1~3~~Cat|Piltover~When you play me, name a spell. / While I'm at a battlefield, opponents can't play spells with that name.~0
+Falling Comet~Spell~Mind~5~0~0~~~[Action] / Deal 6 to a unit at a battlefield.~0
+Falling Star~Spell~Fury~2~2~0~~~Deal 3 to a unit. / Deal 3 to a unit.~0
+Fanfare~Spell~Mind~3~0~0~~~The next three times you play a unit this turn, draw 1.~0
+Fate Weaver~Unit~Mind~5~0~4~~Ionia~When you play me, look at the top 4 cards of your Main Deck. You may reveal a spell with Energy cost :rb_energy_4: or more from among them and draw it. Recycle the rest.~0
+Feral Strength~Spell~Calm~2~0~0~~~[Reaction] / [Repeat] :rb_energy_2: / Give a unit +2 Might this turn.~0
+Ferrous Forerunner~Unit~Fury~6~1~6~~Mech|Yordle|Bandle City~[Deathknell] — Play two 3 Might Mech unit tokens to your base.~0
+Field Musicians~Unit~Calm~4~0~3~~Ionia~When you play me, give a unit +3 Might this turn.~0
+Fight or Flight~Spell~Chaos~2~0~0~~~[Hidden] / [Action] / Move a unit from a battlefield to its base.~1
+Final Spark~Spell~Mind|Order~8~0~0~Signature~Lux~[Action] / Deal 8 to a unit.~0
+Find Your Center~Spell~Calm~3~0~0~~~[Action] / If an opponent's score is within 3 points of the Victory Score, this costs :rb_energy_2: less. / Draw 1 and channel 1 rune exhausted.~0
+Fiora - Grand Duelist~Legend~Body|Order~0~0~0~~Fiora~When one of your units becomes [Mighty], you may exhaust me to channel 1 rune exhausted.~0
+Fiora - Peerless~Unit~Body~3~1~3~Champion~Fiora|Demacia~When I attack or defend one on one, double my Might this combat.~0
+Fiora - Victorious~Unit~Order~4~0~4~Champion~Fiora|Demacia~While I'm [Mighty], I have [Deflect], [Ganking], and [Shield].~0
+Fiora - Worthy~Unit~Order~3~0~3~Champion~Fiora|Demacia~When a unit you control becomes [Mighty], you may pay {Order} to ready it.~0
+Firebrand Raider~Unit~Fury~6~1~6~~Freljord~I enter ready. / When you play me, ready all enemy units. / Other units enter ready. / Units don't ready during the Awaken Phase.~0
+Firelights' Hideout~Battlefield~~0~0~0~~~When you conquer here, the next unit you play this turn has [Accelerate].~0
+Firestorm~Spell~Fury~6~1~0~~~Deal 3 to all enemy units at a battlefield.~0
+First Mate~Unit~Body~3~0~3~~Pirate|Bilgewater~When you play me, ready another unit.~0
+Fizz - Trickster~Unit~Chaos~3~1~3~Champion~Yordle|Fizz|Bilgewater~When you play me, you may play a spell from your trash with Energy cost no more than :rb_energy_3:, ignoring its Energy cost. Recycle that spell after you play it.~0
+Flame Chompers~Unit~Fury~3~0~3~~Zaun~When you discard me, you may pay {Fury} to play me.~0
+Flash~Spell~Chaos~2~0~0~~~[Reaction] / Move up to 2 friendly units to base.~0
+Flurry of Blades~Spell~Body~1~0~0~~~[Reaction] / Deal 1 to all units at battlefields.~0
+Flurry of Feathers~Spell~Calm~4~2~0~~~[Reaction] / Choose one —Counter a spell.Play four 1 Might Bird unit tokens with [Deflect].~0
+For Demacia!~Spell~Order~3~0~0~~~[Reaction] / Choose a battlefield. Give friendly units there [Shield 2] this turn.~0
+Forbidden Technique~Spell~Fury~2~0~0~~~Ready a unit. / When you play a card with Energy cost :rb_energy_7: or more, you may play this from your trash for :rb_energy_1:{Fury}{Fury}. Banish this.~0
+Forbidding Waste~Battlefield~~0~0~0~~~While a unit here is defending alone, it has -2 Might.~0
+Forecaster~Unit~Mind~2~0~2~~Mech|Yordle|Bandle City~Your Mechs have [Vision].~0
+Forge of the Fluft~Battlefield~~0~0~0~~~While you control this battlefield, friendly legends have "{T}: Attach an Equipment you control to a unit you control."~0
+Forge of the Future~Gear~Order~2~0~0~~~When you play this, play a 1 Might Recruit unit token at your base. / Kill this: Recycle up to 4 cards from trashes.~0
+Forgefire Cape~Gear~Calm|Mind~4~2~0~Signature~Ornn|Equipment~[Unique] / [Equip] {Rainbow} / +3 Might When I attack or defend, deal 2 to all enemy units here.~0
+Forgotten Library~Battlefield~~0~0~0~~~While you control this battlefield, when you play a spell, if you spent :rb_energy_4: or more, [Predict].~0
+Forgotten Monument~Battlefield~~0~0~0~~~Players can't score here until their third turn.~0
+Forgotten Relic~Gear~Chaos~5~0~0~~~When you play this or at the start of your Beginning Phase, [Burn 1]. When you burn a unit this way, do this: Give a friendly unit +Might equal to the burned card's Might this turn.~0
+Forgotten Signpost~Gear~Calm~2~0~0~~~[Action][>] Exhaust a unit you control, {T}: Move a different unit you control to the location of the unit you exhausted to pay for this ability.~0
+Forsaken Baccai~Unit~Fury~2~0~2~~Shurima~If you control fewer runes than an opponent at the start of your Beginning Phase, give me +1 Might this turn.~0
+Fortified Position~Battlefield~~0~0~0~~~When you defend here, choose a unit. It gains [Shield 2] this combat.~0
+Fox-Fire~Spell~Calm|Mind~3~0~0~Signature~Ahri~[Hidden] / [Action] / Kill any number of units at a battlefield with total Might 4 or less.~0
+Fresh Beans~Gear~Fury~2~0~0~~~When you play a unit during a showdown, you may exhaust this to draw 1.~0
+Fretful Feline~Unit~Body~6~0~5~~Cat|Piltover~When I become ready, give me +2 Might this turn.~0
+Friendship~Spell~Calm~1~0~0~~~[Reaction] / Choose a unit. Give it +1 Might this turn for each of the following tags among your units — Bird, Cat, Dog, and Poro.~0
+Frigid Jewel~Gear~Mind~2~0~0~~~When you draw your second card each turn, give a friendly unit +2 Might this turn.~0
+Frigid Touch~Spell~Mind~2~0~0~~~[Reaction] / [Repeat] :rb_energy_2: / Give a unit -2 Might this turn.~0
+Frisky Hunter~Unit~Calm~4~0~3~~Cat|Zaun~When you play me, play a 1 Might Bird unit token with [Deflect] here.~0
+Frostcoat Cub~Unit~Mind~3~0~3~~Dog|Freljord~You may pay {Mind} as an additional cost to play me. / When you play me, if you paid the additional cost, give a unit -2 Might this turn.~0
+Frostcoat Mother~Unit~Calm~3~0~3~~Dog|Freljord~[Empower] :rb_energy_12:. This ability costs :rb_energy_1: less for each rune you control. / [Empowered][>] I have +3 Might.~0
+Frozen Fortress~Battlefield~~0~0~0~~~At the start of each player's Beginning Phase, deal 1 to each unit here.~0
+Fury Rune~Rune~Fury~0~0~0~Basic~~~0
+Galio - Indefatigable~Unit~Order~3~1~6~Champion~Demacia|Galio~[Deflect] / [Tank] / I don't deal combat damage.~0
+Gangplank - Naval~Unit~Body~6~0~6~Champion~Bilgewater|Gangplank~[Empower] {Body}{Body} / [Empowered][>] If a spell or ability that chooses me would stun me, give me -Might, or return me to hand, give me +3 Might instead.~0
+Garbage Grabber~Gear~Mind~2~0~0~~~Recycle 3 from your trash, :rb_energy_1:, {T}: Draw 1.~0
+Gardens of Becoming~Battlefield~~0~0~0~~~Units here have "{T}: Gain 1 XP."~0
+Garen - Commander~Unit~Order~6~1~5~Champion~Elite|Garen|Demacia~Other friendly units have +1 Might here.~0
+Garen - Might of Demacia - Starter~Legend~Body|Order~0~0~0~Champion~Garen~When you conquer, if you have 4+ units at that battlefield, draw 2.~0
+Garen - Rugged~Unit~Body~6~1~5~Champion~Elite|Garen|Demacia~[Assault 2], [Shield 2]~0
+Gearhead~Unit~Mind~5~0~3~~Zaun~[Accelerate] / Each Equipment attached to me gives double its base Might bonus.~0
+Gem Jammer~Unit~Fury~2~0~2~~Mech|Bandle City~When you play me, give a unit [Ganking] this turn.~0
+Gemcraft Seer~Unit~Mind~3~1~3~~Mount Targon~[Vision] / Other friendly units have [Vision].~0
+Gemhand Hunter~Unit~Body~2~0~2~~Yordle|Mount Targon~[Hunt] / [Level 6][>] I have +1 Might.~0
+Gentle Gemdragon~Unit~Body~8~0~8~~Dragon|Mount Targon~When you play me or another Dragon, ready up to 2 runes.~0
+Gentlemen's Duel~Spell~Body~6~1~0~~~[Action] / Give a friendly unit +3 Might this turn. Then choose an enemy unit. They deal damage equal to their Mights to each other.~0
+Get Excited!~Spell~Fury~2~1~0~~~[Action] / Discard 1. Deal its Energy cost as damage to a unit at a battlefield.~0
+Glasc Mixologist~Unit~Order~5~1~5~~Zaun~[Deathknell] — You may play a unit with cost no more than :rb_energy_3: and no more than {Rainbow} from your trash, ignoring its cost.~0
+Glowstone~Gear~Order~2~0~0~~~[Empower] {Rainbow}{Rainbow} / Disempower this, {T}: Choose a player. They gain control of this and recall it. / At the end of your turn, kill this and deal 5 to all units you control.~0
+Gold~Gear~~0~0~0~Token~~Kill this, {T}: [Reaction] — [Add] {Rainbow}.~0
+Grand Strategem~Spell~Order~6~3~0~~~[Action] / Give friendly units +5 Might this turn.~0
+Graves - Blasting Through~Unit~Body~5~1~4~Champion~Graves|Bilgewater~When I attack or defend, deal damage equal to my Might to all enemy units here. / I don't deal combat damage.~0
+Gravity Field~Gear~Mind~5~1~0~~~[Deploy] / Opponents must pay :rb_energy_1:{Rainbow} to move one or more units to this battlefield. / [Deathknell][>] Draw 1.~0
+Grim Apothecary~Unit~Fury~3~0~3~~Noxus~[Ambush] / When you play me, you may return a friendly unit at a battlefield to its owner's hand.~0
+Grim Resolve~Spell~Body~2~0~0~~~[Action] / Give a friendly unit +3 Might this turn. When it wins a combat this turn, gain 2 XP.~0
+Grove of the God-Willow~Battlefield~~0~0~0~~~When you hold here, draw 1.~0
+Grumpy Rockbear~Unit~Mind~4~0~4~~Shurima~[Empower] :rb_energy_12:. This ability costs :rb_energy_1: less for each rune you control. / [Empowered][>] I have [Deflect] and [Shield 3].~0
+Guardian Angel~Gear~Calm~2~0~0~~Equipment~[Equip] {Calm} / +1 Might If I would die, kill Guardian Angel instead. Heal me, exhaust me, and recall me.~0
+Guardian of the Passage~Unit~Calm~6~0~6~~Spirit|Shadow Isles~When I hold, you may return a unit or gear from your trash to your hand.~0
+Guards!~Spell~Order~3~0~0~~~[Hidden] / Play a 2 Might Sand Soldier unit token. You may pay {Order} to ready it.~0
+Guerilla Warfare~Spell~Mind|Chaos~2~1~0~Signature~Teemo~Return up to two cards with [Hidden] from your trash to your hand. You can hide ignoring costs this turn.~0
+Gust~Spell~Chaos~1~0~0~~~[Reaction] / Return a unit at a battlefield with 3 Might or less to its owner's hand.~0
+Gust Monk~Unit~Chaos~2~0~2~~Yordle|Bandle City~You may pay :rb_energy_1: as an additional cost to play me. / When you play me, if you paid the additional cost, banish a card from any trash to give a unit [Assault 2] this turn.~0
+Gustwalker~Unit~Mind~3~1~3~~Dog|Ionia~[Hunt 2] / [Level 3][>] I have +1 Might and [Ganking].~0
+Gutter Guardian~Unit~Chaos~3~0~3~~Zaun~[Hidden] / [Show Off] a card with [Hidden]. / When you play me, if you showed off, [Add] {Rainbow}.~0
+Gutter Palace~Gear~Mind~4~0~0~~~At the start of your Beginning Phase, if you have exactly 4 cards in hand and exactly 4 units at battlefields, you win the game. / Discard 1, {T}: Play a 1 Might Bird unit token with [Deflect].~0
+Guttural Roar~Spell~Body~2~0~0~~~[Action] / Give a unit +2 Might this turn. If it's [Empowered], give it +4 Might this turn instead.~0
+Hall of Legends~Battlefield~~0~0~0~~~When you conquer here, you may pay :rb_energy_1: to ready your legend.~0
+Hallowed Tomb~Battlefield~~0~0~0~~~When you hold here, you may return your Chosen Champion from your trash to your Champion Zone if it is empty.~0
+Hand Hammer~Gear~Calm~2~0~0~~Equipment~[Equip] {Calm} / +1 Might I have +2 Might while I'm at a battlefield with exactly one other unit you control.~0
+Hard Bargain~Spell~Chaos~2~0~0~~~[Reaction] / [Repeat] :rb_energy_2: / Counter a spell unless its controller pays :rb_energy_2:.~0
+Harnessed Dragon~Unit~Order~8~2~6~~Dragon|Demacia~When you play me, kill an enemy unit.~0
+Harpoon Squad~Unit~Chaos~4~0~4~~Pirate|Bilgewater~When I move from a battlefield, give me +2 Might this turn.~0
+Heart of Dark Ice~Gear~Calm~3~1~0~~~{T}: Give a unit +3 Might this turn.~0
+Heartening Soul~Unit~Calm~7~1~7~~Spirit|Shadow Isles~When you play me, ready a friendly legend. / Friendly legends have "{T}: Give a unit +3 Might this turn."~0
+Heedless Resurrection~Spell~Chaos~2~1~0~~~[Reaction] / As an additional cost to play this, kill a friendly unit. / Play a unit from your trash that costs no more Energy and no more Power than the killed unit, ignoring its cost.~0
+Heimerdinger - Academy Instructor~Unit~Order~6~1~5~Champion~Yordle|Heimerdinger|Piltover~If you would play a unit token to a location while I'm at a battlefield, you may play a 3 Might Mech unit token to that same location instead.~0
+Heimerdinger - Inventor~Unit~Mind~3~1~3~Champion~Yordle|Heimerdinger|Piltover~I have all {T} abilities of all friendly legends, units, and gear.~0
+Heisho - Shell of the World~Battlefield~~0~0~0~~~Players ignore [Deflect] while paying for spells and abilities choosing something here.~0
+Helm of Suppression~Gear~Calm~4~1~0~~~[Empower] :rb_energy_4:{Calm} / Opponents' spells cost :rb_energy_1: more. If this is [Empowered], they cost :rb_energy_1:{Rainbow} more instead.~0
+Herald of Scales~Unit~Body~4~0~3~~Mount Targon~Your Dragons' Energy costs are reduced by :rb_energy_2:, to a minimum of :rb_energy_1:.~0
+Herald of Spring~Unit~Calm~4~1~4~~Ionia~[Hunt] / When you play me, gain 2 XP.~0
+Herald of the Emperor~Unit~Order~5~0~3~~Shurima~When you play me, choose a friendly unit. Its base Might becomes 5 this turn.~0
+Here to Help~Spell~Body~2~1~0~~~[Hidden] / [Action] / You may play a unit from hand to a battlefield you control, reducing its cost by :rb_energy_3:.~0
+Heroic Charge~Spell~Order~3~0~0~~~[Action] / Give a friendly unit +1 Might this turn and [Stun] an enemy unit at its location.~0
+Hexdrinker~Gear~Body~2~0~0~~Equipment~[Equip] {Body} / +1 Might [Deflect]~0
+Hexplosive Minefield~Spell~Fury|Chaos~2~1~0~Signature~Ziggs~[Action] / Kill any number of friendly Bomb tokens. At end of turn, play that many Bomb tokens to a single battlefield.~0
+Hextech Anomaly~Gear~Mind~3~1~0~~~{T}: [Reaction] — Pay any amount of {Rainbow} to [Add] that much Energy.~0
+Hextech Disc~Gear~Body~4~1~0~~~[Empower] — {T} / Disempower this, :rb_energy_1:, {T}: Play a 3 Might Mech unit token to your base.~0
+Hextech Formula~Gear~Mind~2~0~0~~~This enters exhausted. / {T}: Empower another gear.~0
+Hextech Gauntlets~Gear~Fury|Order~3~0~0~Signature~Vi|Equipment~[Equip] :rb_energy_3:{Rainbow}. This ability's Energy cost is reduced by the Might of the unit you choose. / +3 Might When I conquer, if you assigned 3 or more excess damage, draw 1.~0
+Hextech Ray~Spell~Fury~1~1~0~~~[Action] / Deal 3 to a unit at a battlefield.~0
+Hidden Blade~Spell~Order~2~1~0~~~[Hidden] / [Action] / Kill a unit at a battlefield. Its controller draws 2.~0
+High Note~Spell~Mind~3~0~0~~~[Reaction] / Give a unit -Might this turn equal to the number of exhausted units you control.~0
+Highlander~Spell~Calm|Body~4~0~0~Signature~Master Yi~[Reaction] / Choose a friendly unit. The next time it dies this turn, recall it exhausted instead.~0
+Hold 'Em~Spell~Body~3~0~0~~~[Action] / This costs :rb_energy_2: less if you've played a unit or gear to a battlefield this turn. / Give a unit +3 Might this turn.~0
+Honest Broker~Unit~Order~2~0~2~~Ionia~[Deathknell] — Play a Gold gear token exhausted.~0
+Honeyfruit~Gear~Calm~2~0~0~~~This enters exhausted. / [Reaction][>] {T}: [Add] {Rainbow}. / [Level 6][>] [>>][Reaction][>] {T}: [Add] :rb_energy_1:{Rainbow}.~0
+Horns of the Dragon~Unit~Order~6~0~6~~Ionia~[Tank]~0
+Hostile Takeover~Spell~Mind|Order~5~2~0~Signature~Renata Glasc~[Hidden] / Take control of an enemy unit at a battlefield. Ready it. / Lose control of that unit and recall it at end of turn.~0
+Hungry Wolf~Unit~Order~4~0~4~~Dog|Freljord~{Order}: Ready me and give me +1 Might this turn. Use only if you've chosen an enemy unit this turn and only once each turn.~0
+Hunker Down~Spell~Calm~1~0~0~~~[Reaction] / Ready a friendly unit. It can't move this turn. Draw 1.~0
+Hunter's Machete~Gear~Body~3~0~0~~Equipment~[Equip] {Body} / +2 Might [Hunt]~0
+Hunters' Circle~Battlefield~~0~0~0~~~For each player, the first unit or gear they play here on their turn costs :rb_energy_1: less.~0
+Hunting Blind~Gear~Calm~4~2~0~~~[Deploy] / When you play this, you may move an enemy unit to this battlefield. / Friendly units here have [Shield 2].~0
+Hunting Dog~Unit~Order~3~0~3~~Demacia|Dog~[Deathknell][>] Play a 1 Might Bird unit token with [Deflect] to your base.~0
+Hush~Spell~Calm~1~2~0~~~[Reaction] / Counter a spell with Power cost {Rainbow}{Rainbow} or more.~0
+Hwei - Brooding Painter~Unit~Mind~5~1~5~Champion~Ionia|Hwei~When I move, draw 1, then discard 1. Then, do the following based on the discarded card's type:Spell — Draw 1.Gear — Ready up to 2 runes.Unit — Give me +3 Might this turn.~0
+Iascylla~Unit~Calm~7~1~6~~Bilgewater~When I hold, at the start of your next Main Phase, you may move an enemy unit to this battlefield.~0
+Icathian Rain~Spell~Fury|Mind~7~3~0~Signature~Kai'Sa~Deal 2 to a unit. / Deal 2 to a unit. / Deal 2 to a unit. / Deal 2 to a unit. / Deal 2 to a unit. / Deal 2 to a unit.~0
+Icevale Archer~Unit~Mind~2~0~2~~Freljord~When I attack, you may pay :rb_energy_1: to give a unit here -1 Might this turn.~0
+Illaoi - Prophet of the Great Kraken~Unit~Chaos~6~0~4~Champion~Bilgewater|Illaoi~When you play me or when I score, play a :rb_energy_1: Might Tentacle unit token from Bilgewater. / I have +1 Might for each token unit you control.~0
+Immortal Phoenix~Unit~Fury~3~1~3~~Spirit~[Assault 2] / When you kill a unit with a spell, you may pay :rb_energy_1:{Fury} to play me from your trash.~0
+Imperial Decree~Spell~Order~5~2~0~~~[Action] / When any unit takes damage this turn, kill it.~0
+Imposing Challenger~Unit~Body~5~0~5~~Ionia~When I move, you may move an enemy unit here with less Might than me to a different battlefield.~0
+Improvised Projectile~Spell~Mind~3~1~0~~~[Action] / Choose a friendly gear. Deal damage equal to its Energy cost to a unit at a battlefield.~0
+Incinerate~Spell~Fury~2~0~0~~~[Action] / Deal 2 to a unit at a battlefield.~0
+Incorrigible Construct~Unit~Fury~4~0~4~~Piltover|Mech~[Show Off] a Mech. / I enter ready if you showed off.~0
+Industrious Mechsmith~Unit~Mind~4~0~1~~Zaun~When you play me, play a 3 Might Mech unit token here.~0
+Inferna~Unit~Fury~2~0~1~~Bilgewater~[Ambush] / [Assault 2]~0
+Insightful Investigator~Unit~Chaos~3~0~3~~Piltover~When you play me, choose an opponent. They reveal their hand. You may pay 2 XP to choose a card from their hand. If you do, they discard that card and draw 1.~0
+Invert Timelines~Spell~Chaos~3~1~0~~~Each player discards their hand, then draws 4.~0
+Invigorating Bloom~Gear~Calm~3~0~0~~~When you play this, give a friendly unit +3 Might this turn. / Exhaust a friendly [Mighty] unit, {T}: Draw 1.~0
+Inviolus Vox~Unit~Fury~8~2~8~~Dragon|Mount Targon~When I conquer, give a friendly unit +8 Might this turn.~0
+Irelia - Blade Dancer~Legend~Calm|Chaos~0~0~0~~Irelia~When you choose a friendly unit, you may exhaust me and pay {Rainbow} to ready it. / When you conquer, you may pay :rb_energy_1: to ready me.~0
+Irelia - Fervent~Unit~Calm~5~0~4~Champion~Irelia|Ionia~[Deflect] / When you choose or ready me, give me +1 Might this turn.~0
+Irelia - Graceful~Unit~Chaos~4~1~4~Champion~Irelia|Ionia~Your spells that choose me cost :rb_energy_1: or {Rainbow} less.~0
+Iridescent Avian~Unit~Calm~3~0~3~~Ixtal|Bird~{T}: [Buff] a unit. If it's already buffed, give it +2 Might this turn instead.~0
+Iron Ballista~Gear~Fury~3~0~0~~~This enters exhausted. / {T}: Deal 2 to a unit at a battlefield.~0
+Irresistible Faefolk~Unit~Body~2~0~1~~Fae|Ionia~When I move to a battlefield, you may move an enemy unit to that battlefield.~0
+Isolate~Spell~Chaos~2~0~0~~~Move an enemy unit from a battlefield to its base. Then, if there's an enemy unit alone at that battlefield, draw 1.~0
+Iterative Design~Spell~Mind~4~0~0~~~Play a 3 Might Mech unit token. / [Flow] :rb_energy_2:{Mind}~0
+Ivern - Friend to All~Unit~Order~6~0~6~Champion~Ivern|Ionia~As you play me, choose Bird, Cat, Dog, or Poro. I gain that tag. / When I conquer or hold, score 1 point if your units have all of the following tags among them — Bird, Cat, Dog, and Poro.~0
+Ivern - Green Father~Legend~Calm|Order~0~0~0~~Ivern~When you conquer or hold, you may exhaust me to replace that battlefield with a Brush battlefield token.~0
+Ivern - Nurturer~Unit~Calm~5~1~4~Champion~Ivern|Ionia~When you play me or when I hold, look at the top 3 cards of your Main Deck. You may reveal a unit from among them and draw it. Recycle the rest. Then if you revealed a Bird, Cat, Dog, or Poro, do this: [Buff] a friendly unit.~0
+Jae Medarda~Unit~Chaos~5~2~5~~Noxus~When you choose me with a spell, draw 1.~0
+Jagged Cutlass~Gear~Body~3~0~0~~Equipment~Equip {Body} / +2 Might I can't be moved by enemy spells and abilities.~0
+Janna - Savior~Unit~Calm~3~1~3~Champion~Janna|Zaun~[Reaction] / When you play me, heal your units here, then move an enemy unit from here to its base.~0
+Jarvan IV - Exemplar of Demacia~Legend~Body|Order~0~0~0~~Jarvan IV~When you play a gear with [Deploy], you may exhaust me and pay {Rainbow} to move a friendly unit to that battlefield.~0
+Jarvan IV - Martial Paragon~Unit~Body~4~1~4~Champion~Jarvan IV|Demacia~Your gear with [Deploy] have [Action]. / When I conquer, if there is a friendly gear with [Deploy] here, channel 1 rune exhausted.~0
+Jarvan IV - Royal Heir~Unit~Order~7~1~7~Champion~Demacia|Jarvan IV~[Assault] / [Tank] / When I attack, you may move a unit you control to my battlefield.~0
+Jaull-Fish~Unit~Body~7~2~6~~Bilgewater~[Accelerate] / I cost :rb_energy_2: less for each of your [Mighty] units.~0
+Jax - Grandmaster at Arms~Legend~Calm|Body~0~0~0~~Jax~:rb_energy_1:, {T}: Attach a detached Equipment you control to a unit you control. / {T}: Attach an attached Equipment you control to a unit you control.~0
+Jax - Unmatched~Unit~Calm~5~1~5~Champion~Jax|Icathia~[Deflect] / Each Equipment in your hand has [Quick-Draw].~0
+Jax - Unrelenting~Unit~Body~4~1~3~Champion~Jax|Icathia~[Weaponmaster] / When you attach an Equipment to me, you may pay :rb_energy_1: to draw 1.~0
+Jayce - Brilliant Inventor~Unit~Mind~6~1~6~Champion~Jayce|Piltover~When you play me or the first time you play a non-token gear each turn, you may ready something besides me that's exhausted.~0
+Jayce - Defender of Tomorrow~Legend~Mind|Body~0~0~0~~Jayce~[Empower] :rb_energy_2:{Rainbow}{Rainbow} / :rb_energy_1:, {T}: Ready a gear. / [Empowered][>] :rb_energy_1:, {T}: Ready 2 gear.~0
+Jayce - Hammer in Hand~Unit~Body~4~1~5~Champion~Jayce|Piltover~When I become ready, choose one to give me this turn —[Assault 2][Deflect 2][Ganking]~0
+Jayce - Man of Progress~Unit~Mind~4~0~4~Champion~Jayce|Piltover~When you play me, you may kill a friendly gear. If you do, you may play a gear with Energy cost no more than :rb_energy_7: from hand this turn, ignoring its Energy cost.~0
+Jeweled Colossus~Unit~Mind~5~0~5~~Mount Targon~[Vision] / [Shield]~0
+Jhin - Meticulous Killer~Unit~Mind~4~0~4~Champion~Jhin|Ionia~[Vision] / If you've spent :rb_energy_4: or more to play a spell this turn, you may play me for {Mind}.~0
+Jhin - Murderous Artist~Unit~Fury~4~1~4~Champion~Jhin|Ionia~[Deflect] / [Ganking] / When I move, [Add] :rb_energy_1:{Rainbow}.~0
+Jhin - Virtuoso~Legend~Fury|Mind~0~0~0~~Jhin~When you play a spell, if you spent :rb_energy_4: or more, you may banish it. Then, if there are four spells banished with me, put each in its trash, channel 4 runes, and draw 1.~0
+Jinx - Demolitionist~Unit~Fury~3~1~4~Champion~Jinx~[Accelerate] / [Assault 2] / When you play me, discard 2.~0
+Jinx - Loose Cannon~Legend~Fury|Chaos~0~0~0~~Jinx~At start of your Beginning Phase, draw 1 if you have one or fewer cards in your hand.~0
+Jinx - Rebel~Unit~Chaos~5~1~5~Champion~Jinx|Zaun~When you discard one or more cards, ready me and give me +1 Might this turn.~0
+K'Sante - Courageous~Unit~Body~5~0~4~Champion~Shurima|K'Sante~[Accelerate] / [Shield 2] / When I hold, channel 1 rune.~0
+K'Sante - Dauntless~Unit~Calm~4~1~4~Champion~Shurima|K'Sante~[Shield] / When I attack or defend, double the [Shield] of a unit you control here this turn.~0
+K'Sante - Pride of Nazumah~Legend~Calm|Body~0~0~0~~K'Sante~:rb_energy_1:, {T}: Give a friendly unit "I have [Assault] equal to my [Shield]" this turn.~0
+Kadregrin the Infernal~Unit~Fury~9~2~9~~Dragon|Demacia~When you play me, draw 1 for each of your [Mighty] units.~0
+Kai'Sa - Daughter of the Void~Legend~Fury|Mind~0~0~0~~Kai'Sa~{T}: [Reaction] — [Add] {Rainbow}. Use only to play spells.~0
+Kai'Sa - Evolutionary~Unit~Mind~6~1~6~Champion~Kai'Sa|The Void~[Ganking] / When I conquer, you may play a spell from your trash with Energy cost less than your points without paying its Energy cost. Then recycle it.~0
+Kai'Sa - Rebel~Unit~Mind~5~1~5~Champion~Kai'Sa|The Void~[Disarm]. / While I'm in a showdown, your spells have [Reaction].~0
+Kai'Sa - Survivor~Unit~Fury~4~0~4~Champion~Kai'Sa|The Void~[Accelerate] / When I conquer, draw 1.~0
+Karma - Channeler~Unit~Order~6~1~6~Champion~Karma|Ionia~[Vision] / When you recycle one or more cards, buff a friendly unit.~0
+Karthus - Eternal~Unit~Order~3~1~3~Champion~Spirit|Karthus|Shadow Isles~Your [Deathknell] effects trigger an additional time.~0
+Katarina - Reckless~Unit~Fury~5~1~5~Champion~Katarina|Noxus~When you hide a card, ready me. / When you play a card from face down, deal 2 to an enemy unit.~0
+Kato the Arm~Unit~Body~4~1~3~~Noxus~[Deflect] / When I move to a battlefield, give a friendly unit my keywords and +Might equal to my Might this turn.~0
+Kayle - Justified~Unit~Order~3~0~3~Champion~Mount Targon|Kayle~[Empower] :rb_energy_3: / I can be [Empowered] up to three times. / I have +2 Might for each time I'm [Empowered]. / While I'm [Empowered] three times, I have [Deflect 3] and [Ganking].~0
+Kayn - Unleashed~Unit~Chaos~6~1~6~Champion~Kayn|Ionia~[Ganking] / If I have moved twice this turn, I don't take damage.~0
+Keeper of Law~Unit~Order~5~1~5~~Shurima~I cost :rb_energy_2:{Order} less if you control a battlefield with exactly two units there.~0
+Keeper of Masks~Unit~Mind~2~0~1~~Ionia~[Hidden] / [Temporary] / When you play me, play two Reflection unit tokens here. They become copies of me.~0
+Keeper's Verdict~Spell~Body|Order~2~2~0~Signature~Poppy~[Action] / Choose an enemy unit at a battlefield. Its owner places it on the top or bottom of their Main Deck.~0
+Kennen - Heart of the Tempest~Legend~Order|Chaos~0~0~0~~Kennen~When you play a card from anywhere other than your hand, empower me. / [Action][>] Disempower me, {T}: Give a unit [Assault 2] this turn.~0
+Kennen - Keeper of Balance~Unit~Order~3~0~2~Champion~Yordle|Ionia|Kennen~[Hidden] / When you play me or I attack, you may pay :rb_energy_2: to [Stun] a unit. / While there's a stunned enemy unit here, I have +2 Might.~0
+Kennen - Storm of Shuriken~Unit~Chaos~3~1~4~Champion~Yordle|Kennen~When you play me, [Burn 2]. / When I conquer, give a spell in your trash [Flow] equal to its cost this turn.~0
+Kha'Zix - Evolving Hunter~Unit~Body~5~1~5~Champion~Kha'Zix|The Void~[Hunt] / When I attack, you may spend 3 XP to deal damage equal to my Might to an enemy unit here.~0
+Kha'Zix - Mutating Horror~Unit~Chaos~4~1~4~Champion~Kha'Zix|The Void~[Ambush] / When I attack or defend, if an enemy unit is alone here, give me +2 Might this turn and gain 2 XP.~0
+Kha'Zix - Voidreaver~Legend~Body|Chaos~0~0~0~~Kha'Zix~When you win a combat, gain 1 XP. / Spend 1 XP, {T}: [Buff] a unit. / Spend 2 XP, {T}: Move an exhausted friendly unit from a battlefield to its base.~0
+Kharox~Unit~Chaos~6~0~5~~Spirit|Shadow Isles~[Empower] :rb_energy_6:{Chaos}{Chaos} / When I become [Empowered], choose an opponent. They [Burn 3]. Then you may do this: Choose a unit in their trash and play it, ignoring its cost.~0
+Ki Barrier~Spell~Order~2~1~0~~~[Reaction] / Choose a unit. Prevent the next 7 damage that would be dealt to it this turn.~0
+Ki Burst~Spell~Calm~1~0~0~~~[Action] / As an additional cost to play this, exhaust a friendly unit. / [Stun] a unit.~0
+King's Edict~Spell~Order~6~2~0~~~Starting with the next player, each other player chooses a unit you don't control that hasn't been chosen for this spell. Kill those units.~0
+Kinkou Initiate~Unit~Body~3~0~3~~Ionia~When you play me, draw 1 if your other units have total Might 5 or more.~0
+Kinkou Lifeblade~Unit~Chaos~4~0~4~~Ionia~[Empower] :rb_energy_2: / [Empowered][>] I have +1 Might and [Ganking].~0
+Kinkou Monk~Unit~Body~4~1~4~~Ionia~When you play me, buff up to two other friendly units.~0
+Kinkou Temple~Battlefield~~0~0~0~~~Units here with [Tank] have +1 Might.~0
+Kog'Maw - Caustic~Unit~Chaos~3~1~1~Champion~Kog'Maw|The Void~[Deathknell] — Deal 4 to all units at my battlefield.~0
+Kraken Hunter~Unit~Body~3~2~5~~Pirate|Bilgewater~[Accelerate] / [Assault] / As you play me, you may spend any number of buffs as an additional cost. Reduce my cost by {Body} for each buff you spend.~0

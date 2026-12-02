@@ -1,0 +1,1313 @@
+{
+ "note": "INVENTED placeholder cards, not real Riftbound cards",
+ "cards": [
+  {
+   "name": "Fury Recruit",
+   "type": "Unit",
+   "domains": [
+    "Fury"
+   ],
+   "energy": 1,
+   "power": 0,
+   "might": 1,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-fury-recruit"
+  },
+  {
+   "name": "Fury Scout",
+   "type": "Unit",
+   "domains": [
+    "Fury"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 2,
+   "text": "[Accelerate]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-fury-scout"
+  },
+  {
+   "name": "Fury Soldier",
+   "type": "Unit",
+   "domains": [
+    "Fury"
+   ],
+   "energy": 2,
+   "power": 1,
+   "might": 3,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-fury-soldier"
+  },
+  {
+   "name": "Fury Guardian",
+   "type": "Unit",
+   "domains": [
+    "Fury"
+   ],
+   "energy": 3,
+   "power": 0,
+   "might": 3,
+   "text": "[Tank] [Shield]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-fury-guardian"
+  },
+  {
+   "name": "Fury Raider",
+   "type": "Unit",
+   "domains": [
+    "Fury"
+   ],
+   "energy": 3,
+   "power": 1,
+   "might": 3,
+   "text": "[Assault 2]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-fury-raider"
+  },
+  {
+   "name": "Fury Veteran",
+   "type": "Unit",
+   "domains": [
+    "Fury"
+   ],
+   "energy": 4,
+   "power": 1,
+   "might": 5,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-fury-veteran"
+  },
+  {
+   "name": "Fury Colossus",
+   "type": "Unit",
+   "domains": [
+    "Fury"
+   ],
+   "energy": 6,
+   "power": 1,
+   "might": 7,
+   "text": "[Tank]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-fury-colossus"
+  },
+  {
+   "name": "Fury Martyr",
+   "type": "Unit",
+   "domains": [
+    "Fury"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 2,
+   "text": "[Deathknell] \u2014 Draw 1.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-fury-martyr"
+  },
+  {
+   "name": "Fury Bolt",
+   "type": "Spell",
+   "domains": [
+    "Fury"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "[Action] Deal 3 to a unit.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-fury-bolt"
+  },
+  {
+   "name": "Fury Surge",
+   "type": "Spell",
+   "domains": [
+    "Fury"
+   ],
+   "energy": 1,
+   "power": 0,
+   "might": 0,
+   "text": "[Reaction] Give a unit +2 might this turn.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-fury-surge"
+  },
+  {
+   "name": "Fury Insight",
+   "type": "Spell",
+   "domains": [
+    "Fury"
+   ],
+   "energy": 3,
+   "power": 0,
+   "might": 0,
+   "text": "Draw 2.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-fury-insight"
+  },
+  {
+   "name": "Fury Blade",
+   "type": "Gear",
+   "domains": [
+    "Fury"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "Equip \u2014 +2 might.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-fury-blade"
+  },
+  {
+   "name": "Calm Recruit",
+   "type": "Unit",
+   "domains": [
+    "Calm"
+   ],
+   "energy": 1,
+   "power": 0,
+   "might": 1,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-calm-recruit"
+  },
+  {
+   "name": "Calm Scout",
+   "type": "Unit",
+   "domains": [
+    "Calm"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 2,
+   "text": "[Accelerate]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-calm-scout"
+  },
+  {
+   "name": "Calm Soldier",
+   "type": "Unit",
+   "domains": [
+    "Calm"
+   ],
+   "energy": 2,
+   "power": 1,
+   "might": 3,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-calm-soldier"
+  },
+  {
+   "name": "Calm Guardian",
+   "type": "Unit",
+   "domains": [
+    "Calm"
+   ],
+   "energy": 3,
+   "power": 0,
+   "might": 3,
+   "text": "[Tank] [Shield]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-calm-guardian"
+  },
+  {
+   "name": "Calm Raider",
+   "type": "Unit",
+   "domains": [
+    "Calm"
+   ],
+   "energy": 3,
+   "power": 1,
+   "might": 3,
+   "text": "[Assault 2]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-calm-raider"
+  },
+  {
+   "name": "Calm Veteran",
+   "type": "Unit",
+   "domains": [
+    "Calm"
+   ],
+   "energy": 4,
+   "power": 1,
+   "might": 5,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-calm-veteran"
+  },
+  {
+   "name": "Calm Colossus",
+   "type": "Unit",
+   "domains": [
+    "Calm"
+   ],
+   "energy": 6,
+   "power": 1,
+   "might": 7,
+   "text": "[Tank]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-calm-colossus"
+  },
+  {
+   "name": "Calm Martyr",
+   "type": "Unit",
+   "domains": [
+    "Calm"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 2,
+   "text": "[Deathknell] \u2014 Draw 1.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-calm-martyr"
+  },
+  {
+   "name": "Calm Bolt",
+   "type": "Spell",
+   "domains": [
+    "Calm"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "[Action] Deal 3 to a unit.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-calm-bolt"
+  },
+  {
+   "name": "Calm Surge",
+   "type": "Spell",
+   "domains": [
+    "Calm"
+   ],
+   "energy": 1,
+   "power": 0,
+   "might": 0,
+   "text": "[Reaction] Give a unit +2 might this turn.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-calm-surge"
+  },
+  {
+   "name": "Calm Insight",
+   "type": "Spell",
+   "domains": [
+    "Calm"
+   ],
+   "energy": 3,
+   "power": 0,
+   "might": 0,
+   "text": "Draw 2.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-calm-insight"
+  },
+  {
+   "name": "Calm Blade",
+   "type": "Gear",
+   "domains": [
+    "Calm"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "Equip \u2014 +2 might.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-calm-blade"
+  },
+  {
+   "name": "Mind Recruit",
+   "type": "Unit",
+   "domains": [
+    "Mind"
+   ],
+   "energy": 1,
+   "power": 0,
+   "might": 1,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-mind-recruit"
+  },
+  {
+   "name": "Mind Scout",
+   "type": "Unit",
+   "domains": [
+    "Mind"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 2,
+   "text": "[Accelerate]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-mind-scout"
+  },
+  {
+   "name": "Mind Soldier",
+   "type": "Unit",
+   "domains": [
+    "Mind"
+   ],
+   "energy": 2,
+   "power": 1,
+   "might": 3,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-mind-soldier"
+  },
+  {
+   "name": "Mind Guardian",
+   "type": "Unit",
+   "domains": [
+    "Mind"
+   ],
+   "energy": 3,
+   "power": 0,
+   "might": 3,
+   "text": "[Tank] [Shield]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-mind-guardian"
+  },
+  {
+   "name": "Mind Raider",
+   "type": "Unit",
+   "domains": [
+    "Mind"
+   ],
+   "energy": 3,
+   "power": 1,
+   "might": 3,
+   "text": "[Assault 2]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-mind-raider"
+  },
+  {
+   "name": "Mind Veteran",
+   "type": "Unit",
+   "domains": [
+    "Mind"
+   ],
+   "energy": 4,
+   "power": 1,
+   "might": 5,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-mind-veteran"
+  },
+  {
+   "name": "Mind Colossus",
+   "type": "Unit",
+   "domains": [
+    "Mind"
+   ],
+   "energy": 6,
+   "power": 1,
+   "might": 7,
+   "text": "[Tank]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-mind-colossus"
+  },
+  {
+   "name": "Mind Martyr",
+   "type": "Unit",
+   "domains": [
+    "Mind"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 2,
+   "text": "[Deathknell] \u2014 Draw 1.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-mind-martyr"
+  },
+  {
+   "name": "Mind Bolt",
+   "type": "Spell",
+   "domains": [
+    "Mind"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "[Action] Deal 3 to a unit.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-mind-bolt"
+  },
+  {
+   "name": "Mind Surge",
+   "type": "Spell",
+   "domains": [
+    "Mind"
+   ],
+   "energy": 1,
+   "power": 0,
+   "might": 0,
+   "text": "[Reaction] Give a unit +2 might this turn.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-mind-surge"
+  },
+  {
+   "name": "Mind Insight",
+   "type": "Spell",
+   "domains": [
+    "Mind"
+   ],
+   "energy": 3,
+   "power": 0,
+   "might": 0,
+   "text": "Draw 2.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-mind-insight"
+  },
+  {
+   "name": "Mind Blade",
+   "type": "Gear",
+   "domains": [
+    "Mind"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "Equip \u2014 +2 might.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-mind-blade"
+  },
+  {
+   "name": "Body Recruit",
+   "type": "Unit",
+   "domains": [
+    "Body"
+   ],
+   "energy": 1,
+   "power": 0,
+   "might": 1,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-body-recruit"
+  },
+  {
+   "name": "Body Scout",
+   "type": "Unit",
+   "domains": [
+    "Body"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 2,
+   "text": "[Accelerate]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-body-scout"
+  },
+  {
+   "name": "Body Soldier",
+   "type": "Unit",
+   "domains": [
+    "Body"
+   ],
+   "energy": 2,
+   "power": 1,
+   "might": 3,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-body-soldier"
+  },
+  {
+   "name": "Body Guardian",
+   "type": "Unit",
+   "domains": [
+    "Body"
+   ],
+   "energy": 3,
+   "power": 0,
+   "might": 3,
+   "text": "[Tank] [Shield]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-body-guardian"
+  },
+  {
+   "name": "Body Raider",
+   "type": "Unit",
+   "domains": [
+    "Body"
+   ],
+   "energy": 3,
+   "power": 1,
+   "might": 3,
+   "text": "[Assault 2]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-body-raider"
+  },
+  {
+   "name": "Body Veteran",
+   "type": "Unit",
+   "domains": [
+    "Body"
+   ],
+   "energy": 4,
+   "power": 1,
+   "might": 5,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-body-veteran"
+  },
+  {
+   "name": "Body Colossus",
+   "type": "Unit",
+   "domains": [
+    "Body"
+   ],
+   "energy": 6,
+   "power": 1,
+   "might": 7,
+   "text": "[Tank]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-body-colossus"
+  },
+  {
+   "name": "Body Martyr",
+   "type": "Unit",
+   "domains": [
+    "Body"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 2,
+   "text": "[Deathknell] \u2014 Draw 1.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-body-martyr"
+  },
+  {
+   "name": "Body Bolt",
+   "type": "Spell",
+   "domains": [
+    "Body"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "[Action] Deal 3 to a unit.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-body-bolt"
+  },
+  {
+   "name": "Body Surge",
+   "type": "Spell",
+   "domains": [
+    "Body"
+   ],
+   "energy": 1,
+   "power": 0,
+   "might": 0,
+   "text": "[Reaction] Give a unit +2 might this turn.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-body-surge"
+  },
+  {
+   "name": "Body Insight",
+   "type": "Spell",
+   "domains": [
+    "Body"
+   ],
+   "energy": 3,
+   "power": 0,
+   "might": 0,
+   "text": "Draw 2.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-body-insight"
+  },
+  {
+   "name": "Body Blade",
+   "type": "Gear",
+   "domains": [
+    "Body"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "Equip \u2014 +2 might.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-body-blade"
+  },
+  {
+   "name": "Chaos Recruit",
+   "type": "Unit",
+   "domains": [
+    "Chaos"
+   ],
+   "energy": 1,
+   "power": 0,
+   "might": 1,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-chaos-recruit"
+  },
+  {
+   "name": "Chaos Scout",
+   "type": "Unit",
+   "domains": [
+    "Chaos"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 2,
+   "text": "[Accelerate]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-chaos-scout"
+  },
+  {
+   "name": "Chaos Soldier",
+   "type": "Unit",
+   "domains": [
+    "Chaos"
+   ],
+   "energy": 2,
+   "power": 1,
+   "might": 3,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-chaos-soldier"
+  },
+  {
+   "name": "Chaos Guardian",
+   "type": "Unit",
+   "domains": [
+    "Chaos"
+   ],
+   "energy": 3,
+   "power": 0,
+   "might": 3,
+   "text": "[Tank] [Shield]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-chaos-guardian"
+  },
+  {
+   "name": "Chaos Raider",
+   "type": "Unit",
+   "domains": [
+    "Chaos"
+   ],
+   "energy": 3,
+   "power": 1,
+   "might": 3,
+   "text": "[Assault 2]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-chaos-raider"
+  },
+  {
+   "name": "Chaos Veteran",
+   "type": "Unit",
+   "domains": [
+    "Chaos"
+   ],
+   "energy": 4,
+   "power": 1,
+   "might": 5,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-chaos-veteran"
+  },
+  {
+   "name": "Chaos Colossus",
+   "type": "Unit",
+   "domains": [
+    "Chaos"
+   ],
+   "energy": 6,
+   "power": 1,
+   "might": 7,
+   "text": "[Tank]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-chaos-colossus"
+  },
+  {
+   "name": "Chaos Martyr",
+   "type": "Unit",
+   "domains": [
+    "Chaos"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 2,
+   "text": "[Deathknell] \u2014 Draw 1.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-chaos-martyr"
+  },
+  {
+   "name": "Chaos Bolt",
+   "type": "Spell",
+   "domains": [
+    "Chaos"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "[Action] Deal 3 to a unit.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-chaos-bolt"
+  },
+  {
+   "name": "Chaos Surge",
+   "type": "Spell",
+   "domains": [
+    "Chaos"
+   ],
+   "energy": 1,
+   "power": 0,
+   "might": 0,
+   "text": "[Reaction] Give a unit +2 might this turn.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-chaos-surge"
+  },
+  {
+   "name": "Chaos Insight",
+   "type": "Spell",
+   "domains": [
+    "Chaos"
+   ],
+   "energy": 3,
+   "power": 0,
+   "might": 0,
+   "text": "Draw 2.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-chaos-insight"
+  },
+  {
+   "name": "Chaos Blade",
+   "type": "Gear",
+   "domains": [
+    "Chaos"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "Equip \u2014 +2 might.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-chaos-blade"
+  },
+  {
+   "name": "Order Recruit",
+   "type": "Unit",
+   "domains": [
+    "Order"
+   ],
+   "energy": 1,
+   "power": 0,
+   "might": 1,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-order-recruit"
+  },
+  {
+   "name": "Order Scout",
+   "type": "Unit",
+   "domains": [
+    "Order"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 2,
+   "text": "[Accelerate]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-order-scout"
+  },
+  {
+   "name": "Order Soldier",
+   "type": "Unit",
+   "domains": [
+    "Order"
+   ],
+   "energy": 2,
+   "power": 1,
+   "might": 3,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-order-soldier"
+  },
+  {
+   "name": "Order Guardian",
+   "type": "Unit",
+   "domains": [
+    "Order"
+   ],
+   "energy": 3,
+   "power": 0,
+   "might": 3,
+   "text": "[Tank] [Shield]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-order-guardian"
+  },
+  {
+   "name": "Order Raider",
+   "type": "Unit",
+   "domains": [
+    "Order"
+   ],
+   "energy": 3,
+   "power": 1,
+   "might": 3,
+   "text": "[Assault 2]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-order-raider"
+  },
+  {
+   "name": "Order Veteran",
+   "type": "Unit",
+   "domains": [
+    "Order"
+   ],
+   "energy": 4,
+   "power": 1,
+   "might": 5,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-order-veteran"
+  },
+  {
+   "name": "Order Colossus",
+   "type": "Unit",
+   "domains": [
+    "Order"
+   ],
+   "energy": 6,
+   "power": 1,
+   "might": 7,
+   "text": "[Tank]",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-order-colossus"
+  },
+  {
+   "name": "Order Martyr",
+   "type": "Unit",
+   "domains": [
+    "Order"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 2,
+   "text": "[Deathknell] \u2014 Draw 1.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-order-martyr"
+  },
+  {
+   "name": "Order Bolt",
+   "type": "Spell",
+   "domains": [
+    "Order"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "[Action] Deal 3 to a unit.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-order-bolt"
+  },
+  {
+   "name": "Order Surge",
+   "type": "Spell",
+   "domains": [
+    "Order"
+   ],
+   "energy": 1,
+   "power": 0,
+   "might": 0,
+   "text": "[Reaction] Give a unit +2 might this turn.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-order-surge"
+  },
+  {
+   "name": "Order Insight",
+   "type": "Spell",
+   "domains": [
+    "Order"
+   ],
+   "energy": 3,
+   "power": 0,
+   "might": 0,
+   "text": "Draw 2.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-order-insight"
+  },
+  {
+   "name": "Order Blade",
+   "type": "Gear",
+   "domains": [
+    "Order"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "Equip \u2014 +2 might.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-order-blade"
+  },
+  {
+   "name": "Ruin",
+   "type": "Spell",
+   "domains": [
+    "Chaos"
+   ],
+   "energy": 4,
+   "power": 1,
+   "might": 0,
+   "text": "Kill a unit.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-ruin"
+  },
+  {
+   "name": "Firestorm",
+   "type": "Spell",
+   "domains": [
+    "Fury"
+   ],
+   "energy": 5,
+   "power": 1,
+   "might": 0,
+   "text": "Deal 2 to all enemy units.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-firestorm"
+  },
+  {
+   "name": "Daze",
+   "type": "Spell",
+   "domains": [
+    "Calm"
+   ],
+   "energy": 1,
+   "power": 0,
+   "might": 0,
+   "text": "[Reaction] Stun a unit.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-daze"
+  },
+  {
+   "name": "Growth",
+   "type": "Spell",
+   "domains": [
+    "Body"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "Channel 1 rune.",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-growth"
+  },
+  {
+   "name": "Ember - Legend",
+   "type": "Legend",
+   "domains": [
+    "Fury",
+    "Chaos"
+   ],
+   "energy": 0,
+   "power": 0,
+   "might": 0,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-ember---legend"
+  },
+  {
+   "name": "Ember - Champion",
+   "type": "Unit",
+   "domains": [
+    "Fury"
+   ],
+   "energy": 4,
+   "power": 1,
+   "might": 5,
+   "text": "[Assault 1]",
+   "supertype": "Champion",
+   "signature": false,
+   "id": "sample-ember---champion"
+  },
+  {
+   "name": "Ember - Signature Trick",
+   "type": "Spell",
+   "domains": [
+    "Chaos"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "[Action] Deal 4 to a unit.",
+   "supertype": null,
+   "signature": true,
+   "id": "sample-ember---signature-trick"
+  },
+  {
+   "name": "Warden - Legend",
+   "type": "Legend",
+   "domains": [
+    "Body",
+    "Order"
+   ],
+   "energy": 0,
+   "power": 0,
+   "might": 0,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-warden---legend"
+  },
+  {
+   "name": "Warden - Champion",
+   "type": "Unit",
+   "domains": [
+    "Body"
+   ],
+   "energy": 4,
+   "power": 1,
+   "might": 5,
+   "text": "[Assault 1]",
+   "supertype": "Champion",
+   "signature": false,
+   "id": "sample-warden---champion"
+  },
+  {
+   "name": "Warden - Signature Trick",
+   "type": "Spell",
+   "domains": [
+    "Order"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "[Action] Deal 4 to a unit.",
+   "supertype": null,
+   "signature": true,
+   "id": "sample-warden---signature-trick"
+  },
+  {
+   "name": "Tide - Legend",
+   "type": "Legend",
+   "domains": [
+    "Mind",
+    "Calm"
+   ],
+   "energy": 0,
+   "power": 0,
+   "might": 0,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-tide---legend"
+  },
+  {
+   "name": "Tide - Champion",
+   "type": "Unit",
+   "domains": [
+    "Mind"
+   ],
+   "energy": 4,
+   "power": 1,
+   "might": 5,
+   "text": "[Assault 1]",
+   "supertype": "Champion",
+   "signature": false,
+   "id": "sample-tide---champion"
+  },
+  {
+   "name": "Tide - Signature Trick",
+   "type": "Spell",
+   "domains": [
+    "Calm"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "[Action] Deal 4 to a unit.",
+   "supertype": null,
+   "signature": true,
+   "id": "sample-tide---signature-trick"
+  },
+  {
+   "name": "Gale - Legend",
+   "type": "Legend",
+   "domains": [
+    "Chaos",
+    "Mind"
+   ],
+   "energy": 0,
+   "power": 0,
+   "might": 0,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-gale---legend"
+  },
+  {
+   "name": "Gale - Champion",
+   "type": "Unit",
+   "domains": [
+    "Chaos"
+   ],
+   "energy": 4,
+   "power": 1,
+   "might": 5,
+   "text": "[Assault 1]",
+   "supertype": "Champion",
+   "signature": false,
+   "id": "sample-gale---champion"
+  },
+  {
+   "name": "Gale - Signature Trick",
+   "type": "Spell",
+   "domains": [
+    "Mind"
+   ],
+   "energy": 2,
+   "power": 0,
+   "might": 0,
+   "text": "[Action] Deal 4 to a unit.",
+   "supertype": null,
+   "signature": true,
+   "id": "sample-gale---signature-trick"
+  },
+  {
+   "name": "Sunken Ruins",
+   "type": "Battlefield",
+   "domains": [],
+   "energy": 0,
+   "power": 0,
+   "might": 0,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-sunken-ruins"
+  },
+  {
+   "name": "Windy Pass",
+   "type": "Battlefield",
+   "domains": [],
+   "energy": 0,
+   "power": 0,
+   "might": 0,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-windy-pass"
+  },
+  {
+   "name": "Old Forge",
+   "type": "Battlefield",
+   "domains": [],
+   "energy": 0,
+   "power": 0,
+   "might": 0,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-old-forge"
+  },
+  {
+   "name": "Glass Lake",
+   "type": "Battlefield",
+   "domains": [],
+   "energy": 0,
+   "power": 0,
+   "might": 0,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-glass-lake"
+  },
+  {
+   "name": "Ashen Field",
+   "type": "Battlefield",
+   "domains": [],
+   "energy": 0,
+   "power": 0,
+   "might": 0,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-ashen-field"
+  },
+  {
+   "name": "Quiet Grove",
+   "type": "Battlefield",
+   "domains": [],
+   "energy": 0,
+   "power": 0,
+   "might": 0,
+   "text": "",
+   "supertype": null,
+   "signature": false,
+   "id": "sample-quiet-grove"
+  }
+ ]
+}

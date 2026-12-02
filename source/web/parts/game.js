@@ -1,0 +1,389 @@
+// ------------------------------------------------------------------ card art (procedural, no images)
+const hash = (s) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+const dcol = (d) => DOMCOL[d] || "#6b7280";
+function artBg(c) {
+  const h = hash(c.name), d0 = dcol(c.domains[0]), d1 = dcol(c.domains[1] || c.domains[0]);
+  const x = 15 + (h % 70), y = 15 + ((h >>> 8) % 60), hue = (h >>> 16) % 360, ang = (h >>> 4) % 360;
+  return `background:radial-gradient(circle at ${x}% ${y}%, rgba(255,255,255,.38), transparent 38%),` +
+    `radial-gradient(circle at ${100 - x}% ${100 - y}%, hsl(${hue} 70% 45% / .55), transparent 55%),` +
+    `radial-gradient(ellipse at 50% 120%, ${d1}, transparent 70%), linear-gradient(${ang}deg, ${d0}, #10121a 85%)`;
+}
+const frameBg = (c) => c.domains.length
+  ? `linear-gradient(140deg, #f6e3a1, ${dcol(c.domains[0])} 28%, ${dcol(c.domains[1] || c.domains[0])} 72%, #7a5810)`
+  : "linear-gradient(140deg, #f6e3a1, #8d8a80 40%, #4b4a45 75%, #7a5810)";
+const glyph = (c) => `<svg aria-hidden="true"><use href="#g-${c.type === "Battlefield" ? "Field" : c.domains[0] || "Field"}"/></svg>`;
+function ini(c) {
+  const base = c.name.split(/\s+-\s+/)[0].replace(/[^\p{L}\s']/gu, " ").trim().split(/\s+/);
+  return (base.length > 1 ? base[0][0] + base[1][0] : base[0].slice(0, 2)).toUpperCase();
+}
+
+function prettyText(card) {
+  let h = esc(card.text || "");
+  h = h.replace(/:rb_energy_(\d+):/g, '<span class="ic" title="Energia">$1</span>')
+    .replace(/\{T\}/g, '<span class="ic" title="Wyczerpaj" style="background:#6b4c0e">↷</span>')
+    .replace(/\{(Fury|Calm|Mind|Body|Chaos|Order)\}/g, (m, d) => `<span class="ic dot" style="background:${DOMCOL[d]}" title="Moc: ${DOMPL[d]}"></span>`)
+    .replace(/\{Rainbow\}/g, '<span class="ic dot" style="background:conic-gradient(var(--fury),var(--body),var(--order),var(--calm),var(--mind),var(--chaos),var(--fury))" title="Moc dowolnej domeny"></span>')
+    .replace(/:rb_might:/g, "Might").replace(/\[([A-Za-z ]+\d*)\](\[&gt;\])?/g, '<span class="kw">$1</span>')
+    .replace(/ \/ /g, "<br>");
+  return { html: h, unsup: RB.profile(card).unsupported };
+}
+function costGems(c) {
+  const col = c.domains.length > 1 ? `linear-gradient(90deg, ${dcol(c.domains[0])} 50%, ${dcol(c.domains[1])} 50%)` : dcol(c.domains[0]);
+  return `<span class="e" title="Energia">${c.energy}</span>` + Array.from({ length: c.power }, () => `<span class="pw" title="Moc" style="background:${col}"></span>`).join("");
+}
+const shortName = (c) => c.name.replace(/ - Starter$/, "");
+function cardFrame(c, attrs = "", cls = "") {
+  const t = prettyText(c).html;
+  return `<button class="cf ${c.type === "Spell" ? "spell" : ""} ${cls}" style="--frame:${frameBg(c)}" ${attrs} aria-label="${esc(c.name)}">
+    <span class="fr"><span class="inr">
+      <span class="art" style="${artBg(c)}">${glyph(c)}<span class="ini">${ini(c)}</span></span>
+      <span class="nb">${esc(shortName(c))}</span>
+      <span class="ty">${TYPEPL[c.type] || c.type}${c.signature ? " · sygn." : ""}</span>
+      <span class="tx"><span class="clamp">${t || "&nbsp;"}</span></span>
+    </span></span>
+    ${["Battlefield", "Legend"].includes(c.type) ? "" : `<span class="cost">${costGems(c)}</span>`}
+    ${c.type === "Unit" ? `<span class="mt"><span>${c.might}</span></span>` : ""}
+    ${c.isChampion ? '<span class="champ">BOHATER</span>' : ""}</button>`;
+}
+// Card frames are also used by the bot-vs-bot tab? No: that tab is text only.
+
+// ------------------------------------------------------------------ play state
+const ME = 0, BOTI = 1;
+const ui = { mode: "idle", sel: new Set(), pending: null, mullPick: new Set(), mullRes: null, turnRes: null, turnRej: null, sdRes: null, sdLoc: null, busy: false };
+// Visual effects: what changed since the last render, with start times so re-renders keep animations continuous.
+const fx = { prev: new Map(), enter: new Map(), moved: new Map(), hit: new Map(), float: new Map(), ghosts: [], clash: null, spot: null, banner: null,
+  ptsPrev: [0, 0], ptsT: [0, 0], ptsFrom: [0, 0], lineIdx: 0, timer: null };
+const now = () => performance.now();
+const live = (t0, dur) => t0 != null && now() - t0 < dur;
+const delay = (t0) => `animation-delay:-${Math.round(now() - t0)}ms`;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function resetFx() {
+  Object.assign(fx, { prev: new Map(), enter: new Map(), moved: new Map(), hit: new Map(), float: new Map(), ghosts: [], clash: null, spot: null, banner: null,
+    ptsPrev: [0, 0], ptsT: [0, 0], ptsFrom: [0, 0], lineIdx: 0 });
+}
+
+function diffFx() {
+  const t = now(), alive = new Set();
+  for (const u of G.units) {
+    alive.add(u.uid);
+    const p = fx.prev.get(u.uid);
+    if (!p) fx.enter.set(u.uid, t);
+    else {
+      if (u.damage > p.dmg) { fx.hit.set(u.uid, t); fx.float.set(u.uid, { txt: "−" + (u.damage - p.dmg), t0: t }); }
+      if (u.loc !== p.loc) fx.moved.set(u.uid, t);
+    }
+  }
+  for (const [uid, p] of fx.prev) if (!alive.has(uid)) fx.ghosts.push({ ...p, uid, t0: t });
+  fx.ghosts = fx.ghosts.filter((g) => live(g.t0, 800));
+  fx.prev = new Map(G.units.map((u) => [u.uid, { dmg: u.damage, loc: u.loc, card: u.card, owner: u.owner, might: u.might }]));
+  G.players.forEach((p, i) => { if (p.points > fx.ptsPrev[i]) { fx.ptsFrom[i] = fx.ptsPrev[i]; fx.ptsT[i] = t; } fx.ptsPrev[i] = p.points; });
+  for (; fx.lineIdx < G.lines.length; fx.lineIdx++) {
+    const l = G.lines[fx.lineIdx];
+    if (l.kind === "combat") fx.clash = { loc: l.loc, txt: `${l.ad} : ${l.dd}`, t0: t };
+    if ((l.kind === "play" || l.kind === "spell") && l.card && l.p === BOTI) fx.spot = { card: l.card, t0: t };
+    if (l.kind === "turn") fx.banner = { me: l.p === ME, t0: t };
+  }
+}
+
+function rerollPlay() {
+  const r = RB.makeRng(Math.floor(Math.random() * 1e9));
+  try { playDecks = [makeDeck($("myDeck").value, r), makeDeck($("botDeck").value, r)]; }
+  catch (e) { playDecks = null; $("myInfo").innerHTML = `<div class="legal bad">${esc(e.message)}</div>`; $("startGame").disabled = true; return; }
+  $("myInfo").innerHTML = deckInfoHtml(playDecks[0]);
+  $("botInfo").innerHTML = deckInfoHtml(playDecks[1]);
+  $("startGame").disabled = false;
+}
+
+const humanUi = {
+  mulligan() { ui.mode = "mulligan"; ui.mullPick = new Set(); render(); return new Promise((res) => (ui.mullRes = res)); },
+  main() { ui.mode = "main"; ui.sel.clear(); render(); return new Promise((res, rej) => { ui.turnRes = res; ui.turnRej = rej; }); },
+  showdown(g, p, loc) {
+    if (!g.playable(p, "showdown").length) return Promise.resolve(null); // nothing castable: pass automatically
+    const prev = ui.mode; ui.mode = "showdown"; ui.sdLoc = loc; render();
+    return new Promise((res) => (ui.sdRes = (v) => { ui.mode = prev; ui.sdRes = null; res(v); }));
+  },
+};
+
+function startGame() {
+  if (!playDecks) return;
+  closeSheet();
+  const f = $("firstSel").value;
+  const g = new RB.LiveGame(playDecks[0], playDecks[1], new RB.HumanAgent(humanUi), new RB.AGENTS[$("botKind").value](), {
+    seed: Math.floor(Math.random() * 1e9), first: f === "r" ? null : +f, names: ["Ty", "Bot"], delay: +$("pace").value, onUpdate: () => G === g && render() });
+  G = g; resetFx();
+  Object.assign(ui, { mode: "busy", sel: new Set(), pending: null, busy: false });
+  $("setup").hidden = true; $("board").hidden = false; $("actionbar").hidden = false;
+  window.scrollTo(0, 0);
+  g.start().then(() => { if (G === g) { ui.mode = "over"; render(); } });
+  render();
+}
+
+// Run a person's action. A GameOver raised inside it rejects the turn promise so the game loop ends.
+async function act(fn) {
+  if (ui.busy) return;
+  ui.busy = true; render();
+  try { await fn(); }
+  catch (e) {
+    if (e instanceof RB.GameOver) { if (ui.turnRej) ui.turnRej(e); }
+    else { console.error(e); note("Błąd: " + e.message); }
+  } finally { ui.busy = false; if (G && G.phase !== "over") render(); }
+}
+
+const locName = (loc) => (loc === RB.BASE ? "bazie" : G.battlefields[loc].card.name);
+const unitById = (uid) => G.units.find((u) => u.uid === +uid);
+
+function canMoveTo(u, dest) {
+  if (u.owner !== ME || u.exhausted || u.loc === dest) return false;
+  if (u.loc === RB.BASE || dest === RB.BASE) return true;
+  return u.prof.ganking; // battlefield to battlefield needs Ganking
+}
+function targetCandidates(card, loc = null) {
+  const kind = G.targetKind(card);
+  if (!kind) return [];
+  return G.units.filter((u) => (kind === "enemy" ? u.owner !== ME : u.owner === ME) && (loc === null || u.loc === loc));
+}
+function beginPlay(card, accel) {
+  closeSheet();
+  const inSd = ui.mode === "showdown";
+  const cands = targetCandidates(card, inSd ? ui.sdLoc : null);
+  if (cands.length) { ui.pending = { card, accel, cands, back: ui.mode }; ui.mode = "target"; render(); return; }
+  finishPlay(card, null, accel, inSd);
+}
+function finishPlay(card, target, accel, inSd) {
+  if (inSd) { ui.sdRes([card, target]); render(); return; }
+  act(() => G.playCard(G.players[ME], card, target, accel));
+}
+
+const ICON = {
+  tank: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></svg>',
+};
+
+function unitHtml(u, myMain, tgt) {
+  const sel = ui.sel.has(u.uid), movable = myMain && u.owner === ME && !u.exhausted;
+  let anim = "", style = "";
+  if (!reduced && live(fx.enter.get(u.uid), 550)) { anim = "enter"; style = delay(fx.enter.get(u.uid)); }
+  else if (!reduced && live(fx.moved.get(u.uid), 500)) { anim = "moved"; style = delay(fx.moved.get(u.uid)); }
+  const hit = !reduced && live(fx.hit.get(u.uid), 600) ? `<span class="hit" style="${delay(fx.hit.get(u.uid))}"></span>` : "";
+  const fl = fx.float.get(u.uid);
+  const float = fl && live(fl.t0, 1100) ? `<span class="float" style="${delay(fl.t0)}">${fl.txt}</span>` : "";
+  const boosted = u.buffed || u.temp > 0 || u.gear > 0;
+  const tags = [u.prof.tank ? `<i title="Tank" style="color:#9ad3ff">${ICON.tank}</i>` : "", u.stunned ? '<i title="Ogłuszona" style="color:#ffd257">✶</i>' : "",
+    u.damage ? `<i title="Obrażenia" style="background:#7a120a;color:#fff">−${u.damage}</i>` : ""].join("");
+  return `<button class="unit o${u.owner} ${u.exhausted ? "ex" : ""} ${sel ? "sel" : movable ? "can" : ""} ${tgt.has(u) ? "tgt" : ""} ${anim}" style="${style}" data-unit="${u.uid}"
+    aria-label="${esc(u.card.name)}, Might ${u.might}${u.exhausted ? ", wyczerpana" : ""}">
+    <span class="body"><span class="art" style="${artBg(u.card)}">${glyph(u.card)}</span><span class="ini">${ini(u.card)}</span>
+      <span class="un">${esc(shortName(u.card))}</span>${hit}</span>
+    ${u.exhausted ? '<span class="zz">zZ</span>' : ""}<span class="tags">${tags}</span>${float}
+    <span class="mi ${boosted ? "up" : ""}">${u.might}</span></button>`;
+}
+function ghostHtml(g) {
+  return `<span class="unit o${g.owner} ghost" style="${delay(g.t0)}"><span class="body"><span class="art" style="${artBg(g.card)}">${glyph(g.card)}</span>
+    <span class="ini">${ini(g.card)}</span><span class="un">${esc(shortName(g.card))}</span></span><span class="mi">${g.might}</span></span>`;
+}
+
+function hudHtml(p, isMe) {
+  const ready = p.runes.filter((r) => !r.exhausted).length;
+  const gems = p.runes.map((r) => `<span class="gem ${r.exhausted ? "ex" : ""}" style="--g:${dcol(r.card.domains[0])}" title="${esc(r.card.name)}${r.exhausted ? " (wyczerpana)" : ""}"></span>`).join("");
+  const pi = p.idx, from = fx.ptsFrom[pi], fresh = live(fx.ptsT[pi], 900) && !reduced;
+  const track = Array.from({ length: RB.VICTORY_SCORE }, (_, i) =>
+    `<i class="${i < p.points ? "on" : ""} ${fresh && i >= from && i < p.points ? "new" : ""}" ${fresh && i >= from && i < p.points ? `style="${delay(fx.ptsT[pi])}"` : ""}></i>`).join("");
+  const leg = p.deck.legend;
+  const extra = isMe
+    ? `<span>Talia <b>${p.library.length}</b></span><span>Odrzucone <b>${p.trash.length}</b></span><span>Tura <b>${G.turn}</b></span>`
+    : `<span class="cardback" title="Karty w ręce bota">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span><b>${p.hand.length}</b>
+       <span>Talia <b>${p.library.length}</b></span>${p.championZone ? `<button class="chip" data-champview="1">Bohater: ${esc(shortName(p.championZone))}</button>` : ""}`;
+  return `<div class="hud ${isMe ? "me" : "bot"} ${G.active === pi && G.phase !== "over" ? "active" : ""}">
+    <button class="avatar" style="${artBg(leg)}; border:none; padding:0" data-legend="${pi}" aria-label="Legenda ${esc(leg.name)}">${glyph(leg)}<span>${ini(leg)}</span></button>
+    <div style="min-width:0"><div class="nm">${isMe ? "Ty" : "Bot"}<small>${esc(shortName(leg))}</small></div><div class="track" aria-label="${p.points} z ${RB.VICTORY_SCORE} punktów">${track}</div></div>
+    <div class="bigpts">${p.points}<small>/ ${RB.VICTORY_SCORE} PKT</small></div>
+    <div class="hudrow"><span class="energy" title="Gotowe runy">${ready}/${p.runes.length}</span><span class="gems">${gems}</span>${extra}</div></div>`;
+}
+
+function render() {
+  if (!G || G.phase === "setup") return;
+  diffFx();
+  const me = G.players[ME], bot = G.players[BOTI];
+  const myMain = G.active === ME && G.phase === "main" && ui.mode === "main" && !ui.busy;
+  const tgt = ui.mode === "target" ? new Set(ui.pending.cands) : new Set();
+  const U = (u) => unitHtml(u, myMain, tgt);
+  const ghostsAt = (loc, owner) => fx.ghosts.filter((g) => g.loc === loc && g.owner === owner).map(ghostHtml).join("");
+  const selUnits = [...ui.sel].map(unitById).filter(Boolean);
+  const sendBtn = (dest, cls = "") => myMain && selUnits.length && selUnits.every((u) => canMoveTo(u, dest))
+    ? `<button class="send ${cls}" data-send="${dest}">${dest === RB.BASE ? "Cofnij do bazy" : "Wyślij tutaj"} (${selUnits.length})</button>` : "";
+  const bfHtml = (bf) => {
+    const here = G.unitsAt(bf.idx);
+    const ctl = bf.controller === null ? "niczyje" : bf.controller === ME ? "twoje" : "bota";
+    const clash = fx.clash && fx.clash.loc === bf.idx && live(fx.clash.t0, 1400) && !reduced ? `<div class="clash" style="${delay(fx.clash.t0)}"><b>⚔ ${fx.clash.txt}</b></div>` : "";
+    return `<div class="bf ${bf.controller === null ? "" : "c" + bf.controller} ${G.showdownLoc === bf.idx ? "sd" : ""}">
+      ${G.showdownLoc === bf.idx ? '<span class="sdtag">STARCIE</span>' : ""}
+      <div class="bfart" style="${artBg(bf.card)}" data-bfcard="${bf.idx}"><span class="bfn">${esc(bf.card.name)}</span><span class="ctl">Kontrola: ${ctl}</span></div>
+      <div class="half">${here.filter((u) => u.owner === BOTI).map(U).join("")}${ghostsAt(bf.idx, BOTI)}</div>
+      <div class="mid"></div>
+      <div class="half">${here.filter((u) => u.owner === ME).map(U).join("")}${ghostsAt(bf.idx, ME)}</div>
+      ${sendBtn(bf.idx)}${clash}</div>`;
+  };
+  const okSet = new Set(myMain ? G.playable(me) : ui.mode === "showdown" ? G.playable(me, "showdown") : []);
+  const champ = me.championZone ? cardFrame(me.championZone, 'data-champ="1"', okSet.has(me.championZone) ? "ok" : "") : "";
+  const hand = me.hand.map((c, i) => cardFrame(c, `data-hand="${i}"`, okSet.has(c) ? "ok" : "")).join("");
+  const empty = '<span class="emptyz">pusto</span>';
+  const board = $("board");
+  const keep = { open: board.querySelector("details")?.open, scroll: board.querySelector(".hand")?.scrollLeft || 0 };
+
+  board.innerHTML = `<div class="arena">
+    ${hudHtml(bot, false)}
+    <div class="zone"><span class="zl">Baza bota</span>${G.unitsOf(BOTI, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, BOTI) || empty}</div>
+    <div class="bfs">${G.battlefields.map(bfHtml).join("")}</div>
+    <div class="zone"><span class="zl">Twoja baza</span>${sendBtn(RB.BASE, "base")}${G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME) || empty}</div>
+    ${hudHtml(me, true)}
+    <div class="handwrap"><span class="handlbl">Twoja ręka · ${me.hand.length}</span><div class="hand" aria-label="Twoja ręka">${champ}${hand || '<span class="emptyz">Pusta ręka</span>'}</div></div>
+    <details ${keep.open ? "open" : ""}><summary>Dziennik partii</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}" style="${l.kind === "turn" || l.p < 0 ? "" : `border-left:3px solid var(--p${l.p + 1});padding-left:8px`}">${esc(l.msg)}</div>`).join("")}</div></details>
+  </div>`;
+  const h = board.querySelector(".hand"); if (h) h.scrollLeft = keep.scroll;
+
+  renderOverlays();
+  renderBar(myMain, okSet);
+  if (ui.mode === "mulligan") openMulligan();
+  if (G.phase === "over" && !$("sheetBg").dataset.viewing) openOver();
+
+  // One follow-up render when the longest running effect ends, so ghosts and flashes clear.
+  const ends = [...fx.ghosts.map((g) => g.t0 + 800), fx.clash ? fx.clash.t0 + 1400 : 0, fx.spot ? fx.spot.t0 + 1900 : 0, fx.banner ? fx.banner.t0 + 1500 : 0]
+    .filter((t) => t > now());
+  if (ends.length) { clearTimeout(fx.timer); fx.timer = setTimeout(() => G && render(), Math.max(...ends) - now() + 30); }
+}
+
+function renderOverlays() {
+  let html = "";
+  if (fx.banner && live(fx.banner.t0, 1500) && !reduced && G.phase !== "over")
+    html += `<div class="banner ${fx.banner.me ? "" : "bot"}" style="${delay(fx.banner.t0)}"><div>${fx.banner.me ? "Twoja tura" : "Tura bota"}</div></div>`;
+  if (fx.spot && live(fx.spot.t0, 1900))
+    html += `<div class="spot" style="${reduced ? "" : delay(fx.spot.t0)}"><span class="who">Bot zagrywa</span>${cardFrame(fx.spot.card, 'tabindex="-1"')}</div>`;
+  $("fxlayer").innerHTML = html;
+}
+
+function renderBar(myMain, okSet) {
+  let prompt = "", btns = "";
+  if (G.phase === "over") { prompt = "Koniec partii."; btns = `<button data-act="newgame">Zmień talie</button><button class="endturn" data-act="rematch">Rewanż</button>`; }
+  else switch (ui.mode) {
+    case "mulligan": prompt = "Wybierz do 2 kart do wymiany."; break;
+    case "main": {
+      if (ui.busy) { prompt = "Rozgrywanie…"; break; }
+      const moves = G.unitsOf(ME).some((u) => !u.exhausted);
+      prompt = ui.sel.size ? `Zaznaczone: ${ui.sel.size}. Dotknij „Wyślij tutaj” przy polu bitwy.` : okSet.size || moves ? "Twoja tura: zagraj kartę (zielona ramka) albo wyślij jednostki." : "Nie masz już ruchów.";
+      btns = (ui.sel.size ? `<button data-act="clearsel">Odznacz</button>` : "") + `<button class="endturn ${okSet.size || moves ? "" : "done"}" data-act="endturn">Koniec tury</button>`;
+      break;
+    }
+    case "target":
+      prompt = `Wskaż cel: ${ui.pending.card.name}`;
+      btns = `<button data-act="notarget">Wybierz za mnie</button><button data-act="canceltarget">Anuluj</button>`;
+      break;
+    case "showdown":
+      prompt = `Starcie na ${locName(ui.sdLoc)}! Zagraj Akcję lub Reakcję albo pasuj.`;
+      btns = `<button class="pass" data-act="pass">Pasuj</button>`;
+      break;
+    default: prompt = G.active === BOTI ? "Bot myśli…" : "Rozgrywanie…";
+  }
+  $("prompt").textContent = prompt;
+  $("btns").innerHTML = btns;
+  $("recent").innerHTML = G.lines.slice(-2).map((l) => `<div style="color:${l.kind === "turn" ? "#f2cf74" : l.p === ME ? "var(--p1)" : l.p === BOTI ? "var(--p2)" : "inherit"}">${esc(l.msg)}</div>`).join("");
+}
+
+function note(t) { if (G) { G.lines.push({ turn: G.turn, p: -1, msg: t, kind: "" }); render(); } }
+
+// ------------------------------------------------------------------ sheets
+function openSheet(html) { $("sheet").innerHTML = html; $("sheetBg").hidden = false; }
+function closeSheet() { $("sheetBg").hidden = true; $("sheet")._card = null; delete $("sheetBg").dataset.viewing; }
+$("sheetBg").addEventListener("click", (e) => { if (e.target === $("sheetBg") && ui.mode !== "mulligan" && G?.phase !== "over") closeSheet(); });
+
+function cardSheet(card, { fromHand = false, unit = null } = {}) {
+  const t = prettyText(card), prof = RB.profile(card);
+  let actions = "", info = "";
+  if (fromHand && G) {
+    const me = G.players[ME], sd = ui.mode === "showdown";
+    const myMain = ui.mode === "main" && G.active === ME && !ui.busy;
+    const ok = sd ? G.playable(me, "showdown").includes(card) : myMain && G.playable(me).includes(card);
+    if (ok) {
+      actions += `<button class="primary" data-play="0">Zagraj</button>`;
+      if (!sd && card.type === "Unit" && prof.accelerate && G.canPay(me, card, true)) actions += `<button data-play="1">Zagraj z przyspieszeniem</button>`;
+    } else if (sd) info = "W starciu możesz zagrać tylko czary z Action lub Reaction, na które masz runy.";
+    else if (!myMain) info = "Karty zagrywasz w swojej fazie głównej.";
+    else info = `Za mało run: potrzeba ${card.energy} Energii${card.power ? ` i ${card.power} Mocy (${card.domains.map((d) => DOMPL[d]).join("/")})` : ""}.`;
+  }
+  if (unit) info = `${unit.owner === ME ? "Twoja" : "Bota"} jednostka w: ${esc(locName(unit.loc))} · Might teraz ${unit.might}${unit.damage ? ` · obrażenia ${unit.damage}` : ""}${unit.exhausted ? " · wyczerpana" : " · gotowa"}${unit.buffed ? " · wzmocniona" : ""}${unit.stunned ? " · ogłuszona" : ""}`;
+  openSheet(`<div class="bigcard">${cardFrame(card, 'tabindex="-1"', "big")}</div>
+    <div class="note">${TYPEPL[card.type] || card.type}${card.isChampion ? " · bohater" : ""}${card.signature ? " · sygnatura" : ""}${card.domains.length ? " · " + card.domains.map((d) => DOMPL[d] || d).join(", ") : ""}${card.tags.length ? " · " + esc(card.tags.join(", ")) : ""}</div>
+    ${t.unsup.length ? `<div class="warn">Silnik pomija: ${esc(t.unsup.join("; "))}</div>` : ""}
+    ${info ? `<div class="note">${info}</div>` : ""}
+    <div class="btns">${actions}<button data-act="close">Zamknij</button></div>`);
+  $("sheet")._card = card;
+}
+
+function openMulligan() {
+  const me = G.players[ME];
+  openSheet(`<h3>Ręka startowa</h3><p class="note">Zaczyna: ${G.first === ME ? "Ty" : "Bot"}. Dotknij do ${RB.MULLIGAN_MAX} kart, które chcesz wymienić. Trafią na spód talii.</p>
+    <div class="mull">${me.hand.map((c, i) => cardFrame(c, `data-mull="${i}"`, ui.mullPick.has(i) ? "picked" : "")).join("")}</div>
+    <div class="btns"><button class="primary" data-act="mullok">${ui.mullPick.size ? `Wymień ${ui.mullPick.size}` : "Zostaw rękę"}</button></div>`);
+}
+
+function openOver() {
+  const w = G.winner;
+  const title = G.error ? "Błąd silnika" : w === null ? "Remis" : w === ME ? "Zwycięstwo!" : "Porażka";
+  openSheet(`<div class="over ${w === ME ? "" : "lose"}"><h2>${title}</h2><p class="bigpts" style="font-size:1.4rem">Ty ${G.players[ME].points} : ${G.players[BOTI].points} Bot</p>
+    <p class="note">${G.turn} tur · ${esc(G.endReason)}</p>
+    <div class="btns" style="width:100%"><button data-act="newgame">Zmień talie</button><button data-act="view">Zobacz stół</button><button class="primary" data-act="rematch">Rewanż</button></div></div>`);
+}
+
+// ------------------------------------------------------------------ clicks
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("button, [data-bfcard]");
+  if (!el) return;
+  const d = el.dataset;
+  if (d.act) {
+    switch (d.act) {
+      case "close": closeSheet(); break;
+      case "view": closeSheet(); $("sheetBg").dataset.viewing = "1"; break;
+      case "endturn": if (ui.mode === "main" && !ui.busy && ui.turnRes) { ui.mode = "busy"; ui.sel.clear(); const r = ui.turnRes; ui.turnRes = ui.turnRej = null; r(); render(); } break;
+      case "clearsel": ui.sel.clear(); render(); break;
+      case "pass": if (ui.sdRes) ui.sdRes(null); render(); break;
+      case "canceltarget": ui.mode = ui.pending.back; ui.pending = null; render(); break;
+      case "notarget": { const p = ui.pending; ui.mode = p.back; ui.pending = null; finishPlay(p.card, null, p.accel, p.back === "showdown"); break; }
+      case "mullok": { const me = G.players[ME]; const back = [...ui.mullPick].map((i) => me.hand[i]); closeSheet(); ui.mode = "busy"; const r = ui.mullRes; ui.mullRes = null; r(back); break; }
+      case "newgame": closeSheet(); G = null; $("fxlayer").innerHTML = ""; $("setup").hidden = false; $("board").hidden = true; $("actionbar").hidden = true; rerollPlay(); break;
+      case "rematch": startGame(); break;
+    }
+    return;
+  }
+  if (!G) return;
+  if (d.mull !== undefined) { const i = +d.mull; if (ui.mullPick.has(i)) ui.mullPick.delete(i); else if (ui.mullPick.size < RB.MULLIGAN_MAX) ui.mullPick.add(i); openMulligan(); return; }
+  if (d.play !== undefined) { const c = $("sheet")._card; if (c) beginPlay(c, d.play === "1"); return; }
+  if (ui.mode === "target" && !d.unit) return;
+  if (d.hand !== undefined) { cardSheet(G.players[ME].hand[+d.hand], { fromHand: true }); return; }
+  if (d.champ) { cardSheet(G.players[ME].championZone, { fromHand: true }); return; }
+  if (d.champview) { cardSheet(G.players[BOTI].championZone); return; }
+  if (d.legend !== undefined) { cardSheet(G.players[+d.legend].deck.legend); return; }
+  if (d.bfcard !== undefined) { cardSheet(G.battlefields[+d.bfcard].card); return; }
+  if (d.send !== undefined) {
+    const dest = +d.send, units = [...ui.sel].map(unitById).filter((u) => u && canMoveTo(u, dest));
+    ui.sel.clear();
+    act(() => G.moveLive(G.players[ME], units, dest));
+    return;
+  }
+  if (d.unit) {
+    const u = unitById(d.unit);
+    if (!u) return;
+    if (ui.mode === "target") {
+      if (!ui.pending.cands.includes(u)) return;
+      const p = ui.pending; ui.mode = p.back; ui.pending = null;
+      finishPlay(p.card, u, p.accel, p.back === "showdown");
+      return;
+    }
+    if (ui.mode === "main" && G.active === ME && !ui.busy && u.owner === ME && !u.exhausted) {
+      const first = [...ui.sel].map(unitById).filter(Boolean)[0];
+      if (first && first.loc !== u.loc) ui.sel.clear();
+      if (ui.sel.has(u.uid)) ui.sel.delete(u.uid); else ui.sel.add(u.uid);
+      render(); return;
+    }
+    cardSheet(u.card, { unit: u });
+  }
+});
+

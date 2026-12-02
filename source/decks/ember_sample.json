@@ -1,0 +1,45 @@
+{
+  "name": "Ember sample",
+  "legend": "Ember - Legend",
+  "champion": "Ember - Champion",
+  "main": {
+    "Fury Recruit": 2,
+    "Fury Surge": 2,
+    "Chaos Martyr": 2,
+    "Ember - Signature Trick": 2,
+    "Chaos Bolt": 2,
+    "Fury Insight": 2,
+    "Chaos Scout": 2,
+    "Chaos Recruit": 2,
+    "Chaos Surge": 2,
+    "Chaos Blade": 2,
+    "Fury Blade": 1,
+    "Chaos Soldier": 1,
+    "Fury Scout": 1,
+    "Fury Guardian": 1,
+    "Ruin": 1,
+    "Fury Bolt": 1,
+    "Chaos Insight": 1,
+    "Fury Martyr": 1,
+    "Fury Raider": 1,
+    "Gale - Champion": 1,
+    "Fury Soldier": 1,
+    "Chaos Veteran": 1,
+    "Fury Veteran": 1,
+    "Chaos Raider": 1,
+    "Chaos Guardian": 1,
+    "Ember - Champion": 1,
+    "Firestorm": 1,
+    "Fury Colossus": 1,
+    "Chaos Colossus": 1
+  },
+  "runes": {
+    "Chaos Rune": 6,
+    "Fury Rune": 6
+  },
+  "battlefields": [
+    "Windy Pass",
+    "Sunken Ruins",
+    "Ashen Field"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "name": "Warden sample",
+  "legend": "Warden - Legend",
+  "champion": "Warden - Champion",
+  "main": {
+    "Body Surge": 2,
+    "Order Recruit": 2,
+    "Growth": 2,
+    "Order Surge": 2,
+    "Order Martyr": 2,
+    "Body Martyr": 2,
+    "Warden - Signature Trick": 2,
+    "Body Guardian": 2,
+    "Body Bolt": 2,
+    "Body Raider": 2,
+    "Order Soldier": 2,
+    "Body Recruit": 2,
+    "Body Scout": 1,
+    "Body Insight": 1,
+    "Order Bolt": 1,
+    "Order Blade": 1,
+    "Body Blade": 1,
+    "Body Soldier": 1,
+    "Order Scout": 1,
+    "Warden - Champion": 1,
+    "Order Insight": 1,
+    "Order Raider": 1,
+    "Order Guardian": 1,
+    "Body Veteran": 1,
+    "Order Veteran": 1,
+    "Body Colossus": 1,
+    "Order Colossus": 1
+  },
+  "runes": {
+    "Body Rune": 6,
+    "Order Rune": 6
+  },
+  "battlefields": [
+    "Sunken Ruins",
+    "Ashen Field",
+    "Old Forge"
+  ]
+}

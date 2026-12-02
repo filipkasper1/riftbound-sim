@@ -1,0 +1,1095 @@
+<title>Symulator Riftbound</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Oxanium:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* A card table: the bot's side on top, two battlefields across the middle, your side and hand below,
+   and a sticky action bar that always says what the game is waiting for. */
+:root {
+  --bg: #eef0f3; --panel: #ffffff; --ink: #1b2130; --muted: #5d6679; --line: #d7dbe3; --felt: #e3e7ee;
+  --gold: #a57a14; --gold-soft: #f3e7c6; --p1: #2f6fd1; --p2: #c2412f; --ok: #2e8a55; --warn: #b7791f;
+  --fury: #d6453d; --calm: #3f9e6b; --mind: #3d7fd1; --body: #e08a2e; --chaos: #8b5cc7; --order: #c9a227;
+  --display: "Oxanium", "Segoe UI", system-ui, sans-serif;
+  --body-font: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f131b; --panel: #171d28; --ink: #e6e9f0; --muted: #98a1b3; --line: #2a3242; --felt: #121822;
+  --gold: #e2b84e; --gold-soft: #3a3020; --p1: #6ea2ff; --p2: #ff7b67; --ok: #5cc98a; --warn: #f0b25a; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0f131b; --panel: #171d28; --ink: #e6e9f0; --muted: #98a1b3; --line: #2a3242; --felt: #121822;
+  --gold: #e2b84e; --gold-soft: #3a3020; --p1: #6ea2ff; --p2: #ff7b67; --ok: #5cc98a; --warn: #f0b25a; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body-font); font-size: 15px; line-height: 1.45; margin: 0; }
+.wrap { max-width: 900px; margin: 0 auto; padding-block: 16px 150px;
+  padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 14px; }
+header { display: grid; gap: 10px; }
+header h1 { font-family: var(--display); font-weight: 700; font-size: 1.6rem; letter-spacing: .02em; margin: 0; }
+.eyebrow { font-family: var(--mono); font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.tabs button { flex: 0 0 auto; border-radius: 99px; padding: 6px 14px; font-size: .88rem; }
+.tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 12px; min-width: 0; }
+.panel h2 { font-family: var(--display); font-size: 1.05rem; margin: 0; letter-spacing: .03em; }
+.duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: stretch; }
+.rift { width: 2px; background: linear-gradient(var(--line), var(--gold), var(--line)); border-radius: 2px; }
+.side { display: grid; gap: 8px; min-width: 0; align-content: start; }
+.side .tag { font-family: var(--mono); font-size: .72rem; font-weight: 500; letter-spacing: .1em; }
+.side.a .tag { color: var(--p1); } .side.b .tag { color: var(--p2); }
+label { font-size: .8rem; color: var(--muted); display: grid; gap: 4px; }
+select, input[type=number], textarea { font: inherit; font-size: .95rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 7px; padding: 8px 10px; width: 100%; min-width: 0; }
+textarea { font-family: var(--mono); font-size: .78rem; min-height: 90px; resize: vertical; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.deckinfo { font-size: .85rem; display: grid; gap: 3px; }
+.deckinfo b { font-weight: 600; }
+.doms { display: flex; gap: 6px; flex-wrap: wrap; }
+.dom { font-family: var(--mono); font-size: .68rem; padding: 1px 8px; border-radius: 99px; color: #fff; letter-spacing: .04em; }
+.legal { font-size: .78rem; } .legal.ok { color: var(--ok); } .legal.bad { color: var(--p2); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+.row > label { flex: 1 1 120px; }
+button { font: inherit; font-weight: 600; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  padding: 9px 14px; cursor: pointer; touch-action: manipulation; }
+button:hover { border-color: var(--gold); }
+button.primary { background: var(--gold); color: var(--bg); border-color: var(--gold); font-family: var(--display); letter-spacing: .05em; padding: 10px 20px; }
+button:disabled { opacity: .45; cursor: default; }
+.linkish { background: none; border: none; padding: 0; color: var(--gold); font-weight: 500; text-decoration: underline; font-size: inherit; }
+.progress { height: 6px; background: var(--line); border-radius: 6px; overflow: hidden; }
+.progress i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .15s; }
+.vs { display: grid; gap: 6px; }
+.vs .names { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; font-size: .9rem; }
+.vs .names span:last-child { text-align: right; }
+.bar { display: flex; height: 34px; border-radius: 7px; overflow: hidden; font-family: var(--mono); font-weight: 500; font-size: .9rem; color: #fff; }
+.bar div { display: flex; align-items: center; padding: 0 10px; min-width: 0; white-space: nowrap; transition: flex-basis .4s; }
+.bar .a { background: var(--p1); } .bar .d { background: var(--muted); justify-content: center; } .bar .b { background: var(--p2); justify-content: flex-end; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.stat { border-top: 2px solid var(--line); padding-top: 8px; display: grid; gap: 2px; }
+.stat .k { font-size: .75rem; color: var(--muted); }
+.stat .v { font-family: var(--mono); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.stat .v small { font-size: .75rem; color: var(--muted); }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--muted); font-family: var(--mono); font-size: 10px; }
+.log { max-height: 420px; overflow: auto; font-family: var(--mono); font-size: .78rem; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--bg); }
+.log div { padding: 2px 0; overflow-wrap: anywhere; }
+.log .turn { color: var(--gold); margin-top: 8px; font-weight: 500; }
+.log .score { color: var(--ok); font-weight: 500; }
+.log .death { color: var(--muted); }
+.log .combat { color: var(--warn); }
+.log .p0 { border-left: 3px solid var(--p1); padding-left: 8px; }
+.log .p1 { border-left: 3px solid var(--p2); padding-left: 8px; }
+details { border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; font-weight: 600; }
+.note { font-size: .85rem; color: var(--muted); }
+.list { font-size: .85rem; padding-left: 18px; margin: 6px 0; display: grid; gap: 4px; }
+.msg { font-size: .85rem; padding: 8px 10px; border-radius: 7px; background: var(--gold-soft); }
+.empty { color: var(--muted); font-size: .9rem; }
+[hidden] { display: none !important; }
+
+/* ================= GAME TABLE =================
+   The arena is a dark, lit stone table in both themes (a physical play surface), with card frames
+   as physical objects. Colours come from tokens so both themes stay in one place. */
+:root {
+  --arena-hi: #3a3f52; --arena-lo: #14161f; --arena-edge: #0b0c12; --arena-ink: #f1ead8; --arena-muted: #a9a28f;
+  --rift-glow: #8fd3ff; --frame-ink: #f5efe0; --frame-text-bg: #ece3cc; --frame-text-ink: #2a2418;
+  --glow-ok: #5cf08a; --glow-sel: #ffd257; --glow-tgt: #ff5a4a; --dmg: #ff4d3d; --buffc: #6dff9b;
+  --gold-metal: linear-gradient(180deg, #f7e09a, #c99a2e 55%, #8a6414);
+  --card-font: "Cinzel", Georgia, "Times New Roman", serif;
+}
+.arena, .actionbar, .sheet-bg, #fxlayer { --p1: #4f8dff; --p2: #ff6a55; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --arena-hi: #4a4636; --arena-lo: #1d1b16; --arena-edge: #120f0a; } }
+
+.table { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.arena { position: relative; border-radius: 18px; padding: 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; color: var(--arena-ink);
+  background:
+    radial-gradient(120% 60% at 50% 50%, rgba(143, 211, 255, .10), transparent 60%),
+    radial-gradient(80% 50% at 50% 0%, var(--arena-hi), transparent 70%),
+    radial-gradient(80% 50% at 50% 100%, var(--arena-hi), transparent 70%),
+    var(--arena-lo);
+  box-shadow: inset 0 0 0 2px var(--arena-edge), inset 0 0 40px rgba(0,0,0,.6), 0 10px 30px rgba(0,0,0,.25); overflow: hidden; }
+.arena::before { content: ""; position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; margin-top: -1px;
+  background: linear-gradient(90deg, transparent, var(--rift-glow), transparent); opacity: .55; filter: blur(.5px); pointer-events: none; }
+
+/* --- HUD --- */
+.hud { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 6px 8px;
+  border-radius: 14px; background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(0,0,0,.25)); border: 1px solid rgba(255,255,255,.08); }
+.hud.active { box-shadow: 0 0 0 2px var(--glow-sel), 0 0 18px rgba(255, 210, 87, .35); }
+.avatar { width: 50px; height: 50px; border-radius: 50%; position: relative; display: grid; place-items: center; font-family: var(--card-font); font-weight: 700;
+  font-size: 1.15rem; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.6); box-shadow: 0 0 0 3px var(--side), 0 0 0 5px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.5); overflow: hidden; }
+.avatar svg { position: absolute; inset: 18%; width: 64%; height: 64%; color: rgba(255,255,255,.28); }
+.avatar span { position: relative; }
+.hud.me { --side: var(--p1); } .hud.bot { --side: var(--p2); }
+.hud .nm { font-family: var(--card-font); font-weight: 700; font-size: .95rem; line-height: 1.1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hud .nm small { display: block; font-family: var(--body-font); font-weight: 400; font-size: .7rem; color: var(--arena-muted); overflow: hidden; text-overflow: ellipsis; }
+.track { display: flex; gap: 3px; margin-top: 3px; }
+.track i { width: 12px; height: 12px; transform: rotate(45deg); border-radius: 2px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); }
+.track i.on { background: var(--side); border-color: #fff; box-shadow: 0 0 8px var(--side); }
+.track i.new { animation: gemPop .9s ease-out both; }
+@keyframes gemPop { 0% { transform: rotate(45deg) scale(2.2); filter: brightness(2.5); } 100% { transform: rotate(45deg) scale(1); } }
+.bigpts { font-family: var(--card-font); font-weight: 700; font-size: 1.7rem; line-height: 1; text-align: center; min-width: 40px;
+  background: var(--gold-metal); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+.bigpts small { display: block; font-family: var(--mono); font-size: .55rem; letter-spacing: .1em; color: var(--arena-muted); -webkit-text-fill-color: var(--arena-muted); }
+.hudrow { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; font-size: .72rem; color: var(--arena-muted); }
+.hudrow b { color: var(--arena-ink); font-family: var(--mono); font-weight: 500; }
+.gems { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; }
+.gem { width: 15px; height: 17px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: var(--g);
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); position: relative; }
+.gem::after { content: ""; position: absolute; inset: 3px 4px 8px 4px; background: rgba(255,255,255,.45); clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%); }
+.gem.ex { filter: grayscale(.85) brightness(.45); }
+.energy { font-family: var(--card-font); font-weight: 700; color: var(--arena-ink); font-size: .9rem; }
+.cardback { display: inline-flex; gap: 2px; }
+.cardback i { width: 11px; height: 16px; border-radius: 2px; background: linear-gradient(135deg, #3b2a5c, #1c1430); border: 1px solid #b38b2e; }
+.chip { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); color: var(--arena-ink); border-radius: 99px; padding: 2px 8px; font-size: .7rem; font-weight: 500; }
+
+/* --- zones --- */
+.zone { position: relative; border-radius: 12px; padding: 5px; min-height: 96px; display: flex; gap: 6px; flex-wrap: wrap; align-content: center; justify-content: center;
+  background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.06); }
+.zone .zl { position: absolute; left: 8px; top: 4px; font-family: var(--mono); font-size: .58rem; letter-spacing: .14em; text-transform: uppercase; color: var(--arena-muted); opacity: .8; }
+.zone .send.base { position: absolute; right: 6px; top: 4px; width: auto; }
+.zone .emptyz { font-size: .72rem; color: var(--arena-muted); opacity: .6; }
+.bfs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.bf { position: relative; border-radius: 14px; overflow: hidden; display: grid; grid-template-rows: auto 1fr auto 1fr auto; min-width: 0;
+  background: rgba(0,0,0,.3); border: 2px solid rgba(255,255,255,.1); transition: border-color .3s, box-shadow .3s; }
+.bf.c0 { border-color: var(--p1); box-shadow: 0 0 14px color-mix(in srgb, var(--p1) 45%, transparent); }
+.bf.c1 { border-color: var(--p2); box-shadow: 0 0 14px color-mix(in srgb, var(--p2) 45%, transparent); }
+.bf.sd { border-color: var(--glow-sel); box-shadow: 0 0 22px rgba(255, 210, 87, .6); }
+.bf .bfart { position: relative; height: 46px; display: grid; align-content: end; padding: 4px 8px; cursor: pointer; }
+.bf .bfart::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 20%, rgba(0,0,0,.75)); }
+.bf .bfart > * { position: relative; z-index: 1; }
+.bf .bfn { font-family: var(--card-font); font-weight: 700; font-size: .78rem; line-height: 1.1; color: #fff; text-shadow: 0 1px 3px #000; }
+.bf .ctl { font-size: .62rem; color: rgba(255,255,255,.75); }
+.bf .half { min-height: 92px; display: flex; flex-wrap: wrap; gap: 6px 4px; align-content: center; justify-content: center; padding: 5px 3px; }
+.bf .mid { height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.25), transparent); }
+.bf .send { margin: 0 6px 6px; }
+.bf .sdtag { position: absolute; right: 6px; top: 6px; z-index: 2; font-family: var(--mono); font-size: .58rem; letter-spacing: .12em; padding: 2px 6px; border-radius: 4px;
+  background: var(--glow-sel); color: #241a00; font-weight: 600; }
+.clash { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 5; animation: clash 1.4s ease-out both; }
+.clash b { font-family: var(--card-font); font-size: 1.5rem; color: #fff; text-shadow: 0 0 10px var(--glow-tgt), 0 2px 4px #000; background: rgba(0,0,0,.45);
+  padding: 4px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.3); }
+@keyframes clash { 0% { opacity: 0; transform: scale(1.8); } 15% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
+.send { width: auto; padding: 6px 10px; font-size: .76rem; font-weight: 700; color: #241a00; background: var(--gold-metal); border: 1px solid #f7e09a; border-radius: 99px;
+  box-shadow: 0 0 12px rgba(255, 210, 87, .5); animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { box-shadow: 0 0 2px rgba(255, 210, 87, .2); } }
+
+/* --- units on the board --- */
+.unit { position: relative; width: 66px; height: 84px; padding: 0; border: none; background: none; cursor: pointer; color: #fff; font: inherit; flex: 0 0 auto; }
+.unit .body { position: absolute; inset: 0 0 8px 0; border-radius: 12px 12px 10px 10px; overflow: hidden; box-shadow: 0 0 0 2px var(--side), 0 4px 10px rgba(0,0,0,.6); transition: transform .2s, filter .3s; }
+.unit.o0 { --side: var(--p1); } .unit.o1 { --side: var(--p2); }
+.unit .art { position: absolute; inset: 0; }
+.unit .art svg { position: absolute; width: 60%; height: 60%; left: 20%; top: 10%; color: rgba(255,255,255,.22); }
+.unit .ini { position: absolute; top: 10px; left: 0; right: 0; text-align: center; font-family: var(--card-font); font-weight: 700; font-size: 1.15rem; color: rgba(255,255,255,.9); text-shadow: 0 2px 4px rgba(0,0,0,.6); }
+.unit .un { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 3px 12px; font-size: .56rem; line-height: 1.1; text-align: center; font-weight: 600;
+  background: linear-gradient(180deg, transparent, rgba(0,0,0,.85) 40%); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.unit .mi { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); min-width: 26px; height: 26px; padding: 0 4px; border-radius: 13px; display: grid; place-items: center;
+  font-family: var(--card-font); font-weight: 700; font-size: .95rem; color: #fff; background: radial-gradient(circle at 35% 30%, #6b6b6b, #1d1d1d); border: 2px solid #d9b45a;
+  text-shadow: 0 1px 2px #000; box-shadow: 0 2px 6px rgba(0,0,0,.6); }
+.unit .mi.hurt { color: var(--dmg); } .unit .mi.up { color: var(--buffc); }
+.unit .tags { position: absolute; right: -4px; top: -4px; display: flex; flex-direction: column; gap: 2px; z-index: 2; }
+.unit .tags i { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: .6rem; font-weight: 700; background: #1d1d1d; border: 1.5px solid #d9b45a; color: #fff; }
+.unit .tags i svg { width: 11px; height: 11px; }
+.unit.ex .body { filter: grayscale(.7) brightness(.62); }
+.unit.ex .zz { position: absolute; left: 4px; top: 3px; font-family: var(--mono); font-size: .55rem; color: rgba(255,255,255,.8); z-index: 2; }
+.unit.can .body { box-shadow: 0 0 0 2px var(--glow-ok), 0 0 14px var(--glow-ok); }
+.unit.sel .body { box-shadow: 0 0 0 3px var(--glow-sel), 0 0 20px var(--glow-sel); transform: translateY(-6px); filter: none; }
+.unit.tgt .body { box-shadow: 0 0 0 3px var(--glow-tgt), 0 0 18px var(--glow-tgt); animation: tgtPulse 1s ease-in-out infinite; }
+.unit.tgt::after { content: ""; position: absolute; inset: 18px 12px 26px; border: 2px dashed var(--glow-tgt); border-radius: 50%; animation: spin 4s linear infinite; pointer-events: none; }
+@keyframes tgtPulse { 50% { box-shadow: 0 0 0 3px var(--glow-tgt), 0 0 4px var(--glow-tgt); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+.unit.enter { animation: unitEnter .55s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes unitEnter { 0% { transform: scale(.2) translateY(30px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.unit.moved.o0 { animation: arriveUp .5s ease-out both; } .unit.moved.o1 { animation: arriveDown .5s ease-out both; }
+@keyframes arriveUp { 0% { transform: translateY(70px) scale(.9); opacity: .2; } 100% { transform: none; opacity: 1; } }
+@keyframes arriveDown { 0% { transform: translateY(-70px) scale(.9); opacity: .2; } 100% { transform: none; opacity: 1; } }
+.unit .hit { position: absolute; inset: 0 0 8px; border-radius: 12px; background: radial-gradient(circle, rgba(255, 77, 61, .7), transparent 70%); animation: hitFlash .6s ease-out both; pointer-events: none; }
+@keyframes hitFlash { 0% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(.9); } }
+.unit .float { position: absolute; left: 50%; top: 22px; z-index: 4; font-family: var(--card-font); font-weight: 700; font-size: 1.3rem; color: var(--dmg); -webkit-text-stroke: 1px #000;
+  text-shadow: 0 2px 4px #000; animation: floatUp 1.1s ease-out both; pointer-events: none; }
+@keyframes floatUp { 0% { transform: translate(-50%, 8px) scale(1.6); opacity: 0; } 15% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { transform: translate(-50%, -26px); opacity: 0; } }
+.unit.ghost { pointer-events: none; animation: die .8s ease-in both; }
+@keyframes die { 0% { opacity: 1; filter: none; } 30% { filter: brightness(2) sepia(1) hue-rotate(-30deg); } 100% { opacity: 0; transform: scale(.6) rotate(-8deg); filter: grayscale(1); } }
+
+/* --- card frames --- */
+.cf { --w: 116px; width: var(--w); height: calc(var(--w) * 1.42); flex: 0 0 auto; position: relative; padding: 0; border: none; background: none; cursor: pointer; font: inherit;
+  color: var(--frame-ink); text-align: left; transition: transform .18s; }
+.cf .fr { position: absolute; inset: 0; border-radius: calc(var(--w) * .085); padding: calc(var(--w) * .035); background: var(--frame);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 6px 14px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.35); }
+.cf .inr { position: relative; height: 100%; border-radius: calc(var(--w) * .06); overflow: hidden; background: #191b22; display: grid; grid-template-rows: 44% auto auto 1fr; }
+.cf .art { position: relative; }
+.cf .art svg { position: absolute; width: 56%; height: 70%; left: 22%; top: 12%; color: rgba(255,255,255,.25); }
+.cf .art .ini { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--card-font); font-weight: 700; font-size: calc(var(--w) * .2); color: rgba(255,255,255,.85); text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+.cf.spell .art { clip-path: ellipse(52% 60% at 50% 40%); }
+.cf .nb { margin: calc(var(--w) * -.06) calc(var(--w) * .03) 0; position: relative; z-index: 1; padding: calc(var(--w) * .025) calc(var(--w) * .04); border-radius: 4px;
+  background: linear-gradient(180deg, #3a3326, #1b1711); border: 1px solid #b38b2e; font-family: var(--card-font); font-weight: 700; font-size: calc(var(--w) * .082); line-height: 1.1;
+  text-align: center; color: #f6e7bf; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.cf .ty { font-size: calc(var(--w) * .062); text-align: center; color: #cbbf9d; padding: 1px 2px; letter-spacing: .04em; text-transform: uppercase; }
+.cf .tx { margin: 0 calc(var(--w) * .035) calc(var(--w) * .035); border-radius: 4px; background: var(--frame-text-bg); color: var(--frame-text-ink); font-size: calc(var(--w) * .074);
+  line-height: 1.25; padding: calc(var(--w) * .03) calc(var(--w) * .04); overflow: hidden; }
+.cf .tx .clamp { display: -webkit-box; -webkit-line-clamp: var(--lines, 4); -webkit-box-orient: vertical; overflow: hidden; }
+.cf .cost { position: absolute; left: calc(var(--w) * -.05); top: calc(var(--w) * -.05); z-index: 3; display: grid; justify-items: center; gap: 2px; }
+.cf .cost .e { width: calc(var(--w) * .27); height: calc(var(--w) * .27); border-radius: 50%; display: grid; place-items: center; font-family: var(--card-font); font-weight: 700;
+  font-size: calc(var(--w) * .16); color: #fff; text-shadow: 0 1px 2px #000; background: radial-gradient(circle at 35% 30%, #9ad3ff, #1f5fbf 60%, #0b2a5e); border: 2px solid #e8d08a;
+  box-shadow: 0 2px 5px rgba(0,0,0,.6); }
+.cf .cost .pw { width: calc(var(--w) * .13); height: calc(var(--w) * .13); border-radius: 50%; border: 1.5px solid #e8d08a; box-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.cf .mt { position: absolute; right: calc(var(--w) * -.05); bottom: calc(var(--w) * -.05); z-index: 3; width: calc(var(--w) * .28); height: calc(var(--w) * .3); display: grid; place-items: center;
+  font-family: var(--card-font); font-weight: 700; font-size: calc(var(--w) * .16); color: #fff; text-shadow: 0 1px 2px #000;
+  clip-path: polygon(50% 0, 100% 15%, 100% 60%, 50% 100%, 0 60%, 0 15%); background: linear-gradient(180deg, #f2cf74, #a3741d); }
+.cf .mt span { width: 82%; height: 84%; display: grid; place-items: center; clip-path: polygon(50% 0, 100% 15%, 100% 60%, 50% 100%, 0 60%, 0 15%); background: radial-gradient(circle at 40% 30%, #8b2a22, #3a0d09); }
+.cf .champ { position: absolute; right: 6px; top: 6px; z-index: 2; font-size: calc(var(--w) * .06); font-family: var(--mono); letter-spacing: .08em; padding: 1px 5px; border-radius: 3px; background: rgba(0,0,0,.6); color: #f6e7bf; border: 1px solid #b38b2e; }
+.cf .scan { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: calc(var(--w) * .05); z-index: 4; box-shadow: 0 6px 14px rgba(0,0,0,.45); }
+.cf.ok .scan { box-shadow: 0 0 0 2px var(--glow-ok), 0 0 16px var(--glow-ok); }
+.unit .art .crop, .avatar .crop { position: absolute; left: -20%; top: -6%; width: 140%; height: auto; z-index: 1; }
+.avatar .crop { left: -40%; top: -10%; width: 180%; }
+.bf .bfart .bfimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; }
+.cf:has(.scan) .cost, .cf:has(.scan) .mt, .cf:has(.scan) .champ { display: none; }
+.unit .un { z-index: 2; }
+.cf.ok { transform: translateY(-4px); }
+.cf.ok .fr { box-shadow: 0 0 0 2px var(--glow-ok), 0 0 16px var(--glow-ok), 0 6px 14px rgba(0,0,0,.45); }
+.cf.picked { opacity: .45; transform: translateY(6px) scale(.96); }
+.cf.picked::after { content: "✕"; position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; font-size: 2.4rem; color: var(--glow-tgt); text-shadow: 0 2px 6px #000; z-index: 4; }
+.cf.big { --w: min(300px, 74vw); cursor: default; }
+.cf.big .tx .clamp { -webkit-line-clamp: 12; }
+.kw { font-weight: 700; }
+.ic { display: inline-flex; align-items: center; justify-content: center; min-width: 1.15em; height: 1.15em; padding: 0 .2em; border-radius: .6em; background: #1f5fbf; color: #fff;
+  font-family: var(--mono); font-size: .9em; vertical-align: -.1em; }
+.ic.dot { min-width: .8em; width: .8em; height: .8em; padding: 0; border-radius: 50%; border: 1px solid rgba(0,0,0,.4); }
+
+.handwrap { position: relative; border-radius: 16px; padding: 14px 6px 6px; background: linear-gradient(180deg, rgba(0,0,0,.0), rgba(0,0,0,.35)); }
+.hand { display: flex; gap: 10px; overflow-x: auto; padding: 10px 10px 12px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.hand > * { scroll-snap-align: center; }
+.handlbl { position: absolute; left: 14px; top: 2px; font-family: var(--mono); font-size: .58rem; letter-spacing: .14em; text-transform: uppercase; color: var(--arena-muted); }
+
+/* --- overlays --- */
+.banner { position: fixed; left: 0; right: 0; top: 56%; z-index: 40; display: grid; place-items: center; pointer-events: none; animation: banner 1.5s ease-in-out both; }
+.banner div { font-family: var(--card-font); font-weight: 700; font-size: clamp(1.6rem, 8vw, 2.6rem); letter-spacing: .06em; padding: 10px 40px; color: #241a00;
+  background: var(--gold-metal); border-radius: 6px; box-shadow: 0 0 0 2px #fff6d5, 0 0 40px rgba(255, 210, 87, .7), 0 10px 30px rgba(0,0,0,.5); }
+.banner.bot div { background: linear-gradient(180deg, #ff9b8c, #c2412f 55%, #6e1a10); color: #fff; box-shadow: 0 0 0 2px #ffd9d2, 0 0 40px rgba(255, 106, 85, .6), 0 10px 30px rgba(0,0,0,.5); }
+@keyframes banner { 0% { opacity: 0; transform: scaleX(.2); } 15% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
+.spot { position: fixed; z-index: 35; left: 50%; top: 22%; transform: translateX(-50%); pointer-events: none; display: grid; justify-items: center; gap: 6px; animation: spot 1.9s ease-in-out both; }
+.spot .who { font-family: var(--card-font); font-weight: 700; font-size: .85rem; color: #fff; background: var(--p2); padding: 2px 10px; border-radius: 99px; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.spot .cf { --w: 168px; }
+@keyframes spot { 0% { opacity: 0; transform: translate(-50%, -30px) scale(.5) rotate(-6deg); } 14% { opacity: 1; transform: translate(-50%, 0) scale(1.05); } 22% { transform: translate(-50%, 0) scale(1); }
+  82% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 40px) scale(.7); } }
+
+.actionbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; color: var(--arena-ink);
+  background: linear-gradient(180deg, rgba(20,22,31,.92), #0d0f15); border-top: 1px solid rgba(255, 210, 87, .35);
+  padding: 8px max(12px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); box-shadow: 0 -8px 24px rgba(0,0,0,.35); backdrop-filter: blur(6px); }
+.actionbar .in { max-width: 900px; margin: 0 auto; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.prompt { font-size: .88rem; font-weight: 600; }
+.recent { grid-column: 1 / 2; font-family: var(--mono); font-size: .68rem; color: var(--arena-muted); display: grid; gap: 1px; min-width: 0; }
+.recent div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.actionbar .btns { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 6px; flex-direction: column; }
+.actionbar .btns button { border-radius: 99px; padding: 8px 14px; font-size: .85rem; background: rgba(255,255,255,.08); color: var(--arena-ink); border: 1px solid rgba(255,255,255,.2); }
+.btns .endturn { font-family: var(--card-font); font-weight: 700; font-size: .95rem; padding: 12px 18px; color: #241a00; background: var(--gold-metal); border: 1px solid #f7e09a;
+  box-shadow: 0 3px 0 #6b4c0e, 0 6px 14px rgba(0,0,0,.4); }
+.btns .endturn.done { background: linear-gradient(180deg, #b6ffc9, #3fc56a 55%, #17702f); box-shadow: 0 3px 0 #0e4a1d, 0 0 18px var(--glow-ok); animation: breathe2 1.4s ease-in-out infinite; }
+@keyframes breathe2 { 50% { box-shadow: 0 3px 0 #0e4a1d, 0 0 4px var(--glow-ok); } }
+.btns .pass { font-family: var(--card-font); background: linear-gradient(180deg, #ffe28a, #c99a2e); color: #241a00; }
+
+.sheet-bg { position: fixed; inset: 0; background: rgba(6, 8, 14, .7); z-index: 30; display: flex; align-items: flex-end; justify-content: center; backdrop-filter: blur(3px); }
+.sheet { background: linear-gradient(180deg, #232735, #12141c); color: var(--arena-ink); width: 100%; max-width: 560px; border-radius: 18px 18px 0 0;
+  padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-height: 88vh; overflow: auto; border-top: 2px solid #b38b2e; min-width: 0; animation: sheetUp .25s ease-out; }
+@keyframes sheetUp { from { transform: translateY(40px); opacity: 0; } }
+.sheet .note { color: var(--arena-muted); }
+.sheet h3 { font-family: var(--card-font); margin: 0; font-size: 1.2rem; }
+.sheet .bigcard { display: grid; justify-items: center; padding-top: 8px; }
+.sheet .warn { font-size: .8rem; color: #f0b25a; }
+.sheet .btns { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; grid-column: 1; }
+.sheet .btns button { flex: 1 1 auto; border-radius: 99px; padding: 10px 16px; background: rgba(255,255,255,.08); color: var(--arena-ink); border: 1px solid rgba(255,255,255,.2); }
+.sheet .btns button.primary { background: var(--gold-metal); color: #241a00; border-color: #f7e09a; font-family: var(--card-font); }
+.mull { width: 100%; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; padding: 8px 0; }
+.mull .cf { --w: min(130px, 40vw); }
+.over { text-align: center; padding: 10px; display: grid; gap: 8px; justify-items: center; }
+.over h2 { font-family: var(--card-font); font-size: 2rem; margin: 0; background: var(--gold-metal); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.over.lose h2 { background: linear-gradient(180deg, #ffb3a8, #c2412f); -webkit-background-clip: text; background-clip: text; }
+.logbox { font-family: var(--mono); font-size: .74rem; max-height: 320px; overflow: auto; border-radius: 10px; padding: 8px 10px; background: rgba(0,0,0,.25); color: var(--arena-ink); }
+.logbox div { padding: 2px 0; overflow-wrap: anywhere; }
+.logbox .turn { color: #f2cf74; margin-top: 6px; }
+.logbox .score { color: var(--glow-ok); }
+.logbox .combat { color: #ffb35a; }
+.logbox .death { color: var(--arena-muted); }
+.arena details { border-top: 1px solid rgba(255,255,255,.1); }
+.arena summary { color: var(--arena-muted); font-size: .8rem; }
+
+@media (min-width: 700px) {
+  .unit { width: 80px; height: 100px; } .unit .un { font-size: .62rem; }
+  .cf { --w: 138px; } .bf .half { min-height: 110px; } .zone { min-height: 112px; }
+}
+@media (max-width: 380px) { .unit { width: 60px; height: 78px; } .cf { --w: 104px; } }
+
+@media (max-width: 560px) {
+  .duel { grid-template-columns: 1fr; }
+  .rift { width: auto; height: 2px; background: linear-gradient(90deg, var(--line), var(--gold), var(--line)); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">Riftbound · pojedynek 1v1 · do 8 punktów</div>
+      <h1>Symulator Riftbound</h1>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="play" aria-selected="true">Graj z botem</button>
+      <button role="tab" data-tab="sim" aria-selected="false">Bot kontra bot</button>
+      <button role="tab" data-tab="data" aria-selected="false">Karty i talie</button>
+      <button role="tab" data-tab="rules" aria-selected="false">Jak grać</button>
+    </nav>
+  </header>
+
+  <!-- ============ PLAY ============ -->
+  <div data-page="play" class="table">
+    <section class="panel" id="setup" aria-labelledby="h-setup">
+      <h2 id="h-setup">Nowa partia</h2>
+      <div class="duel">
+        <div class="side a">
+          <span class="tag">TY</span>
+          <label for="myDeck">Twoja legenda lub talia<select id="myDeck"></select></label>
+          <div class="deckinfo" id="myInfo"></div>
+        </div>
+        <div class="rift" aria-hidden="true"></div>
+        <div class="side b">
+          <span class="tag">BOT</span>
+          <label for="botDeck">Legenda lub talia bota<select id="botDeck"></select></label>
+          <label for="botKind">Siła bota<select id="botKind"><option value="greedy">Heurystyczny</option><option value="random">Losowy (łatwy)</option></select></label>
+          <div class="deckinfo" id="botInfo"></div>
+        </div>
+      </div>
+      <div class="row">
+        <label for="firstSel">Kto zaczyna<select id="firstSel"><option value="r">Losowo</option><option value="0">Ty</option><option value="1">Bot</option></select></label>
+        <label for="pace">Tempo bota<select id="pace"><option value="400">Szybkie</option><option value="900" selected>Normalne</option><option value="1500">Wolne</option></select></label>
+        <label for="imgOn" style="display:flex;gap:8px;align-items:center;flex:1 1 200px"><input type="checkbox" id="imgOn"> Oficjalne grafiki kart</label>
+        <button id="reroll">Wylosuj talie ponownie</button>
+        <button class="primary" id="startGame">Zacznij partię</button>
+      </div>
+      <p class="msg" id="imgNote" hidden>Ta strona nie może wczytać oficjalnych grafik kart (blokuje obrazy z innych serwerów), więc karty mają grafiki zastępcze. W wersji hostowanej, np. na GitHub Pages, grafiki działają.</p>
+      <p class="note">Losowa talia: wybrana legenda, pasujący bohater, 39 kart z jej domen (najpierw te, które silnik rozumie), 12 run i 3 pola bitwy. Własne talie dodasz w zakładce „Karty i talie”. Zasady sterowania są w zakładce „Jak grać”.</p>
+    </section>
+
+    <div id="board" class="table" hidden></div>
+  </div>
+
+  <!-- ============ SIM ============ -->
+  <div data-page="sim" class="table" hidden>
+    <section class="panel" aria-labelledby="h-duel">
+      <h2 id="h-duel">Pojedynek botów</h2>
+      <div class="duel">
+        <div class="side a">
+          <span class="tag">GRACZ 1</span>
+          <label for="deckA">Talia<select id="deckA"></select></label>
+          <label for="botA">Bot<select id="botA"><option value="greedy">Heurystyczny</option><option value="random">Losowy</option></select></label>
+          <div class="deckinfo" id="infoA"></div>
+        </div>
+        <div class="rift" aria-hidden="true"></div>
+        <div class="side b">
+          <span class="tag">GRACZ 2</span>
+          <label for="deckB">Talia<select id="deckB"></select></label>
+          <label for="botB">Bot<select id="botB"><option value="greedy">Heurystyczny</option><option value="random">Losowy</option></select></label>
+          <div class="deckinfo" id="infoB"></div>
+        </div>
+      </div>
+      <div class="row">
+        <label for="games">Liczba partii<input id="games" type="number" min="1" max="20000" value="300"></label>
+        <label for="seed">Ziarno losowania<input id="seed" type="number" min="1" value="1"></label>
+        <button class="primary" id="run">Rozegraj</button>
+      </div>
+      <div class="progress" aria-hidden="true"><i id="prog"></i></div>
+    </section>
+    <section class="panel" aria-labelledby="h-res">
+      <h2 id="h-res">Wyniki</h2>
+      <div id="results"><p class="empty">Wyniki pojawią się po rozegraniu partii.</p></div>
+    </section>
+    <section class="panel" aria-labelledby="h-log">
+      <div class="row" style="justify-content: space-between; align-items: center">
+        <h2 id="h-log">Przebieg partii</h2>
+        <button id="replay">Rozegraj jedną partię</button>
+      </div>
+      <div id="logSummary" class="note">Pokazuje każdy ruch jednej partii między wybranymi taliami.</div>
+      <div class="log" id="log" hidden></div>
+    </section>
+  </div>
+
+  <!-- ============ DATA ============ -->
+  <div data-page="data" class="table" hidden>
+    <section class="panel" aria-labelledby="h-data">
+      <h2 id="h-data">Karty i talie</h2>
+      <div class="note" id="poolInfo"></div>
+      <div class="row">
+        <label for="poolFile">Wczytaj inną pulę kart (JSON)<input id="poolFile" type="file" accept=".json,application/json"></label>
+        <button id="resetPool">Przywróć karty z riftbound.gg</button>
+      </div>
+      <label for="deckJson">Wklej talię (JSON) lub wczytaj plik
+        <textarea id="deckJson" spellcheck="false" placeholder='{"name":"Moja talia","legend":"Jinx - Loose Cannon","champion":"...","main":{"Karta":3},"runes":{"Fury Rune":6,"Chaos Rune":6},"battlefields":["...","...","..."]}'></textarea>
+      </label>
+      <div class="row">
+        <input id="deckFile" type="file" accept=".json,application/json" aria-label="Plik talii">
+        <button id="addDeck">Dodaj talię</button>
+        <button id="copyDeck">Kopiuj moją wylosowaną talię jako JSON</button>
+      </div>
+      <div id="dataMsg" class="msg" hidden></div>
+      <details>
+        <summary>Tekst kart z wylosowanych talii, którego silnik nie rozumie</summary>
+        <ul class="list" id="unsupported"></ul>
+      </details>
+    </section>
+  </div>
+
+  <!-- ============ RULES ============ -->
+  <div data-page="rules" class="table" hidden>
+    <section class="panel" aria-labelledby="h-rules">
+      <h2 id="h-rules">Jak grać i co działa</h2>
+      <p class="note">Twoja tura: dotknij karty w ręce, żeby ją obejrzeć i zagrać. Gdy karta potrzebuje celu, dotknij pulsującej jednostki. Żeby zająć pole lub zaatakować, zaznacz gotowe jednostki w bazie (zielona ramka) i dotknij „Wyślij tutaj” przy polu bitwy. Jednostkę z pola możesz cofnąć do bazy. Wejście na pole z wrogami zaczyna starcie: obie strony mogą zagrywać czary Action i Reaction, potem jest walka. Na koniec dotknij „Koniec tury”. Dotknięcie dowolnej innej jednostki lub nazwy pola pokazuje jej tekst.</p>
+      <p class="note">Tura: przebudzenie, punkty Hold, 2 runy (drugi gracz +1 w swojej pierwszej turze), dobranie karty, faza główna, koniec tury. Runa daje 1 Energię przez wyczerpanie albo 1 Moc swojej domeny przez odesłanie na spód talii run. Punkty za zdobycie (Conquer) i utrzymanie (Hold) pola, każde pole raz na turę. Ostatni punkt z Conquer wymaga zdobycia wszystkich pól w tej turze. Wygrywa 8 punktów z przewagą.</p>
+      <details>
+        <summary>Zasady zgadnięte, do potwierdzenia (9)</summary>
+        <ol class="list">
+          <li>Pole bitwy w pojedynku jest losowane z trzech pól gracza.</li>
+          <li>Mulligan: do 2 kart, odłożone idą na spód talii po dobraniu nowych.</li>
+          <li>Burn Out: odrzucone karty stają się nową talią, przeciwnik dostaje 1 punkt.</li>
+          <li>Ta sama runa daje Energię (wyczerpanie), a potem Moc (odesłanie).</li>
+          <li>Accelerate kosztuje dodatkowo 1 Energię i 1 Moc.</li>
+          <li>Gdy obie strony przeżyją walkę, atakujący wracają do bazy.</li>
+          <li>Na pustym polu nie ma starcia z reakcjami obrońcy.</li>
+          <li>Ekwipunek zakłada się od razu i za darmo.</li>
+          <li>Runy dodane efektem karty wchodzą wyczerpane.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Co silnik rozumie z tekstu kart</summary>
+        <p class="note">Słowa kluczowe: Accelerate, Assault, Shield, Tank, Temporary, Action, Reaction, „I enter ready”. Efekty: obrażenia dla jednostki lub wszystkich wrogów, zabicie, ogłuszenie, dobieranie, buff, +X Might w tej turze, channel run, żetony jednostek, powrót do ręki, odwołanie do bazy, ekwipunek z +Might. Wyzwalacze: zagranie, Deathknell, Conquer, Hold. Resztę tekstu silnik pomija; podgląd karty mówi, co dokładnie.</p>
+      </details>
+      <details>
+        <summary>Czego jeszcze brakuje</summary>
+        <p class="note">Zdolności legend i pól bitwy, zdolności aktywowane ({T}), Hidden, Deflect, Legion, Vision, XP i poziomy, odpowiedzi na czary i jednostki poza starciem, ręczny rozdział obrażeń w walce.</p>
+      </details>
+      <p class="note">Nieoficjalny symulator fanowski do użytku prywatnego. Riftbound, nazwy kart, teksty i grafiki należą do Riot Games. Dane kart pochodzą z riftbound.gg; grafiki są wczytywane z ich serwera i nie są przechowywane w aplikacji.</p>
+    </section>
+  </div>
+</div>
+
+<div class="actionbar" id="actionbar" hidden><div class="in">
+  <div class="prompt" id="prompt" aria-live="polite"></div>
+  <div class="recent" id="recent"></div>
+  <div class="btns" id="btns"></div>
+</div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="g-Fury" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 1 2 2 3 3 3 0-3-1-5 0-7z"/></symbol><symbol id="g-Calm" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M4 15c3-8 10-11 16-11-1 7-5 14-12 14-2 0-3-1-4-3zm2 4c3-4 6-7 10-10"/></symbol><symbol id="g-Mind" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10-3.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></symbol><symbol id="g-Body" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M2 20l6-13 4 6 3-4 7 11z"/></symbol><symbol id="g-Chaos" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2l2.5 7H22l-6 4.5 2.5 7.5-6.5-4.5L5.5 21 8 13.5 2 9h7.5z"/></symbol><symbol id="g-Order" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></symbol><symbol id="g-Field" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M3 20h18L15 8l-3 4-2-3z M17 6a2 2 0 1 0 0-.1z"/></symbol></defs></svg>
+<div id="fxlayer"></div>
+<div class="sheet-bg" id="sheetBg" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+
+<script>
+__ENGINE__
+</script>
+<script>
+"use strict";
+const DEFAULT_POOL = __POOL__;
+const DOMCOL = { Fury: "var(--fury)", Calm: "var(--calm)", Mind: "var(--mind)", Body: "var(--body)", Chaos: "var(--chaos)", Order: "var(--order)" };
+const DOMPL = { Fury: "Furia", Calm: "Spokój", Mind: "Umysł", Body: "Ciało", Chaos: "Chaos", Order: "Ład" };
+const TYPEPL = { Unit: "Jednostka", Spell: "Czar", Gear: "Ekwipunek", Legend: "Legenda", Battlefield: "Pole bitwy", Rune: "Runa" };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+const dc = (c) => DOMCOL[c.domains[0]] || "var(--muted)";
+let G = null, playDecks = null, simDone = false;
+
+// ------------------------------------------------------------------ tabs
+document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("[data-page]").forEach((p) => (p.hidden = p.dataset.page !== b.dataset.tab));
+  $("actionbar").hidden = b.dataset.tab !== "play" || !G;
+  store.set("rb-tab", b.dataset.tab);
+  if (b.dataset.tab === "sim" && !simDone) runSim();
+}));
+
+// ------------------------------------------------------------------ pool & decks
+let pool = {}, decks = [];
+
+function loadPoolFrom(raw, label) {
+  pool = RB.loadPool(raw, {});
+  const cards = RB.uniqueCards(pool);
+  $("poolInfo").textContent = `Pula: ${label} · ${cards.length} kart · ${RB.legendsWithChampions(pool).length} legend z bohaterem. Zbanowane karty nie trafiają do losowych talii.`;
+  buildDeckList();
+}
+
+function buildDeckList() {
+  decks = [];
+  JSON.parse(store.get("rb-decks") || "[]").forEach((d) => decks.push({ id: "u:" + d.name, label: d.name + " (twoja)", json: d }));
+  decks.push({ id: "r:*", label: "Losowa legenda", legend: null });
+  for (const l of RB.legendsWithChampions(pool)) decks.push({ id: "r:" + l.name, label: l.name.replace(/ - Starter$/, " (starter)"), legend: l });
+  const opts = decks.map((d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join("");
+  for (const sel of ["deckA", "deckB", "myDeck", "botDeck"]) {
+    const el = $(sel), prev = el.value || store.get("rb-sel-" + sel);
+    el.innerHTML = opts;
+    el.value = decks.some((d) => d.id === prev) ? prev : "r:*";
+  }
+  rerollPlay(); showInfo();
+}
+
+function makeDeck(id, rng) {
+  const d = decks.find((x) => x.id === id) || decks.find((x) => x.id === "r:*");
+  if (d.json) return RB.deckFromJson(d.json, pool);
+  return RB.randomDeck(pool, rng, d.legend || undefined);
+}
+
+function deckInfoHtml(deck) {
+  const doms = deck.legend.domains.map((d) => `<span class="dom" style="background:${DOMCOL[d] || "var(--muted)"}">${esc(DOMPL[d] || d)}</span>`).join("");
+  const units = deck.main.filter((c) => c.type === "Unit").length;
+  return `<div class="doms">${doms}</div>
+    <div>Legenda: <b>${esc(deck.legend.name)}</b></div>
+    <div>Bohater: <b>${esc(deck.champion.name)}</b></div>
+    <div>${deck.main.length + 1} kart (${units + 1} jednostek) · pola: ${deck.battlefields.map((b) => esc(b.name)).join(", ")}</div>
+    <div class="legal ${deck.errors.length ? "bad" : "ok"}">${deck.errors.length ? "Nielegalna: " + esc(deck.errors[0]) : "Talia legalna"}</div>`;
+}
+
+function showInfo() {
+  const seed = +$("seed").value || 1;
+  ["A", "B"].forEach((s, i) => {
+    try { $("info" + s).innerHTML = deckInfoHtml(makeDeck($("deck" + s).value, RB.makeRng(seed * 7 + i))); }
+    catch (e) { $("info" + s).innerHTML = `<div class="legal bad">${esc(e.message)}</div>`; }
+  });
+}
+
+// ------------------------------------------------------------------ bot vs bot
+function currentDecks() {
+  const seed = +$("seed").value || 1;
+  return [makeDeck($("deckA").value, RB.makeRng(seed * 7)), makeDeck($("deckB").value, RB.makeRng(seed * 7 + 1))];
+}
+function runSim() {
+  let A, B;
+  try { [A, B] = currentDecks(); } catch (e) { $("results").innerHTML = `<p class="legal bad">${esc(e.message)}</p>`; return; }
+  simDone = true;
+  const n = Math.max(1, Math.min(20000, +$("games").value || 1)), seed = +$("seed").value || 1;
+  const botA = $("botA").value, botB = $("botB").value;
+  const r = { n, wins: [0, 0], draws: 0, firstWins: 0, decided: 0, turns: [], pts: [0, 0], conq: [0, 0], hold: [0, 0], combats: 0, reasons: {} };
+  $("run").disabled = true;
+  let i = 0;
+  const step = () => {
+    const end = Math.min(n, i + 100);
+    for (; i < end; i++) {
+      const g = new RB.Game(A, B, new RB.AGENTS[botA](), new RB.AGENTS[botB](), { seed: seed * 100003 + i, first: i % 2 }).run();
+      if (g.winner === null) r.draws++; else { r.wins[g.winner]++; r.decided++; if (g.winner === g.first) r.firstWins++; }
+      r.turns.push(g.turn);
+      g.players.forEach((p) => (r.pts[p.idx] += p.points));
+      for (let k = 0; k < 2; k++) { r.conq[k] += g.stats.conquers[k]; r.hold[k] += g.stats.holds[k]; }
+      r.combats += g.stats.combats;
+      r.reasons[g.endReason] = (r.reasons[g.endReason] || 0) + 1;
+    }
+    $("prog").style.width = (100 * i / n) + "%";
+    if (i < n) setTimeout(step, 0);
+    else { $("run").disabled = false; renderResults(r, A, B, botA, botB); }
+  };
+  step();
+}
+const pct = (x) => (100 * x).toFixed(1).replace(".", ",") + "%";
+const num = (x, d = 1) => x.toFixed(d).replace(".", ",");
+const BOT = { greedy: "heurystyczny", random: "losowy" };
+function renderResults(r, A, B, botA, botB) {
+  const wa = r.wins[0] / r.n, wb = r.wins[1] / r.n, dr = r.draws / r.n;
+  const avgT = r.turns.reduce((a, b) => a + b, 0) / r.n;
+  const hist = {};
+  r.turns.forEach((t) => (hist[t] = (hist[t] || 0) + 1));
+  const keys = Object.keys(hist).map(Number), lo = Math.min(...keys), hi = Math.max(...keys), mx = Math.max(...Object.values(hist));
+  const W = 600, H = 150, pad = 22, bw = (W - pad * 2) / (hi - lo + 1);
+  let bars = "";
+  for (let t = lo; t <= hi; t++) {
+    const h = ((hist[t] || 0) / mx) * (H - 40);
+    bars += `<rect x="${pad + (t - lo) * bw + 1}" y="${H - 20 - h}" width="${Math.max(1, bw - 2)}" height="${h}" rx="2" fill="var(--gold)"><title>${t} tur: ${hist[t] || 0} partii</title></rect>`;
+    if ((t - lo) % Math.max(1, Math.ceil((hi - lo + 1) / 12)) === 0) bars += `<text x="${pad + (t - lo) * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${t}</text>`;
+  }
+  const reasons = Object.entries(r.reasons).map(([k, v]) => `${esc(k)}: ${v}`).join(" · ");
+  $("results").innerHTML = `
+    <div class="vs">
+      <div class="names"><span style="color:var(--p1)">${esc(A.name)} <small style="color:var(--muted);font-weight:400">(${BOT[botA]})</small></span><span style="color:var(--p2)">${esc(B.name)} <small style="color:var(--muted);font-weight:400">(${BOT[botB]})</small></span></div>
+      <div class="bar" role="img" aria-label="Wygrane: gracz 1 ${pct(wa)}, gracz 2 ${pct(wb)}">
+        <div class="a" style="flex-basis:${wa * 100}%">${wa > 0.12 ? pct(wa) : ""}</div>
+        ${dr > 0 ? `<div class="d" style="flex-basis:${dr * 100}%">${dr > 0.1 ? pct(dr) : ""}</div>` : ""}
+        <div class="b" style="flex-basis:${wb * 100}%">${wb > 0.12 ? pct(wb) : ""}</div>
+      </div>
+      <div class="note">${r.n} partii · ${r.wins[0]} : ${r.wins[1]}${r.draws ? ` · remisy ${r.draws}` : ""}</div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="k">Wygrane gracza zaczynającego</span><span class="v">${r.decided ? pct(r.firstWins / r.decided) : "–"}</span></div>
+      <div class="stat"><span class="k">Średnia długość partii</span><span class="v">${num(avgT)} <small>tur</small></span></div>
+      <div class="stat"><span class="k">Średnie punkty G1 : G2</span><span class="v">${num(r.pts[0] / r.n)} : ${num(r.pts[1] / r.n)}</span></div>
+      <div class="stat"><span class="k">Conquer na partię G1 : G2</span><span class="v">${num(r.conq[0] / r.n)} : ${num(r.conq[1] / r.n)}</span></div>
+      <div class="stat"><span class="k">Hold na partię G1 : G2</span><span class="v">${num(r.hold[0] / r.n)} : ${num(r.hold[1] / r.n)}</span></div>
+      <div class="stat"><span class="k">Walki na partię</span><span class="v">${num(r.combats / r.n)}</span></div>
+    </div>
+    <div class="chart">
+      <div class="note">Długość partii (liczba tur)</div>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Histogram długości partii">${bars}<line x1="${pad}" x2="${W - pad}" y1="${H - 20}" y2="${H - 20}" stroke="var(--line)"/></svg>
+    </div>
+    <div class="note">Koniec partii: ${reasons}</div>`;
+}
+function replay() {
+  let A, B;
+  try { [A, B] = currentDecks(); } catch (e) { return; }
+  const g = new RB.Game(A, B, new RB.AGENTS[$("botA").value](), new RB.AGENTS[$("botB").value](), { seed: Math.floor(Math.random() * 1e9), log: true }).run();
+  const who = g.winner === null ? "Remis" : `Wygrywa gracz ${g.winner + 1} (${esc(g.players[g.winner].deck.name)})`;
+  $("logSummary").innerHTML = `<b>${who}</b> · wynik ${g.players[0].points} : ${g.players[1].points} · ${g.turn} tur · zaczynał gracz ${g.first + 1} · ${esc(g.endReason)}`;
+  $("log").innerHTML = g.lines.map((l) => `<div class="${l.kind} ${l.kind === "turn" ? "" : "p" + l.p}">${esc(l.msg)}</div>`).join("");
+  $("log").hidden = false;
+}
+
+// ------------------------------------------------------------------ card art (procedural, no images)
+const hash = (s) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+const dcol = (d) => DOMCOL[d] || "#6b7280";
+function artBg(c) {
+  const h = hash(c.name), d0 = dcol(c.domains[0]), d1 = dcol(c.domains[1] || c.domains[0]);
+  const x = 15 + (h % 70), y = 15 + ((h >>> 8) % 60), hue = (h >>> 16) % 360, ang = (h >>> 4) % 360;
+  return `background:radial-gradient(circle at ${x}% ${y}%, rgba(255,255,255,.38), transparent 38%),` +
+    `radial-gradient(circle at ${100 - x}% ${100 - y}%, hsl(${hue} 70% 45% / .55), transparent 55%),` +
+    `radial-gradient(ellipse at 50% 120%, ${d1}, transparent 70%), linear-gradient(${ang}deg, ${d0}, #10121a 85%)`;
+}
+const frameBg = (c) => c.domains.length
+  ? `linear-gradient(140deg, #f6e3a1, ${dcol(c.domains[0])} 28%, ${dcol(c.domains[1] || c.domains[0])} 72%, #7a5810)`
+  : "linear-gradient(140deg, #f6e3a1, #8d8a80 40%, #4b4a45 75%, #7a5810)";
+// Official card scans are hot-linked from the riftbound.gg CDN (not stored here). If the host page blocks
+// outside images (as the Claude artifact viewer does), every image fails and the procedural art stays.
+const IMG = { on: store.get("rb-img") !== "0", ok: 0, fail: 0 };
+const imgUrl = (c) => (IMG.on && c.img && !(IMG.fail >= 3 && !IMG.ok) ? `https://static.dotgg.gg/riftbound/cards/${encodeURIComponent(c.img)}.webp` : null);
+function scan(c, cls) {
+  const u = imgUrl(c);
+  return u ? `<img class="${cls}" src="${u}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="IMG.ok++" onerror="imgFail(this)">` : "";
+}
+function imgFail(el) {
+  el.remove(); IMG.fail++;
+  if (IMG.fail === 3 && !IMG.ok) { const n = $("imgNote"); if (n) n.hidden = false; }
+}
+const glyph = (c) => `<svg aria-hidden="true"><use href="#g-${c.type === "Battlefield" ? "Field" : c.domains[0] || "Field"}"/></svg>`;
+function ini(c) {
+  const base = c.name.split(/\s+-\s+/)[0].replace(/[^\p{L}\s']/gu, " ").trim().split(/\s+/);
+  return (base.length > 1 ? base[0][0] + base[1][0] : base[0].slice(0, 2)).toUpperCase();
+}
+
+function prettyText(card) {
+  let h = esc(card.text || "");
+  h = h.replace(/:rb_energy_(\d+):/g, '<span class="ic" title="Energia">$1</span>')
+    .replace(/\{T\}/g, '<span class="ic" title="Wyczerpaj" style="background:#6b4c0e">↷</span>')
+    .replace(/\{(Fury|Calm|Mind|Body|Chaos|Order)\}/g, (m, d) => `<span class="ic dot" style="background:${DOMCOL[d]}" title="Moc: ${DOMPL[d]}"></span>`)
+    .replace(/\{Rainbow\}/g, '<span class="ic dot" style="background:conic-gradient(var(--fury),var(--body),var(--order),var(--calm),var(--mind),var(--chaos),var(--fury))" title="Moc dowolnej domeny"></span>')
+    .replace(/:rb_might:/g, "Might").replace(/\[([A-Za-z ]+\d*)\](\[&gt;\])?/g, '<span class="kw">$1</span>')
+    .replace(/ \/ /g, "<br>");
+  return { html: h, unsup: RB.profile(card).unsupported };
+}
+function costGems(c) {
+  const col = c.domains.length > 1 ? `linear-gradient(90deg, ${dcol(c.domains[0])} 50%, ${dcol(c.domains[1])} 50%)` : dcol(c.domains[0]);
+  return `<span class="e" title="Energia">${c.energy}</span>` + Array.from({ length: c.power }, () => `<span class="pw" title="Moc" style="background:${col}"></span>`).join("");
+}
+const shortName = (c) => c.name.replace(/ - Starter$/, "");
+function cardFrame(c, attrs = "", cls = "") {
+  const t = prettyText(c).html;
+  return `<button class="cf ${c.type === "Spell" ? "spell" : ""} ${cls}" style="--frame:${frameBg(c)}" ${attrs} aria-label="${esc(c.name)}">
+    <span class="fr"><span class="inr">
+      <span class="art" style="${artBg(c)}">${glyph(c)}<span class="ini">${ini(c)}</span></span>
+      <span class="nb">${esc(shortName(c))}</span>
+      <span class="ty">${TYPEPL[c.type] || c.type}${c.signature ? " · sygn." : ""}</span>
+      <span class="tx"><span class="clamp">${t || "&nbsp;"}</span></span>
+    </span></span>
+    ${["Battlefield", "Legend"].includes(c.type) ? "" : `<span class="cost">${costGems(c)}</span>`}
+    ${c.type === "Unit" ? `<span class="mt"><span>${c.might}</span></span>` : ""}
+    ${c.isChampion ? '<span class="champ">BOHATER</span>' : ""}${scan(c, "scan")}</button>`;
+}
+
+// ------------------------------------------------------------------ play state
+const ME = 0, BOTI = 1;
+const ui = { mode: "idle", sel: new Set(), pending: null, mullPick: new Set(), mullRes: null, turnRes: null, turnRej: null, sdRes: null, sdLoc: null, busy: false };
+// Visual effects: what changed since the last render, with start times so re-renders keep animations continuous.
+const fx = { prev: new Map(), enter: new Map(), moved: new Map(), hit: new Map(), float: new Map(), ghosts: [], clash: null, spot: null, banner: null,
+  ptsPrev: [0, 0], ptsT: [0, 0], ptsFrom: [0, 0], lineIdx: 0, timer: null };
+const now = () => performance.now();
+const live = (t0, dur) => t0 != null && now() - t0 < dur;
+const delay = (t0) => `animation-delay:-${Math.round(now() - t0)}ms`;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function resetFx() {
+  Object.assign(fx, { prev: new Map(), enter: new Map(), moved: new Map(), hit: new Map(), float: new Map(), ghosts: [], clash: null, spot: null, banner: null,
+    ptsPrev: [0, 0], ptsT: [0, 0], ptsFrom: [0, 0], lineIdx: 0 });
+}
+
+function diffFx() {
+  const t = now(), alive = new Set();
+  for (const u of G.units) {
+    alive.add(u.uid);
+    const p = fx.prev.get(u.uid);
+    if (!p) fx.enter.set(u.uid, t);
+    else {
+      if (u.damage > p.dmg) { fx.hit.set(u.uid, t); fx.float.set(u.uid, { txt: "−" + (u.damage - p.dmg), t0: t }); }
+      if (u.loc !== p.loc) fx.moved.set(u.uid, t);
+    }
+  }
+  for (const [uid, p] of fx.prev) if (!alive.has(uid)) fx.ghosts.push({ ...p, uid, t0: t });
+  fx.ghosts = fx.ghosts.filter((g) => live(g.t0, 800));
+  fx.prev = new Map(G.units.map((u) => [u.uid, { dmg: u.damage, loc: u.loc, card: u.card, owner: u.owner, might: u.might }]));
+  G.players.forEach((p, i) => { if (p.points > fx.ptsPrev[i]) { fx.ptsFrom[i] = fx.ptsPrev[i]; fx.ptsT[i] = t; } fx.ptsPrev[i] = p.points; });
+  for (; fx.lineIdx < G.lines.length; fx.lineIdx++) {
+    const l = G.lines[fx.lineIdx];
+    if (l.kind === "combat") fx.clash = { loc: l.loc, txt: `${l.ad} : ${l.dd}`, t0: t };
+    if ((l.kind === "play" || l.kind === "spell") && l.card && l.p === BOTI) fx.spot = { card: l.card, t0: t };
+    if (l.kind === "turn") fx.banner = { me: l.p === ME, t0: t };
+  }
+}
+
+function rerollPlay() {
+  const r = RB.makeRng(Math.floor(Math.random() * 1e9));
+  try { playDecks = [makeDeck($("myDeck").value, r), makeDeck($("botDeck").value, r)]; }
+  catch (e) { playDecks = null; $("myInfo").innerHTML = `<div class="legal bad">${esc(e.message)}</div>`; $("startGame").disabled = true; return; }
+  $("myInfo").innerHTML = deckInfoHtml(playDecks[0]);
+  $("botInfo").innerHTML = deckInfoHtml(playDecks[1]);
+  $("startGame").disabled = false;
+}
+
+const humanUi = {
+  mulligan() { ui.mode = "mulligan"; ui.mullPick = new Set(); render(); return new Promise((res) => (ui.mullRes = res)); },
+  main() { ui.mode = "main"; ui.sel.clear(); render(); return new Promise((res, rej) => { ui.turnRes = res; ui.turnRej = rej; }); },
+  showdown(g, p, loc) {
+    if (!g.playable(p, "showdown").length) return Promise.resolve(null); // nothing castable: pass automatically
+    const prev = ui.mode; ui.mode = "showdown"; ui.sdLoc = loc; render();
+    return new Promise((res) => (ui.sdRes = (v) => { ui.mode = prev; ui.sdRes = null; res(v); }));
+  },
+};
+
+function startGame() {
+  if (!playDecks) return;
+  closeSheet();
+  const f = $("firstSel").value;
+  const g = new RB.LiveGame(playDecks[0], playDecks[1], new RB.HumanAgent(humanUi), new RB.AGENTS[$("botKind").value](), {
+    seed: Math.floor(Math.random() * 1e9), first: f === "r" ? null : +f, names: ["Ty", "Bot"], delay: +$("pace").value, onUpdate: () => G === g && render() });
+  G = g; resetFx();
+  Object.assign(ui, { mode: "busy", sel: new Set(), pending: null, busy: false });
+  $("setup").hidden = true; $("board").hidden = false; $("actionbar").hidden = false;
+  window.scrollTo(0, 0);
+  g.start().then(() => { if (G === g) { ui.mode = "over"; render(); } });
+  render();
+}
+
+// Run a person's action. A GameOver raised inside it rejects the turn promise so the game loop ends.
+async function act(fn) {
+  if (ui.busy) return;
+  ui.busy = true; render();
+  try { await fn(); }
+  catch (e) {
+    if (e instanceof RB.GameOver) { if (ui.turnRej) ui.turnRej(e); }
+    else { console.error(e); note("Błąd: " + e.message); }
+  } finally { ui.busy = false; if (G && G.phase !== "over") render(); }
+}
+
+const locName = (loc) => (loc === RB.BASE ? "bazie" : G.battlefields[loc].card.name);
+const unitById = (uid) => G.units.find((u) => u.uid === +uid);
+
+function canMoveTo(u, dest) {
+  if (u.owner !== ME || u.exhausted || u.loc === dest) return false;
+  if (u.loc === RB.BASE || dest === RB.BASE) return true;
+  return u.prof.ganking; // battlefield to battlefield needs Ganking
+}
+function targetCandidates(card, loc = null) {
+  const kind = G.targetKind(card);
+  if (!kind) return [];
+  return G.units.filter((u) => (kind === "enemy" ? u.owner !== ME : u.owner === ME) && (loc === null || u.loc === loc));
+}
+function beginPlay(card, accel) {
+  closeSheet();
+  const inSd = ui.mode === "showdown";
+  const cands = targetCandidates(card, inSd ? ui.sdLoc : null);
+  if (cands.length) { ui.pending = { card, accel, cands, back: ui.mode }; ui.mode = "target"; render(); return; }
+  finishPlay(card, null, accel, inSd);
+}
+function finishPlay(card, target, accel, inSd) {
+  if (inSd) { ui.sdRes([card, target]); render(); return; }
+  act(() => G.playCard(G.players[ME], card, target, accel));
+}
+
+const ICON = {
+  tank: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></svg>',
+};
+
+function unitHtml(u, myMain, tgt) {
+  const sel = ui.sel.has(u.uid), movable = myMain && u.owner === ME && !u.exhausted;
+  let anim = "", style = "";
+  if (!reduced && live(fx.enter.get(u.uid), 550)) { anim = "enter"; style = delay(fx.enter.get(u.uid)); }
+  else if (!reduced && live(fx.moved.get(u.uid), 500)) { anim = "moved"; style = delay(fx.moved.get(u.uid)); }
+  const hit = !reduced && live(fx.hit.get(u.uid), 600) ? `<span class="hit" style="${delay(fx.hit.get(u.uid))}"></span>` : "";
+  const fl = fx.float.get(u.uid);
+  const float = fl && live(fl.t0, 1100) ? `<span class="float" style="${delay(fl.t0)}">${fl.txt}</span>` : "";
+  const boosted = u.buffed || u.temp > 0 || u.gear > 0;
+  const tags = [u.prof.tank ? `<i title="Tank" style="color:#9ad3ff">${ICON.tank}</i>` : "", u.stunned ? '<i title="Ogłuszona" style="color:#ffd257">✶</i>' : "",
+    u.damage ? `<i title="Obrażenia" style="background:#7a120a;color:#fff">−${u.damage}</i>` : ""].join("");
+  return `<button class="unit o${u.owner} ${u.exhausted ? "ex" : ""} ${sel ? "sel" : movable ? "can" : ""} ${tgt.has(u) ? "tgt" : ""} ${anim}" style="${style}" data-unit="${u.uid}"
+    aria-label="${esc(u.card.name)}, Might ${u.might}${u.exhausted ? ", wyczerpana" : ""}">
+    <span class="body"><span class="art" style="${artBg(u.card)}">${glyph(u.card)}<span class="ini">${ini(u.card)}</span>${scan(u.card, "crop")}</span>
+      <span class="un">${esc(shortName(u.card))}</span>${hit}</span>
+    ${u.exhausted ? '<span class="zz">zZ</span>' : ""}<span class="tags">${tags}</span>${float}
+    <span class="mi ${boosted ? "up" : ""}">${u.might}</span></button>`;
+}
+function ghostHtml(g) {
+  return `<span class="unit o${g.owner} ghost" style="${delay(g.t0)}"><span class="body"><span class="art" style="${artBg(g.card)}">${glyph(g.card)}<span class="ini">${ini(g.card)}</span>${scan(g.card, "crop")}</span>
+    <span class="un">${esc(shortName(g.card))}</span></span><span class="mi">${g.might}</span></span>`;
+}
+
+function hudHtml(p, isMe) {
+  const ready = p.runes.filter((r) => !r.exhausted).length;
+  const gems = p.runes.map((r) => `<span class="gem ${r.exhausted ? "ex" : ""}" style="--g:${dcol(r.card.domains[0])}" title="${esc(r.card.name)}${r.exhausted ? " (wyczerpana)" : ""}"></span>`).join("");
+  const pi = p.idx, from = fx.ptsFrom[pi], fresh = live(fx.ptsT[pi], 900) && !reduced;
+  const track = Array.from({ length: RB.VICTORY_SCORE }, (_, i) =>
+    `<i class="${i < p.points ? "on" : ""} ${fresh && i >= from && i < p.points ? "new" : ""}" ${fresh && i >= from && i < p.points ? `style="${delay(fx.ptsT[pi])}"` : ""}></i>`).join("");
+  const leg = p.deck.legend;
+  const extra = isMe
+    ? `<span>Talia <b>${p.library.length}</b></span><span>Odrzucone <b>${p.trash.length}</b></span><span>Tura <b>${G.turn}</b></span>`
+    : `<span class="cardback" title="Karty w ręce bota">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span><b>${p.hand.length}</b>
+       <span>Talia <b>${p.library.length}</b></span>${p.championZone ? `<button class="chip" data-champview="1">Bohater: ${esc(shortName(p.championZone))}</button>` : ""}`;
+  return `<div class="hud ${isMe ? "me" : "bot"} ${G.active === pi && G.phase !== "over" ? "active" : ""}">
+    <button class="avatar" style="${artBg(leg)}; border:none; padding:0" data-legend="${pi}" aria-label="Legenda ${esc(leg.name)}">${glyph(leg)}<span>${ini(leg)}</span>${scan(leg, "crop")}</button>
+    <div style="min-width:0"><div class="nm">${isMe ? "Ty" : "Bot"}<small>${esc(shortName(leg))}</small></div><div class="track" aria-label="${p.points} z ${RB.VICTORY_SCORE} punktów">${track}</div></div>
+    <div class="bigpts">${p.points}<small>/ ${RB.VICTORY_SCORE} PKT</small></div>
+    <div class="hudrow"><span class="energy" title="Gotowe runy">${ready}/${p.runes.length}</span><span class="gems">${gems}</span>${extra}</div></div>`;
+}
+
+function render() {
+  if (!G || G.phase === "setup") return;
+  diffFx();
+  const me = G.players[ME], bot = G.players[BOTI];
+  const myMain = G.active === ME && G.phase === "main" && ui.mode === "main" && !ui.busy;
+  const tgt = ui.mode === "target" ? new Set(ui.pending.cands) : new Set();
+  const U = (u) => unitHtml(u, myMain, tgt);
+  const ghostsAt = (loc, owner) => fx.ghosts.filter((g) => g.loc === loc && g.owner === owner).map(ghostHtml).join("");
+  const selUnits = [...ui.sel].map(unitById).filter(Boolean);
+  const sendBtn = (dest, cls = "") => myMain && selUnits.length && selUnits.every((u) => canMoveTo(u, dest))
+    ? `<button class="send ${cls}" data-send="${dest}">${dest === RB.BASE ? "Cofnij do bazy" : "Wyślij tutaj"} (${selUnits.length})</button>` : "";
+  const bfHtml = (bf) => {
+    const here = G.unitsAt(bf.idx);
+    const ctl = bf.controller === null ? "niczyje" : bf.controller === ME ? "twoje" : "bota";
+    const clash = fx.clash && fx.clash.loc === bf.idx && live(fx.clash.t0, 1400) && !reduced ? `<div class="clash" style="${delay(fx.clash.t0)}"><b>⚔ ${fx.clash.txt}</b></div>` : "";
+    return `<div class="bf ${bf.controller === null ? "" : "c" + bf.controller} ${G.showdownLoc === bf.idx ? "sd" : ""}">
+      ${G.showdownLoc === bf.idx ? '<span class="sdtag">STARCIE</span>' : ""}
+      <div class="bfart" style="${artBg(bf.card)}" data-bfcard="${bf.idx}">${scan(bf.card, "bfimg")}<span class="bfn">${esc(bf.card.name)}</span><span class="ctl">Kontrola: ${ctl}</span></div>
+      <div class="half">${here.filter((u) => u.owner === BOTI).map(U).join("")}${ghostsAt(bf.idx, BOTI)}</div>
+      <div class="mid"></div>
+      <div class="half">${here.filter((u) => u.owner === ME).map(U).join("")}${ghostsAt(bf.idx, ME)}</div>
+      ${sendBtn(bf.idx)}${clash}</div>`;
+  };
+  const okSet = new Set(myMain ? G.playable(me) : ui.mode === "showdown" ? G.playable(me, "showdown") : []);
+  const champ = me.championZone ? cardFrame(me.championZone, 'data-champ="1"', okSet.has(me.championZone) ? "ok" : "") : "";
+  const hand = me.hand.map((c, i) => cardFrame(c, `data-hand="${i}"`, okSet.has(c) ? "ok" : "")).join("");
+  const empty = '<span class="emptyz">pusto</span>';
+  const board = $("board");
+  const keep = { open: board.querySelector("details")?.open, scroll: board.querySelector(".hand")?.scrollLeft || 0 };
+
+  board.innerHTML = `<div class="arena">
+    ${hudHtml(bot, false)}
+    <div class="zone"><span class="zl">Baza bota</span>${G.unitsOf(BOTI, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, BOTI) || empty}</div>
+    <div class="bfs">${G.battlefields.map(bfHtml).join("")}</div>
+    <div class="zone"><span class="zl">Twoja baza</span>${sendBtn(RB.BASE, "base")}${G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME) || empty}</div>
+    ${hudHtml(me, true)}
+    <div class="handwrap"><span class="handlbl">Twoja ręka · ${me.hand.length}</span><div class="hand" aria-label="Twoja ręka">${champ}${hand || '<span class="emptyz">Pusta ręka</span>'}</div></div>
+    <details ${keep.open ? "open" : ""}><summary>Dziennik partii</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}" style="${l.kind === "turn" || l.p < 0 ? "" : `border-left:3px solid var(--p${l.p + 1});padding-left:8px`}">${esc(l.msg)}</div>`).join("")}</div></details>
+  </div>`;
+  const h = board.querySelector(".hand"); if (h) h.scrollLeft = keep.scroll;
+
+  renderOverlays();
+  renderBar(myMain, okSet);
+  if (ui.mode === "mulligan") openMulligan();
+  if (G.phase === "over" && !$("sheetBg").dataset.viewing) openOver();
+
+  // One follow-up render when the longest running effect ends, so ghosts and flashes clear.
+  const ends = [...fx.ghosts.map((g) => g.t0 + 800), fx.clash ? fx.clash.t0 + 1400 : 0, fx.spot ? fx.spot.t0 + 1900 : 0, fx.banner ? fx.banner.t0 + 1500 : 0]
+    .filter((t) => t > now());
+  if (ends.length) { clearTimeout(fx.timer); fx.timer = setTimeout(fxRender, Math.max(...ends) - now() + 30); }
+}
+
+// A timed re-render must not replace the element under a finger mid-tap, or the tap is lost.
+let pressing = false;
+addEventListener("pointerdown", () => (pressing = true), true);
+addEventListener("pointerup", () => setTimeout(() => (pressing = false), 80), true);
+addEventListener("pointercancel", () => (pressing = false), true);
+function fxRender() { if (!G) return; if (pressing) { fx.timer = setTimeout(fxRender, 120); return; } render(); }
+
+function renderOverlays() {
+  let html = "";
+  if (fx.banner && live(fx.banner.t0, 1500) && !reduced && G.phase !== "over")
+    html += `<div class="banner ${fx.banner.me ? "" : "bot"}" style="${delay(fx.banner.t0)}"><div>${fx.banner.me ? "Twoja tura" : "Tura bota"}</div></div>`;
+  if (fx.spot && live(fx.spot.t0, 1900))
+    html += `<div class="spot" style="${reduced ? "" : delay(fx.spot.t0)}"><span class="who">Bot zagrywa</span>${cardFrame(fx.spot.card, 'tabindex="-1"')}</div>`;
+  $("fxlayer").innerHTML = html;
+}
+
+function renderBar(myMain, okSet) {
+  let prompt = "", btns = "";
+  if (G.phase === "over") { prompt = "Koniec partii."; btns = `<button data-act="newgame">Zmień talie</button><button class="endturn" data-act="rematch">Rewanż</button>`; }
+  else switch (ui.mode) {
+    case "mulligan": prompt = "Wybierz do 2 kart do wymiany."; break;
+    case "main": {
+      if (ui.busy) { prompt = "Rozgrywanie…"; break; }
+      const moves = G.unitsOf(ME).some((u) => !u.exhausted);
+      prompt = ui.sel.size ? `Zaznaczone: ${ui.sel.size}. Dotknij „Wyślij tutaj” przy polu bitwy.` : okSet.size || moves ? "Twoja tura: zagraj kartę (zielona ramka) albo wyślij jednostki." : "Nie masz już ruchów.";
+      btns = (ui.sel.size ? `<button data-act="clearsel">Odznacz</button>` : "") + `<button class="endturn ${okSet.size || moves ? "" : "done"}" data-act="endturn">Koniec tury</button>`;
+      break;
+    }
+    case "target":
+      prompt = `Wskaż cel: ${ui.pending.card.name}`;
+      btns = `<button data-act="notarget">Wybierz za mnie</button><button data-act="canceltarget">Anuluj</button>`;
+      break;
+    case "showdown":
+      prompt = `Starcie na ${locName(ui.sdLoc)}! Zagraj Akcję lub Reakcję albo pasuj.`;
+      btns = `<button class="pass" data-act="pass">Pasuj</button>`;
+      break;
+    default: prompt = G.active === BOTI ? "Bot myśli…" : "Rozgrywanie…";
+  }
+  $("prompt").textContent = prompt;
+  $("btns").innerHTML = btns;
+  $("recent").innerHTML = G.lines.slice(-2).map((l) => `<div style="color:${l.kind === "turn" ? "#f2cf74" : l.p === ME ? "var(--p1)" : l.p === BOTI ? "var(--p2)" : "inherit"}">${esc(l.msg)}</div>`).join("");
+}
+
+function note(t) { if (G) { G.lines.push({ turn: G.turn, p: -1, msg: t, kind: "" }); render(); } }
+
+// ------------------------------------------------------------------ sheets
+function openSheet(html) { $("sheet").innerHTML = html; $("sheetBg").hidden = false; }
+function closeSheet() { $("sheetBg").hidden = true; $("sheet")._card = null; delete $("sheetBg").dataset.viewing; }
+$("sheetBg").addEventListener("click", (e) => { if (e.target === $("sheetBg") && ui.mode !== "mulligan" && G?.phase !== "over") closeSheet(); });
+
+function cardSheet(card, { fromHand = false, unit = null } = {}) {
+  const t = prettyText(card), prof = RB.profile(card);
+  let actions = "", info = "";
+  if (fromHand && G) {
+    const me = G.players[ME], sd = ui.mode === "showdown";
+    const myMain = ui.mode === "main" && G.active === ME && !ui.busy;
+    const ok = sd ? G.playable(me, "showdown").includes(card) : myMain && G.playable(me).includes(card);
+    if (ok) {
+      actions += `<button class="primary" data-play="0">Zagraj</button>`;
+      if (!sd && card.type === "Unit" && prof.accelerate && G.canPay(me, card, true)) actions += `<button data-play="1">Zagraj z przyspieszeniem</button>`;
+    } else if (sd) info = "W starciu możesz zagrać tylko czary z Action lub Reaction, na które masz runy.";
+    else if (!myMain) info = "Karty zagrywasz w swojej fazie głównej.";
+    else info = `Za mało run: potrzeba ${card.energy} Energii${card.power ? ` i ${card.power} Mocy (${card.domains.map((d) => DOMPL[d]).join("/")})` : ""}.`;
+  }
+  if (unit) info = `${unit.owner === ME ? "Twoja" : "Bota"} jednostka w: ${esc(locName(unit.loc))} · Might teraz ${unit.might}${unit.damage ? ` · obrażenia ${unit.damage}` : ""}${unit.exhausted ? " · wyczerpana" : " · gotowa"}${unit.buffed ? " · wzmocniona" : ""}${unit.stunned ? " · ogłuszona" : ""}`;
+  openSheet(`<div class="bigcard">${cardFrame(card, 'tabindex="-1"', "big")}</div>
+    <div class="note">${TYPEPL[card.type] || card.type}${card.isChampion ? " · bohater" : ""}${card.signature ? " · sygnatura" : ""}${card.domains.length ? " · " + card.domains.map((d) => DOMPL[d] || d).join(", ") : ""}${card.tags.length ? " · " + esc(card.tags.join(", ")) : ""}</div>
+    ${t.unsup.length ? `<div class="warn">Silnik pomija: ${esc(t.unsup.join("; "))}</div>` : ""}
+    ${info ? `<div class="note">${info}</div>` : ""}
+    <div class="btns">${actions}<button data-act="close">Zamknij</button></div>`);
+  $("sheet")._card = card;
+}
+
+function openMulligan() {
+  const me = G.players[ME];
+  openSheet(`<h3>Ręka startowa</h3><p class="note">Zaczyna: ${G.first === ME ? "Ty" : "Bot"}. Dotknij do ${RB.MULLIGAN_MAX} kart, które chcesz wymienić. Trafią na spód talii.</p>
+    <div class="mull">${me.hand.map((c, i) => cardFrame(c, `data-mull="${i}"`, ui.mullPick.has(i) ? "picked" : "")).join("")}</div>
+    <div class="btns"><button class="primary" data-act="mullok">${ui.mullPick.size ? `Wymień ${ui.mullPick.size}` : "Zostaw rękę"}</button></div>`);
+}
+
+function openOver() {
+  const w = G.winner;
+  const title = G.error ? "Błąd silnika" : w === null ? "Remis" : w === ME ? "Zwycięstwo!" : "Porażka";
+  openSheet(`<div class="over ${w === ME ? "" : "lose"}"><h2>${title}</h2><p class="bigpts" style="font-size:1.4rem">Ty ${G.players[ME].points} : ${G.players[BOTI].points} Bot</p>
+    <p class="note">${G.turn} tur · ${esc(G.endReason)}</p>
+    <div class="btns" style="width:100%"><button data-act="newgame">Zmień talie</button><button data-act="view">Zobacz stół</button><button class="primary" data-act="rematch">Rewanż</button></div></div>`);
+}
+
+// ------------------------------------------------------------------ clicks
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("button, [data-bfcard]");
+  if (!el) return;
+  const d = el.dataset;
+  if (d.act) {
+    switch (d.act) {
+      case "close": closeSheet(); break;
+      case "view": closeSheet(); $("sheetBg").dataset.viewing = "1"; break;
+      case "endturn": if (ui.mode === "main" && !ui.busy && ui.turnRes) { ui.mode = "busy"; ui.sel.clear(); const r = ui.turnRes; ui.turnRes = ui.turnRej = null; r(); render(); } break;
+      case "clearsel": ui.sel.clear(); render(); break;
+      case "pass": if (ui.sdRes) ui.sdRes(null); render(); break;
+      case "canceltarget": ui.mode = ui.pending.back; ui.pending = null; render(); break;
+      case "notarget": { const p = ui.pending; ui.mode = p.back; ui.pending = null; finishPlay(p.card, null, p.accel, p.back === "showdown"); break; }
+      case "mullok": { const me = G.players[ME]; const back = [...ui.mullPick].map((i) => me.hand[i]); closeSheet(); ui.mode = "busy"; const r = ui.mullRes; ui.mullRes = null; r(back); break; }
+      case "newgame": closeSheet(); G = null; $("fxlayer").innerHTML = ""; $("setup").hidden = false; $("board").hidden = true; $("actionbar").hidden = true; rerollPlay(); break;
+      case "rematch": startGame(); break;
+    }
+    return;
+  }
+  if (!G) return;
+  if (d.mull !== undefined) { const i = +d.mull; if (ui.mullPick.has(i)) ui.mullPick.delete(i); else if (ui.mullPick.size < RB.MULLIGAN_MAX) ui.mullPick.add(i); openMulligan(); return; }
+  if (d.play !== undefined) { const c = $("sheet")._card; if (c) beginPlay(c, d.play === "1"); return; }
+  if (ui.mode === "target" && !d.unit) return;
+  if (d.hand !== undefined) { cardSheet(G.players[ME].hand[+d.hand], { fromHand: true }); return; }
+  if (d.champ) { cardSheet(G.players[ME].championZone, { fromHand: true }); return; }
+  if (d.champview) { cardSheet(G.players[BOTI].championZone); return; }
+  if (d.legend !== undefined) { cardSheet(G.players[+d.legend].deck.legend); return; }
+  if (d.bfcard !== undefined) { cardSheet(G.battlefields[+d.bfcard].card); return; }
+  if (d.send !== undefined) {
+    const dest = +d.send, units = [...ui.sel].map(unitById).filter((u) => u && canMoveTo(u, dest));
+    ui.sel.clear();
+    act(() => G.moveLive(G.players[ME], units, dest));
+    return;
+  }
+  if (d.unit) {
+    const u = unitById(d.unit);
+    if (!u) return;
+    if (ui.mode === "target") {
+      if (!ui.pending.cands.includes(u)) return;
+      const p = ui.pending; ui.mode = p.back; ui.pending = null;
+      finishPlay(p.card, u, p.accel, p.back === "showdown");
+      return;
+    }
+    if (ui.mode === "main" && G.active === ME && !ui.busy && u.owner === ME && !u.exhausted) {
+      const first = [...ui.sel].map(unitById).filter(Boolean)[0];
+      if (first && first.loc !== u.loc) ui.sel.clear();
+      if (ui.sel.has(u.uid)) ui.sel.delete(u.uid); else ui.sel.add(u.uid);
+      render(); return;
+    }
+    cardSheet(u.card, { unit: u });
+  }
+});
+
+// ------------------------------------------------------------------ data tab
+function showMsg(text) { $("dataMsg").textContent = text; $("dataMsg").hidden = false; }
+$("poolFile").addEventListener("change", async (ev) => {
+  const f = ev.target.files[0]; if (!f) return;
+  try {
+    const raw = JSON.parse(await f.text());
+    loadPoolFrom(raw, f.name);
+    const saved = store.set("rb-pool", JSON.stringify(raw)) && store.set("rb-pool-name", f.name);
+    showMsg(`Wczytano pulę ${f.name}.${saved ? " Zapamiętana w tej przeglądarce." : " Plik jest za duży, by go zapamiętać."}`);
+  } catch (e) { showMsg("Nie udało się wczytać pliku: " + e.message); }
+});
+$("resetPool").addEventListener("click", () => { store.del("rb-pool"); store.del("rb-pool-name"); loadPoolFrom(DEFAULT_POOL, "riftbound.gg"); showMsg("Przywrócono karty z riftbound.gg."); });
+$("deckFile").addEventListener("change", async (ev) => { const f = ev.target.files[0]; if (f) $("deckJson").value = await f.text(); });
+$("addDeck").addEventListener("click", () => {
+  try {
+    const d = JSON.parse($("deckJson").value);
+    const deck = RB.deckFromJson(d, pool);
+    const saved = JSON.parse(store.get("rb-decks") || "[]").filter((x) => x.name !== d.name);
+    saved.push(d); store.set("rb-decks", JSON.stringify(saved));
+    buildDeckList();
+    $("myDeck").value = "u:" + d.name; store.set("rb-sel-myDeck", "u:" + d.name); rerollPlay();
+    showMsg(deck.errors.length ? `Dodano talię „${d.name}”, ale jest nielegalna: ${deck.errors.join("; ")}` : `Dodano talię „${d.name}”. Jest legalna i ustawiona jako twoja talia.`);
+  } catch (e) { showMsg("Nie udało się dodać talii: " + e.message); }
+});
+$("copyDeck").addEventListener("click", async () => {
+  if (!playDecks) return;
+  const text = JSON.stringify(RB.deckToJson(playDecks[0]), null, 1);
+  $("deckJson").value = text;
+  const u = RB.unsupportedText(playDecks);
+  $("unsupported").innerHTML = Object.entries(u).map(([k, v]) => `<li><b>${esc(k)}</b>: ${esc(v.join(" | "))}</li>`).join("") || "<li>Wszystko obsłużone.</li>";
+  try { await navigator.clipboard.writeText(text); showMsg("Skopiowano twoją talię do schowka. Możesz ją zmienić i dodać jako własną."); }
+  catch { $("deckJson").select(); showMsg("Talia jest w polu tekstowym powyżej."); }
+});
+["deckA", "deckB", "seed"].forEach((id) => $(id).addEventListener("change", () => { showInfo(); simDone = false; }));
+["myDeck", "botDeck"].forEach((id) => $(id).addEventListener("change", () => { store.set("rb-sel-" + id, $(id).value); rerollPlay(); }));
+$("reroll").addEventListener("click", rerollPlay);
+$("imgOn").checked = IMG.on;
+$("imgOn").addEventListener("change", () => { IMG.on = $("imgOn").checked; store.set("rb-img", IMG.on ? "1" : "0"); if (G) render(); });
+$("startGame").addEventListener("click", startGame);
+$("run").addEventListener("click", runSim);
+$("replay").addEventListener("click", replay);
+
+(function init() {
+  let raw = null;
+  try { raw = JSON.parse(store.get("rb-pool") || "null"); } catch {}
+  if (raw) loadPoolFrom(raw, store.get("rb-pool-name") || "zapisana pula"); else loadPoolFrom(DEFAULT_POOL, "riftbound.gg");
+  const tab = store.get("rb-tab");
+  if (tab && tab !== "play") document.querySelector(`[data-tab="${tab}"]`)?.click();
+})();
+</script>
