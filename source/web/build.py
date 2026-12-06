@@ -6,7 +6,8 @@ parts = here / "parts"
 read = lambda n: (parts / n).read_text()
 pool = json.loads((root / "data" / "real_pool.json").read_text())
 fonts = ("https://fonts.googleapis.com/css2?family=Marcellus&family=Marcellus+SC"
-         "&family=Barlow+Semi+Condensed:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Spectral:ital@1&display=swap")
+         "&family=Spectral:ital@1"
+         "&family=Roboto:ital,wght@0,700;1,700&family=Roboto+Condensed:ital,wght@0,400;0,700;1,400;1,700&display=swap")
 icons = json.loads((root / "data" / "rb_icons.json").read_text())  # official Riftbound icons (LoL wiki, Category:RB_icons)
 icon_css = ".ri{display:inline-block;vertical-align:-.15em;background:center/contain no-repeat}" + "".join(
     f".ri-{k.replace('_rune', '')}{'.rr' if k.endswith('_rune') else ''}{{background-image:url({v})}}" if k.endswith('_rune') else f".ri-{k}{{background-image:url({v})}}"
