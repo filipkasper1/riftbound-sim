@@ -19,27 +19,27 @@
 
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Oxanium:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;900&family=Cinzel+Decorative:wght@700;900&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+Sans+SC:wght@500;700&display=swap">
 <style>
 /* A card table: the bot's side on top, two battlefields across the middle, your side and hand below,
    and a sticky action bar that always says what the game is waiting for. */
 :root {
-  --bg: #eef0f3; --panel: #ffffff; --ink: #1b2130; --muted: #5d6679; --line: #d7dbe3; --felt: #e3e7ee;
+  --bg: #ece3cf; --panel: #faf5e9; --ink: #2a2418; --muted: #6b604b; --line: #d8cbb0; --felt: #e3e7ee;
   --gold: #a57a14; --gold-soft: #f3e7c6; --p1: #2f6fd1; --p2: #c2412f; --ok: #2e8a55; --warn: #b7791f;
   --fury: #d6453d; --calm: #3f9e6b; --mind: #3d7fd1; --body: #e08a2e; --chaos: #8b5cc7; --order: #c9a227;
-  --display: "Oxanium", "Segoe UI", system-ui, sans-serif;
-  --body-font: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --display: "Cinzel", Georgia, "Times New Roman", serif;
+  --body-font: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "Alegreya Sans SC", "Alegreya Sans", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #0f131b; --panel: #171d28; --ink: #e6e9f0; --muted: #98a1b3; --line: #2a3242; --felt: #121822;
+  --bg: #0e0f14; --panel: #181a22; --ink: #ece4d0; --muted: #a39a85; --line: #2e2c2a; --felt: #121822;
   --gold: #e2b84e; --gold-soft: #3a3020; --p1: #6ea2ff; --p2: #ff7b67; --ok: #5cc98a; --warn: #f0b25a; color-scheme: dark; } }
 :root[data-theme="dark"] {
-  --bg: #0f131b; --panel: #171d28; --ink: #e6e9f0; --muted: #98a1b3; --line: #2a3242; --felt: #121822;
+  --bg: #0e0f14; --panel: #181a22; --ink: #ece4d0; --muted: #a39a85; --line: #2e2c2a; --felt: #121822;
   --gold: #e2b84e; --gold-soft: #3a3020; --p1: #6ea2ff; --p2: #ff7b67; --ok: #5cc98a; --warn: #f0b25a; color-scheme: dark; }
 
 * { box-sizing: border-box; }
-body { background: var(--bg); color: var(--ink); font-family: var(--body-font); font-size: 15px; line-height: 1.45; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body-font); font-size: 16px; line-height: 1.45; margin: 0; }
 .wrap { max-width: 900px; margin: 0 auto; padding-block: 16px 150px;
   padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px));
   display: grid; gap: 14px; }
@@ -59,7 +59,7 @@ header h1 { font-family: var(--display); font-weight: 700; font-size: 1.6rem; le
 label { font-size: .8rem; color: var(--muted); display: grid; gap: 4px; }
 select, input[type=number], textarea { font: inherit; font-size: .95rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
   border-radius: 7px; padding: 8px 10px; width: 100%; min-width: 0; }
-textarea { font-family: var(--mono); font-size: .78rem; min-height: 90px; resize: vertical; }
+textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .78rem; min-height: 90px; resize: vertical; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .deckinfo { font-size: .85rem; display: grid; gap: 3px; }
 .deckinfo b { font-weight: 600; }
@@ -147,9 +147,9 @@ summary { cursor: pointer; font-weight: 600; }
 @keyframes gemPop { 0% { transform: rotate(45deg) scale(2.2); filter: brightness(2.5); } 100% { transform: rotate(45deg) scale(1); } }
 .bigpts { font-family: var(--card-font); font-weight: 700; font-size: 1.7rem; line-height: 1; text-align: center; min-width: 40px;
   background: var(--gold-metal); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
-.bigpts small { display: block; font-family: var(--mono); font-size: .55rem; letter-spacing: .1em; color: var(--arena-muted); -webkit-text-fill-color: var(--arena-muted); }
+.bigpts small { display: block; font-family: var(--body-font); font-size: .55rem; letter-spacing: .1em; color: var(--arena-muted); -webkit-text-fill-color: var(--arena-muted); }
 .hudrow { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; font-size: .72rem; color: var(--arena-muted); }
-.hudrow b { color: var(--arena-ink); font-family: var(--mono); font-weight: 500; }
+.hudrow b { color: var(--arena-ink); font-family: var(--body-font); font-weight: 500; }
 .gems { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; }
 .gem { width: 15px; height: 17px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: var(--g);
   box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); position: relative; }
@@ -163,7 +163,7 @@ summary { cursor: pointer; font-weight: 600; }
 /* --- zones --- */
 .zone { position: relative; border-radius: 12px; padding: 5px; min-height: 96px; display: flex; gap: 6px; flex-wrap: wrap; align-content: center; justify-content: center;
   background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.06); }
-.zone .zl { position: absolute; left: 8px; top: 4px; font-family: var(--mono); font-size: .58rem; letter-spacing: .14em; text-transform: uppercase; color: var(--arena-muted); opacity: .8; }
+.zone .zl { position: absolute; left: 8px; top: 4px; font-family: var(--body-font); font-size: .58rem; letter-spacing: .14em; text-transform: uppercase; color: var(--arena-muted); opacity: .8; }
 .zone .send.base { position: absolute; right: 6px; top: 4px; width: auto; }
 .zone .emptyz { font-size: .72rem; color: var(--arena-muted); opacity: .6; }
 .bfs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
@@ -180,7 +180,7 @@ summary { cursor: pointer; font-weight: 600; }
 .bf .half { min-height: 92px; display: flex; flex-wrap: wrap; gap: 6px 4px; align-content: center; justify-content: center; padding: 5px 3px; }
 .bf .mid { height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.25), transparent); }
 .bf .send { margin: 0 6px 6px; }
-.bf .sdtag { position: absolute; right: 6px; top: 6px; z-index: 2; font-family: var(--mono); font-size: .58rem; letter-spacing: .12em; padding: 2px 6px; border-radius: 4px;
+.bf .sdtag { position: absolute; right: 6px; top: 6px; z-index: 2; font-family: var(--body-font); font-size: .58rem; letter-spacing: .12em; padding: 2px 6px; border-radius: 4px;
   background: var(--glow-sel); color: #241a00; font-weight: 600; }
 .clash { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 5; animation: clash 1.4s ease-out both; }
 .clash b { font-family: var(--card-font); font-size: 1.5rem; color: #fff; text-shadow: 0 0 10px var(--glow-tgt), 0 2px 4px #000; background: rgba(0,0,0,.45);
@@ -207,7 +207,7 @@ summary { cursor: pointer; font-weight: 600; }
 .unit .tags i { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: .6rem; font-weight: 700; background: #1d1d1d; border: 1.5px solid #d9b45a; color: #fff; }
 .unit .tags i svg { width: 11px; height: 11px; }
 .unit.ex .body { filter: grayscale(.7) brightness(.62); }
-.unit.ex .zz { position: absolute; left: 4px; top: 3px; font-family: var(--mono); font-size: .55rem; color: rgba(255,255,255,.8); z-index: 2; }
+.unit.ex .zz { position: absolute; left: 4px; top: 3px; font-family: var(--body-font); font-size: .55rem; color: rgba(255,255,255,.8); z-index: 2; }
 .unit.can .body { box-shadow: 0 0 0 2px var(--glow-ok), 0 0 14px var(--glow-ok); }
 .unit.sel .body { box-shadow: 0 0 0 3px var(--glow-sel), 0 0 20px var(--glow-sel); transform: translateY(-6px); filter: none; }
 .unit.tgt .body { box-shadow: 0 0 0 3px var(--glow-tgt), 0 0 18px var(--glow-tgt); animation: tgtPulse 1s ease-in-out infinite; }
@@ -253,7 +253,7 @@ summary { cursor: pointer; font-weight: 600; }
   font-family: var(--card-font); font-weight: 700; font-size: calc(var(--w) * .16); color: #fff; text-shadow: 0 1px 2px #000;
   clip-path: polygon(50% 0, 100% 15%, 100% 60%, 50% 100%, 0 60%, 0 15%); background: linear-gradient(180deg, #f2cf74, #a3741d); }
 .cf .mt span { width: 82%; height: 84%; display: grid; place-items: center; clip-path: polygon(50% 0, 100% 15%, 100% 60%, 50% 100%, 0 60%, 0 15%); background: radial-gradient(circle at 40% 30%, #8b2a22, #3a0d09); }
-.cf .champ { position: absolute; right: 6px; top: 6px; z-index: 2; font-size: calc(var(--w) * .06); font-family: var(--mono); letter-spacing: .08em; padding: 1px 5px; border-radius: 3px; background: rgba(0,0,0,.6); color: #f6e7bf; border: 1px solid #b38b2e; }
+.cf .champ { position: absolute; right: 6px; top: 6px; z-index: 2; font-size: calc(var(--w) * .06); font-family: var(--body-font); letter-spacing: .08em; padding: 1px 5px; border-radius: 3px; background: rgba(0,0,0,.6); color: #f6e7bf; border: 1px solid #b38b2e; }
 .cf .scan { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: calc(var(--w) * .05); z-index: 4; box-shadow: 0 6px 14px rgba(0,0,0,.45); }
 .cf.ok .scan { box-shadow: 0 0 0 2px var(--glow-ok), 0 0 16px var(--glow-ok); }
 .unit .art .crop, .avatar .crop { position: absolute; left: -20%; top: -6%; width: 140%; height: auto; z-index: 1; }
@@ -269,13 +269,13 @@ summary { cursor: pointer; font-weight: 600; }
 .cf.big .tx .clamp { -webkit-line-clamp: 12; }
 .kw { font-weight: 700; }
 .ic { display: inline-flex; align-items: center; justify-content: center; min-width: 1.15em; height: 1.15em; padding: 0 .2em; border-radius: .6em; background: #1f5fbf; color: #fff;
-  font-family: var(--mono); font-size: .9em; vertical-align: -.1em; }
+  font-family: var(--body-font); font-size: .9em; vertical-align: -.1em; }
 .ic.dot { min-width: .8em; width: .8em; height: .8em; padding: 0; border-radius: 50%; border: 1px solid rgba(0,0,0,.4); }
 
 .handwrap { position: relative; border-radius: 16px; padding: 14px 6px 6px; background: linear-gradient(180deg, rgba(0,0,0,.0), rgba(0,0,0,.35)); }
 .hand { display: flex; gap: 10px; overflow-x: auto; padding: 10px 10px 12px; scroll-snap-type: x proximity; scrollbar-width: thin; }
 .hand > * { scroll-snap-align: center; }
-.handlbl { position: absolute; left: 14px; top: 2px; font-family: var(--mono); font-size: .58rem; letter-spacing: .14em; text-transform: uppercase; color: var(--arena-muted); }
+.handlbl { position: absolute; left: 14px; top: 2px; font-family: var(--body-font); font-size: .58rem; letter-spacing: .14em; text-transform: uppercase; color: var(--arena-muted); }
 
 /* --- overlays --- */
 .banner { position: fixed; left: 0; right: 0; top: 56%; z-index: 40; display: grid; place-items: center; pointer-events: none; animation: banner 1.5s ease-in-out both; }
@@ -294,7 +294,7 @@ summary { cursor: pointer; font-weight: 600; }
   padding: 8px max(12px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); box-shadow: 0 -8px 24px rgba(0,0,0,.35); backdrop-filter: blur(6px); }
 .actionbar .in { max-width: 900px; margin: 0 auto; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
 .prompt { font-size: .88rem; font-weight: 600; }
-.recent { grid-column: 1 / 2; font-family: var(--mono); font-size: .68rem; color: var(--arena-muted); display: grid; gap: 1px; min-width: 0; }
+.recent { grid-column: 1 / 2; font-family: var(--body-font); font-size: .68rem; color: var(--arena-muted); display: grid; gap: 1px; min-width: 0; }
 .recent div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .actionbar .btns { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 6px; flex-direction: column; }
 .actionbar .btns button { border-radius: 99px; padding: 8px 14px; font-size: .85rem; background: rgba(255,255,255,.08); color: var(--arena-ink); border: 1px solid rgba(255,255,255,.2); }
@@ -321,7 +321,7 @@ summary { cursor: pointer; font-weight: 600; }
 .over { text-align: center; padding: 10px; display: grid; gap: 8px; justify-items: center; }
 .over h2 { font-family: var(--card-font); font-size: 2rem; margin: 0; background: var(--gold-metal); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .over.lose h2 { background: linear-gradient(180deg, #ffb3a8, #c2412f); -webkit-background-clip: text; background-clip: text; }
-.logbox { font-family: var(--mono); font-size: .74rem; max-height: 320px; overflow: auto; border-radius: 10px; padding: 8px 10px; background: rgba(0,0,0,.25); color: var(--arena-ink); }
+.logbox { font-family: var(--body-font); font-size: .74rem; max-height: 320px; overflow: auto; border-radius: 10px; padding: 8px 10px; background: rgba(0,0,0,.25); color: var(--arena-ink); }
 .logbox div { padding: 2px 0; overflow-wrap: anywhere; }
 .logbox .turn { color: #f2cf74; margin-top: 6px; }
 .logbox .score { color: var(--glow-ok); }
@@ -341,70 +341,391 @@ summary { cursor: pointer; font-weight: 600; }
   .rift { width: auto; height: 2px; background: linear-gradient(90deg, var(--line), var(--gold), var(--line)); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-</style>
+/* ================= SCREENS, MENU, BUILDER, LAYOUTS ================= */
+h1, h2, h3 { font-family: var(--display); }
+.panel h2 { font-weight: 700; letter-spacing: .04em; }
+.topbar { display: flex; align-items: center; gap: 12px; }
+.topbar h1 { font-size: 1.35rem; margin: 0; letter-spacing: .04em; }
+.back { border-radius: 99px; padding: 6px 14px; font-family: var(--display); font-size: .85rem; }
+.flabel { font-size: .8rem; color: var(--muted); }
+.field { display: grid; gap: 6px; }
+.chk { display: flex; gap: 8px; align-items: center; font-size: .9rem; color: var(--ink); flex: 1 1 200px; }
+.chk input { width: 18px; height: 18px; accent-color: var(--gold); }
+input[type=text], input[type=search] { font: inherit; font-size: .95rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; width: 100%; min-width: 0; }
+.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.seg button { display: grid; gap: 2px; text-align: center; padding: 10px 6px; }
+.seg button b { font-family: var(--display); font-size: .95rem; }
+.seg button small { font-weight: 400; font-size: .72rem; color: var(--muted); }
+.seg button[aria-checked="true"] { background: var(--gold-soft); border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 
+/* --- main menu: a dark lit hall whatever the theme --- */
+.menu { display: grid; gap: 14px; }
+.menuhero { position: relative; overflow: hidden; border-radius: 18px; padding: 120px 18px 20px; text-align: center; color: #f1ead8;
+  background: radial-gradient(90% 60% at 50% 30%, rgba(143, 211, 255, .18), transparent 60%), radial-gradient(120% 80% at 50% 120%, #3a2a14, transparent 60%), #12131a;
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 87, .25), 0 12px 30px rgba(0,0,0,.3); min-height: 300px; display: grid; align-content: end; gap: 6px; }
+.menuhero::after { content: ""; position: absolute; left: 10%; right: 10%; top: 62%; height: 2px; background: linear-gradient(90deg, transparent, #8fd3ff, transparent); opacity: .6; }
+.heroart { position: absolute; left: 50%; top: 14px; width: 0; height: 0; }
+.heroart .fan { position: absolute; top: 0; left: 0; }
+.heroart .cf { --w: 104px; cursor: default; pointer-events: none; }
+.heroart .f0 { transform: translate(-130%, 22px) rotate(-14deg); opacity: .8; }
+.heroart .f1 { transform: translate(-50%, 0); }
+.heroart .f2 { transform: translate(30%, 22px) rotate(14deg); opacity: .8; }
+.menuhero > *:not(.heroart) { position: relative; z-index: 1; }
+.menuhero .eyebrow { color: #e8c76a; }
+.logo { font-family: "Cinzel Decorative", var(--display); font-weight: 900; font-size: clamp(2.4rem, 11vw, 3.6rem); margin: 0; letter-spacing: .04em; line-height: 1;
+  background: linear-gradient(180deg, #fff6d5, #e8c76a 45%, #9a6d17); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 6px rgba(0,0,0,.7)); }
+.tagline { margin: 0 auto; max-width: 40ch; color: #cfc6b0; font-size: .95rem; }
+.menugrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.mtile { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; text-align: left; padding: 14px; border-radius: 14px; align-items: center; }
+.mtile .mi-ic { grid-row: 1 / span 2; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 1.2rem; color: #241a00;
+  background: linear-gradient(180deg, #f7e09a, #c99a2e 55%, #8a6414); box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.mtile b { font-family: var(--display); font-size: 1rem; letter-spacing: .03em; }
+.mtile small { font-weight: 400; color: var(--muted); font-size: .8rem; }
+.mtile.big { grid-column: 1 / -1; background: linear-gradient(180deg, #2a2418, #14110b); color: #f6e7bf; border-color: #b38b2e; padding: 18px; }
+.mtile.big b { font-size: 1.25rem; } .mtile.big small { color: #cbbf9d; }
+.menunote { text-align: center; font-size: .78rem; color: var(--muted); margin: 0; }
+
+/* --- layout picker --- */
+.layouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.lay { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; text-align: left; padding: 10px; border-radius: 12px; }
+.lay svg { width: 64px; height: 96px; display: block; }
+.lay b { font-family: var(--display); display: block; }
+.lay small { font-weight: 400; color: var(--muted); font-size: .8rem; }
+.lay.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: var(--gold-soft); }
+
+/* --- deck builder --- */
+.bsum { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; align-items: center; }
+.bnum b { font-family: var(--display); font-size: 2rem; line-height: 1; }
+.bnum small { color: var(--muted); font-size: .8rem; display: block; }
+.bnum.ok b { color: var(--ok); }
+.bmix { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: .85rem; color: var(--muted); }
+.bmix b { color: var(--ink); }
+.curve { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; height: 70px; align-items: end; }
+.curve span { display: grid; grid-template-rows: 1fr auto; height: 100%; text-align: center; }
+.curve i { display: block; align-self: end; background: linear-gradient(180deg, #f2cf74, #a3741d); border-radius: 3px 3px 0 0; min-height: 2px; }
+.curve small { font-size: .7rem; color: var(--muted); }
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px 10px; justify-items: center; }
+.ci { display: grid; gap: 6px; justify-items: center; }
+.ci .cf { --w: 108px; }
+.ci.in .cf .fr { box-shadow: 0 0 0 2px var(--gold), 0 6px 14px rgba(0,0,0,.35); }
+.ci.in .cf .scan { box-shadow: 0 0 0 2px var(--gold); }
+.cnt { display: flex; align-items: center; gap: 8px; }
+.cnt button { width: 34px; height: 30px; padding: 0; border-radius: 99px; font-size: 1.1rem; line-height: 1; }
+.cnt b { font-family: var(--display); min-width: 1.2em; text-align: center; }
+.rchip { display: inline-flex; gap: 4px; align-items: center; padding: 1px 8px; border-radius: 99px; background: var(--g); color: #fff; font-size: .78rem; }
+.bbar { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 6px; flex-wrap: wrap; padding: 10px; border-radius: 12px; background: var(--panel);
+  border: 1px solid var(--line); box-shadow: 0 -6px 18px rgba(0,0,0,.12); }
+.bbar button { flex: 1 1 auto; padding: 9px 10px; font-size: .88rem; }
+.dlist { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.dlist li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; font-size: .9rem; }
+.dlist .lc { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #1f5fbf; color: #fff; font-size: .75rem; font-weight: 700; }
+.dlist button { padding: 2px 10px; border-radius: 99px; background: rgba(255,255,255,.08); color: inherit; border: 1px solid rgba(255,255,255,.2); }
+
+/* ================= GAME SCREEN ================= */
+body.ingame .wrap { padding-top: 8px; }
+.board { min-width: 0; }
+.arena { font-family: var(--body-font); }
+.gmenu { grid-row: 1 / span 2; width: 42px; height: 42px; padding: 0; border-radius: 50%; font-size: 1.1rem; background: rgba(255,255,255,.08); color: var(--arena-ink); border: 1px solid rgba(255,255,255,.2); }
+.actionbar .in { grid-template-columns: auto minmax(0, 1fr) auto; }
+.actionbar .recent { grid-column: 2; }
+.actionbar .btns { grid-column: 3; }
+.prompt { font-family: var(--body-font); font-size: .95rem; }
+
+/* --- landscape battlefields --- */
+.bf { grid-template-rows: 1fr auto 1fr auto; }
+.bfcard { position: relative; aspect-ratio: 1039 / 744; overflow: hidden; border-radius: 8px; margin: 0 4px; cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 4px 12px rgba(0,0,0,.5); background-color: #222; }
+.bfcard .bfimg { position: absolute; left: 50%; top: 50%; width: 71.61%; height: 139.65%; max-width: none; object-fit: cover; transform: translate(-50%, -50%) rotate(90deg); inset: auto; }
+.bfcard .bft { position: absolute; inset: 0; display: grid; align-content: end; padding: 6px 8px; gap: 2px; background: linear-gradient(180deg, transparent 35%, rgba(0,0,0,.8)); }
+.bfcard .bfn { font-family: var(--display); font-weight: 700; font-size: .8rem; color: #fff; text-shadow: 0 1px 3px #000; line-height: 1.1; }
+.bfcard .bftx { font-size: .62rem; color: rgba(255,255,255,.85); line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bfcard .ctl { position: absolute; z-index: 2; right: 5px; top: 5px; font-size: .6rem; font-weight: 700; padding: 1px 6px; border-radius: 99px; background: rgba(0,0,0,.65); color: #fff; letter-spacing: .04em; }
+.bf.c0 .bfcard .ctl { background: var(--p1); } .bf.c1 .bfcard .ctl { background: var(--p2); }
+.bf .half.top { border-bottom: none; }
+.sheet .bigcard .bfcard { margin: 0; }
+.sheet .bigcard .bfcard .bftx { -webkit-line-clamp: 6; font-size: .8rem; }
+
+/* --- rune cards: tapped when exhausted --- */
+.runerow { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.runerow .energy { display: grid; justify-items: center; line-height: 1; font-family: var(--display); color: var(--arena-ink); min-width: 34px; }
+.runerow .energy b { font-size: 1.25rem; } .runerow .energy small { font-size: .58rem; color: var(--arena-muted); font-family: var(--body-font); }
+.runes { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
+.rc { --rw: 26px; position: relative; width: var(--rw); height: calc(var(--rw) * 1.4); border-radius: 4px; overflow: hidden; flex: 0 0 auto;
+  background: radial-gradient(circle at 50% 40%, rgba(255,255,255,.35), transparent 60%), var(--g); box-shadow: 0 0 0 1.5px rgba(255,255,255,.5), 0 2px 5px rgba(0,0,0,.5);
+  transition: transform .3s, filter .3s; }
+.rc .rf { position: absolute; inset: 0; display: grid; place-items: center; }
+.rc .rf svg { width: 62%; height: 62%; color: rgba(255,255,255,.9); }
+.rc .rimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rc.ex { transform: rotate(90deg) scale(.86); filter: grayscale(.8) brightness(.5); margin: 0 calc(var(--rw) * .2); }
+.rc:not(.ex) { box-shadow: 0 0 0 1.5px rgba(255,255,255,.7), 0 0 8px var(--g), 0 2px 5px rgba(0,0,0,.5); }
+.hud.me .rc { --rw: 30px; }
+
+/* --- drag --- */
+#draglayer { position: fixed; inset: 0; pointer-events: none; z-index: 45; }
+#draglayer > * { position: fixed; left: 0; top: 0; margin: 0; pointer-events: none; filter: drop-shadow(0 14px 18px rgba(0,0,0,.55)); transition: none; }
+.hand .cf { touch-action: pan-x; }
+.unit.can, .unit.sel { touch-action: none; }
+.lifted { opacity: .25; }
+.isdragging .arena { box-shadow: inset 0 0 0 2px rgba(255, 210, 87, .25), inset 0 0 40px rgba(0,0,0,.6); }
+.arena.dropon { box-shadow: inset 0 0 0 3px var(--glow-ok), inset 0 0 50px rgba(92, 240, 138, .25); }
+.bf.dropon, .zone.dropon { box-shadow: 0 0 0 3px var(--glow-ok), 0 0 22px var(--glow-ok) !important; }
+.unit.dropon .body { box-shadow: 0 0 0 4px var(--glow-tgt), 0 0 24px var(--glow-tgt); transform: scale(1.08); }
+.isdragging, .isdragging * { user-select: none; -webkit-user-select: none; }
+
+/* ================= LAYOUT 1: CLASSIC (single column) ================= */
+.L-classic .arena { grid-template-columns: minmax(0, 1fr); }
+
+/* ================= LAYOUT 2: PANORAMA (side panel + table) ================= */
+@media (min-width: 760px) {
+  body.ingame[data-layout="panorama"] .wrap { max-width: 1280px; }
+  .L-panorama .arena { grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto;
+    grid-template-areas: "bothud botbase" "bothud bfs" "log bfs" "myhud mybase" "myhud hand"; align-items: start; }
+  .L-panorama .a-bothud { grid-area: bothud; } .L-panorama .a-botbase { grid-area: botbase; } .L-panorama .a-bfs { grid-area: bfs; }
+  .L-panorama .a-mybase { grid-area: mybase; } .L-panorama .a-myhud { grid-area: myhud; align-self: end; } .L-panorama .a-hand { grid-area: hand; }
+  .L-panorama .a-log { grid-area: log; align-self: stretch; } .L-panorama .a-log .logbox { max-height: 280px; }
+  .L-panorama .hud { grid-template-columns: auto minmax(0, 1fr); }
+  .L-panorama .hud .bigpts { grid-column: 1 / -1; text-align: left; font-size: 2rem; display: flex; gap: 6px; align-items: baseline; }
+  .L-panorama .rc { --rw: 38px; }
+  .L-panorama .hud.me .rc { --rw: 40px; }
+  .L-panorama .bfs { gap: 12px; }
+  .L-panorama .bf .half { min-height: 120px; }
+  .L-panorama .cf { --w: 132px; }
+}
+.L-panorama .rc { --rw: 32px; }
+
+/* ================= LAYOUT 3: COMPACT (one phone screen, fanned hand) ================= */
+.L-compact .arena { gap: 5px; padding: 6px 6px 172px; }
+.L-compact .hud { padding: 4px 6px; grid-template-columns: auto minmax(0, 1fr) auto; }
+.L-compact .avatar { width: 36px; height: 36px; font-size: .85rem; }
+.L-compact .track { display: none; }
+.L-compact .hudrow { font-size: .68rem; }
+.L-compact .bigpts { font-size: 1.4rem; }
+.L-compact .bigpts small { display: none; }
+.L-compact .zone { min-height: 70px; padding: 14px 4px 4px; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; }
+.L-compact .unit { width: 54px; height: 70px; }
+.L-compact .unit .un { font-size: .5rem; }
+.L-compact .unit .mi { min-width: 22px; height: 22px; font-size: .8rem; }
+.L-compact .bf .half { min-height: 74px; gap: 4px 3px; }
+.L-compact .a-log { display: none; }
+.L-compact .a-hand { position: fixed; left: 0; right: 0; bottom: calc(var(--abh, 80px) - 6px); z-index: 15; padding: 0; background: none; pointer-events: none; }
+.L-compact .a-hand .handlbl { display: none; }
+.L-compact .hand { pointer-events: auto; width: max-content; max-width: 100%; margin: 0 auto; padding: 14px 24px 0; overflow-x: auto; overflow-y: visible; gap: 0; scroll-snap-type: none; }
+.L-compact .hand > .cf { --w: 96px; margin-left: -34px; transform: translateY(calc(var(--y, 0px) + 34%)) rotate(var(--r, 0deg)); transform-origin: 50% 120%;
+  transition: transform .2s; }
+.L-compact .hand > .cf:first-child { margin-left: 0; }
+.L-compact .hand > .cf.ok { transform: translateY(calc(var(--y, 0px) + 22%)) rotate(var(--r, 0deg)); }
+.L-compact .hand > .cf:hover, .L-compact .hand > .cf:focus-visible { transform: translateY(-6%) rotate(0deg) scale(1.08); z-index: 3; }
+.L-compact .runerow { flex-wrap: nowrap; overflow-x: auto; }
+.L-compact .hud.me .rc { --rw: 30px; }
+
+@media (max-width: 380px) { .seg button small { display: none; } }
+
+/* ================= LAYOUT 4: PLAYMAT (official mat, opponent's mirrored) ================= */
+.mat-arena { gap: 10px; background: radial-gradient(60% 40% at 50% 50%, rgba(255, 236, 190, .08), transparent 70%), #17222c; }
+.mat-arena::before { display: none; }
+.mat { --mline: rgba(233, 216, 170, .55); position: relative; display: grid; gap: 6px; padding: 8px 8px 8px 6px; border-radius: 16px;
+  background: #1c2a36; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), 0 6px 16px rgba(0,0,0,.35);
+  grid-template-columns: 24px minmax(46px, .8fr) minmax(0, 3fr) minmax(52px, 1fr) minmax(52px, 1fr);
+  grid-template-areas: "score bf bf leg champ" "score base base base deck" "score rdeck runes runes trash"; }
+.mat.bot { grid-template-columns: minmax(52px, 1fr) minmax(52px, 1fr) minmax(0, 3fr) minmax(46px, .8fr) 24px;
+  grid-template-areas: "trash runes runes rdeck score" "deck base base base score" "champ leg bf bf score"; padding: 8px 6px 8px 8px; }
+.mat.active { box-shadow: inset 0 0 0 2px var(--glow-sel), 0 0 18px rgba(255, 210, 87, .3); }
+.mat .m-score { grid-area: score; display: flex; flex-direction: column-reverse; justify-content: space-between; gap: 2px; padding: 2px 0; }
+.mat.bot .m-score { flex-direction: column; }
+.m-score i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-family: var(--display); font-size: .7rem;
+  color: var(--arena-ink); border: 1.5px solid var(--mline); }
+.m-score i.on { background: rgba(233, 216, 170, .25); }
+.m-score i.cur { background: linear-gradient(180deg, #f7e09a, #c99a2e); color: #241a00; border-color: #fff3c4; box-shadow: 0 0 10px rgba(255, 210, 87, .7); }
+.mat.me .m-score i.on:not(.cur) { background: color-mix(in srgb, var(--p1) 45%, transparent); }
+.mat.bot .m-score i.on:not(.cur) { background: color-mix(in srgb, var(--p2) 45%, transparent); }
+.slot { position: relative; min-width: 0; border-radius: 10px; padding: 14px 5px 5px; display: grid; align-content: center; justify-items: center;
+  border: 1px solid var(--mline); background: rgba(0,0,0,.12); min-height: 70px; }
+.slot .sl { position: absolute; left: 7px; bottom: 3px; font-family: var(--mono); font-size: .52rem; letter-spacing: .12em; text-transform: uppercase; color: var(--mline); white-space: nowrap; overflow: hidden; max-width: calc(100% - 10px); }
+.mat.bot .slot .sl { bottom: auto; top: 3px; }
+.mat .slot { padding: 5px 5px 14px; }
+.mat.bot .slot { padding: 14px 5px 5px; }
+.m-bf { grid-area: bf; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 6px; align-items: center; overflow: visible; }
+.m-bf .bfcard { margin: 0; width: 100%; }
+.m-bf .bfu { display: grid; grid-template-rows: 1fr 1fr; min-height: 100%; }
+.m-bf .half { min-height: 44px; display: flex; flex-wrap: wrap; gap: 3px; align-content: center; justify-content: center; }
+.m-bf .half.top { border-bottom: 1px dashed rgba(255,255,255,.15); }
+.m-bf .send { grid-column: 1 / -1; }
+.m-bf.c0 { border-color: var(--p1); box-shadow: 0 0 12px color-mix(in srgb, var(--p1) 40%, transparent); }
+.m-bf.c1 { border-color: var(--p2); box-shadow: 0 0 12px color-mix(in srgb, var(--p2) 40%, transparent); }
+.m-bf.sd { border-color: var(--glow-sel); }
+.m-leg { grid-area: leg; } .m-champ { grid-area: champ; } .m-deck { grid-area: deck; } .m-rdeck { grid-area: rdeck; } .m-trash { grid-area: trash; }
+.m-base { grid-area: base; min-height: 96px; display: block; }
+.m-base .units { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; align-content: center; min-height: 84px; }
+.m-base .send.base { position: absolute; right: 6px; top: 4px; }
+.m-runes { grid-area: runes; justify-items: start; }
+.m-runes .runes { gap: 5px; }
+.mat .rc { --rw: 28px; }
+.mat .slot .cf { --w: 56px; }
+.mat .slot .cf .tx, .mat .slot .cf .ty { display: none; }
+.mat .slot .cf .inr { grid-template-rows: 1fr auto; }
+.mat .mcard { padding: 0; border: none; background: none; }
+.pile { position: relative; width: 44px; height: 62px; }
+.pile i { position: absolute; inset: 0; border-radius: 5px; background: linear-gradient(135deg, #3b2a5c, #1c1430); border: 1.5px solid #b38b2e; }
+.pile.rune i { background: linear-gradient(135deg, #1d4a6b, #0e2233); border-color: #8fd3ff; }
+.pile i:nth-child(1) { transform: translate(-3px, 3px); } .pile i:nth-child(2) { transform: translate(-1.5px, 1.5px); }
+.pile b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--display); font-size: 1.05rem; color: #fff; text-shadow: 0 1px 3px #000; }
+.m-hand { position: absolute; right: 40px; bottom: -4px; transform: translateY(100%); font-size: .7rem; color: var(--arena-muted); display: flex; gap: 6px; align-items: center; }
+.mat.bot { margin-bottom: 14px; }
+.mat-arena .a-hand { margin-top: 4px; }
+@media (min-width: 700px) {
+  .mat { grid-template-columns: 30px minmax(70px, .7fr) minmax(0, 3fr) minmax(84px, .9fr) minmax(84px, .9fr); }
+  .mat.bot { grid-template-columns: minmax(84px, .9fr) minmax(84px, .9fr) minmax(0, 3fr) minmax(70px, .7fr) 30px; }
+  .m-score i { width: 28px; height: 28px; font-size: .85rem; }
+  .mat .slot .cf { --w: 84px; } .mat .rc { --rw: 36px; } .pile { width: 60px; height: 84px; }
+  body.ingame[data-layout="mat"] .wrap { max-width: 1100px; }
+}
+/* mat fixes: score track must not dictate row heights; roomier battlefield card on phones */
+.mat .m-score { contain: size; min-height: 100%; }
+.mat .m-bf { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+.mat .m-leg .cf, .mat .m-champ .cf { --w: 46px; }
+@media (min-width: 760px) { .mat .m-leg .cf, .mat .m-champ .cf { --w: 84px; } .mat .m-bf { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); } }
+.mat .m-bf { grid-template-rows: none; justify-items: stretch; align-content: center; }
+.mat .m-bf .bfu { align-self: stretch; }
+@media (max-width: 759px) {
+  .mat .m-bf { grid-template-columns: minmax(0, 1fr); }
+  .mat .m-bf .bfcard { width: 78%; justify-self: center; }
+  .mat .m-bf .half { min-height: 30px; }
+}
+.bfs .bfcard { max-width: 340px; justify-self: center; width: calc(100% - 8px); }
+</style>
 <div class="wrap">
-  <header>
-    <div>
-      <div class="eyebrow">Riftbound · pojedynek 1v1 · do 8 punktów</div>
-      <h1>Symulator Riftbound</h1>
-    </div>
-    <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="play" aria-selected="true">Graj z botem</button>
-      <button role="tab" data-tab="sim" aria-selected="false">Bot kontra bot</button>
-      <button role="tab" data-tab="data" aria-selected="false">Karty i talie</button>
-      <button role="tab" data-tab="rules" aria-selected="false">Jak grać</button>
-    </nav>
+  <header class="topbar" id="topbar" hidden>
+    <button class="back" data-go="menu" aria-label="Wróć do menu">‹ Menu</button>
+    <h1 id="screenTitle"></h1>
   </header>
 
-  <!-- ============ PLAY ============ -->
-  <div data-page="play" class="table">
+  <!-- ============ MENU ============ -->
+  <div data-screen="menu" class="menu">
+    <div class="menuhero">
+      <div class="heroart" id="heroArt" aria-hidden="true"></div>
+      <div class="eyebrow">Fanowski symulator · pojedynek 1v1</div>
+      <h1 class="logo">Riftbound</h1>
+      <p class="tagline">Graj z botem prawdziwymi kartami, buduj talie i testuj je w setkach partii.</p>
+    </div>
+    <nav class="menugrid" aria-label="Menu główne">
+      <button class="mtile big" data-go="setup"><span class="mi-ic">⚔</span><b>Graj z botem</b><small>Nowa partia z wybraną talią i poziomem trudności</small></button>
+      <button class="mtile" data-go="continue" id="mContinue" hidden><span class="mi-ic">▶</span><b>Wróć do partii</b><small id="mContinueInfo"></small></button>
+      <button class="mtile" data-go="builder"><span class="mi-ic">❖</span><b>Kreator talii</b><small>Złóż własną talię z prawdziwych kart</small></button>
+      <button class="mtile" data-go="sim"><span class="mi-ic">⚙</span><b>Bot kontra bot</b><small>Setki partii i statystyki talii</small></button>
+      <button class="mtile" data-go="settings"><span class="mi-ic">☰</span><b>Ustawienia</b><small>Układ stołu, grafiki, tempo</small></button>
+      <button class="mtile" data-go="rules"><span class="mi-ic">?</span><b>Jak grać</b><small>Sterowanie i zasady</small></button>
+      <button class="mtile" data-go="data"><span class="mi-ic">⇅</span><b>Dane kart</b><small>Import i eksport talii, inna pula kart</small></button>
+    </nav>
+    <p class="menunote">Nieoficjalny projekt fanowski. Riftbound i grafiki kart należą do Riot Games.</p>
+  </div>
+
+  <!-- ============ SETUP ============ -->
+  <div data-screen="setup" class="table" hidden>
     <section class="panel" id="setup" aria-labelledby="h-setup">
       <h2 id="h-setup">Nowa partia</h2>
       <div class="duel">
         <div class="side a">
           <span class="tag">TY</span>
-          <label for="myDeck">Twoja legenda lub talia<select id="myDeck"></select></label>
+          <label for="myDeck">Twoja talia lub legenda<select id="myDeck"></select></label>
           <div class="deckinfo" id="myInfo"></div>
         </div>
         <div class="rift" aria-hidden="true"></div>
         <div class="side b">
           <span class="tag">BOT</span>
-          <label for="botDeck">Legenda lub talia bota<select id="botDeck"></select></label>
-          <label for="botKind">Siła bota<select id="botKind"><option value="greedy">Heurystyczny</option><option value="random">Losowy (łatwy)</option></select></label>
+          <label for="botDeck">Talia lub legenda bota<select id="botDeck"></select></label>
           <div class="deckinfo" id="botInfo"></div>
+        </div>
+      </div>
+      <div class="field">
+        <span class="flabel" id="diffLbl">Poziom trudności</span>
+        <div class="seg" role="radiogroup" aria-labelledby="diffLbl" id="diffSeg">
+          <button role="radio" data-diff="easy"><b>Łatwy</b><small>gra losowo</small></button>
+          <button role="radio" data-diff="medium"><b>Średni</b><small>myśli, ale się myli</small></button>
+          <button role="radio" data-diff="hard"><b>Trudny</b><small>najlepsze ruchy</small></button>
         </div>
       </div>
       <div class="row">
         <label for="firstSel">Kto zaczyna<select id="firstSel"><option value="r">Losowo</option><option value="0">Ty</option><option value="1">Bot</option></select></label>
-        <label for="pace">Tempo bota<select id="pace"><option value="400">Szybkie</option><option value="900" selected>Normalne</option><option value="1500">Wolne</option></select></label>
-        <label for="imgOn" style="display:flex;gap:8px;align-items:center;flex:1 1 200px"><input type="checkbox" id="imgOn"> Oficjalne grafiki kart</label>
         <button id="reroll">Wylosuj talie ponownie</button>
         <button class="primary" id="startGame">Zacznij partię</button>
       </div>
-      <p class="msg" id="imgNote" hidden>Ta strona nie może wczytać oficjalnych grafik kart (blokuje obrazy z innych serwerów), więc karty mają grafiki zastępcze. W wersji hostowanej, np. na GitHub Pages, grafiki działają.</p>
-      <p class="note">Losowa talia: wybrana legenda, pasujący bohater, 39 kart z jej domen (najpierw te, które silnik rozumie), 12 run i 3 pola bitwy. Własne talie dodasz w zakładce „Karty i talie”. Zasady sterowania są w zakładce „Jak grać”.</p>
+      <p class="msg" id="imgNote" hidden>Ta strona nie może wczytać oficjalnych grafik kart (blokuje obrazy z innych serwerów), więc karty mają grafiki zastępcze. Na stronie filipkasper1.github.io/riftbound-sim grafiki działają.</p>
+      <p class="note">Legenda bez własnej talii oznacza losową legalną talię: pasujący bohater, 39 kart z domen legendy, 12 run i 3 pola bitwy. Własne talie złożysz w kreatorze talii.</p>
     </section>
+  </div>
 
-    <div id="board" class="table" hidden></div>
+  <!-- ============ GAME ============ -->
+  <div data-screen="game" hidden><div id="board" class="board"></div></div>
+
+  <!-- ============ BUILDER ============ -->
+  <div data-screen="builder" class="table" hidden>
+    <section class="panel builder-top">
+      <div class="row">
+        <label for="bSaved" style="flex:2 1 200px">Moje talie<select id="bSaved"></select></label>
+        <button id="bNew">Nowa talia</button>
+        <button id="bDelete">Usuń</button>
+      </div>
+      <div class="row">
+        <label for="bName" style="flex:2 1 200px">Nazwa talii<input id="bName" type="text" maxlength="40"></label>
+        <label for="bLegend" style="flex:2 1 220px">Legenda<select id="bLegend"></select></label>
+        <label for="bChamp" style="flex:2 1 220px">Bohater<select id="bChamp"></select></label>
+      </div>
+      <div class="row" id="bBfRow"></div>
+      <div class="row" id="bRuneRow"></div>
+    </section>
+    <section class="panel bstat" id="bStat" aria-live="polite"></section>
+    <section class="panel">
+      <div class="row">
+        <label for="bSearch" style="flex:3 1 200px">Szukaj<input id="bSearch" type="search" placeholder="nazwa, tekst lub tag"></label>
+        <label for="bType" style="flex:1 1 120px">Typ<select id="bType"><option value="">Wszystkie</option><option value="Unit">Jednostki</option><option value="Spell">Czary</option><option value="Gear">Ekwipunek</option></select></label>
+        <label for="bCost" style="flex:1 1 110px">Energia<select id="bCost"><option value="">Każda</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option value="7">7+</option></select></label>
+        <label class="chk"><input type="checkbox" id="bSup"> Tylko w pełni obsługiwane</label>
+      </div>
+      <div class="cgrid" id="bGrid"></div>
+      <button id="bMore" hidden>Pokaż więcej</button>
+    </section>
+    <div class="bbar" id="bBar">
+      <button id="bList">Lista talii</button>
+      <button id="bFill">Uzupełnij losowo</button>
+      <button id="bCode">Kod talii</button>
+      <button class="primary" id="bSave">Zapisz</button>
+      <button class="primary" id="bPlay">Graj tą talią</button>
+    </div>
+  </div>
+
+  <!-- ============ SETTINGS ============ -->
+  <div data-screen="settings" class="table" hidden>
+    <section class="panel">
+      <h2>Układ stołu</h2>
+      <p class="note">Trzy propozycje układu. Możesz je zmieniać także w trakcie partii, z menu gry.</p>
+      <div class="layouts" id="layoutPick" role="radiogroup" aria-label="Układ stołu"></div>
+    </section>
+    <section class="panel">
+      <h2>Rozgrywka</h2>
+      <div class="row">
+        <label for="pace">Tempo ruchów bota<select id="pace"><option value="400">Szybkie</option><option value="900" selected>Normalne</option><option value="1500">Wolne</option></select></label>
+        <label class="chk"><input type="checkbox" id="imgOn"> Oficjalne grafiki kart</label>
+        <label class="chk"><input type="checkbox" id="dragOn"> Przeciąganie kart i jednostek</label>
+      </div>
+    </section>
   </div>
 
   <!-- ============ SIM ============ -->
-  <div data-page="sim" class="table" hidden>
+  <div data-screen="sim" class="table" hidden>
     <section class="panel" aria-labelledby="h-duel">
       <h2 id="h-duel">Pojedynek botów</h2>
       <div class="duel">
         <div class="side a">
           <span class="tag">GRACZ 1</span>
           <label for="deckA">Talia<select id="deckA"></select></label>
-          <label for="botA">Bot<select id="botA"><option value="greedy">Heurystyczny</option><option value="random">Losowy</option></select></label>
+          <label for="botA">Bot<select id="botA"><option value="hard">Trudny</option><option value="medium">Średni</option><option value="easy">Łatwy</option></select></label>
           <div class="deckinfo" id="infoA"></div>
         </div>
         <div class="rift" aria-hidden="true"></div>
         <div class="side b">
           <span class="tag">GRACZ 2</span>
           <label for="deckB">Talia<select id="deckB"></select></label>
-          <label for="botB">Bot<select id="botB"><option value="greedy">Heurystyczny</option><option value="random">Losowy</option></select></label>
+          <label for="botB">Bot<select id="botB"><option value="hard">Trudny</option><option value="medium">Średni</option><option value="easy">Łatwy</option></select></label>
           <div class="deckinfo" id="infoB"></div>
         </div>
       </div>
@@ -430,7 +751,7 @@ summary { cursor: pointer; font-weight: 600; }
   </div>
 
   <!-- ============ DATA ============ -->
-  <div data-page="data" class="table" hidden>
+  <div data-screen="data" class="table" hidden>
     <section class="panel" aria-labelledby="h-data">
       <h2 id="h-data">Karty i talie</h2>
       <div class="note" id="poolInfo"></div>
@@ -444,7 +765,7 @@ summary { cursor: pointer; font-weight: 600; }
       <div class="row">
         <input id="deckFile" type="file" accept=".json,application/json" aria-label="Plik talii">
         <button id="addDeck">Dodaj talię</button>
-        <button id="copyDeck">Kopiuj moją wylosowaną talię jako JSON</button>
+        <button id="copyDeck">Kopiuj moją wybraną talię jako JSON</button>
       </div>
       <div id="dataMsg" class="msg" hidden></div>
       <details>
@@ -455,10 +776,10 @@ summary { cursor: pointer; font-weight: 600; }
   </div>
 
   <!-- ============ RULES ============ -->
-  <div data-page="rules" class="table" hidden>
+  <div data-screen="rules" class="table" hidden>
     <section class="panel" aria-labelledby="h-rules">
       <h2 id="h-rules">Jak grać i co działa</h2>
-      <p class="note">Twoja tura: dotknij karty w ręce, żeby ją obejrzeć i zagrać. Gdy karta potrzebuje celu, dotknij pulsującej jednostki. Żeby zająć pole lub zaatakować, zaznacz gotowe jednostki w bazie (zielona ramka) i dotknij „Wyślij tutaj” przy polu bitwy. Jednostkę z pola możesz cofnąć do bazy. Wejście na pole z wrogami zaczyna starcie: obie strony mogą zagrywać czary Action i Reaction, potem jest walka. Na koniec dotknij „Koniec tury”. Dotknięcie dowolnej innej jednostki lub nazwy pola pokazuje jej tekst.</p>
+      <p class="note">Twoja tura: przeciągnij kartę z ręki na stół, żeby ją zagrać, albo dotknij jej, żeby obejrzeć i zagrać przyciskiem. Kartę z celem możesz upuścić prosto na jednostkę. Gdy karta potrzebuje celu, dotknij pulsującej jednostki. Żeby zająć pole lub zaatakować, zaznacz gotowe jednostki w bazie (zielona ramka) i dotknij „Wyślij tutaj” przy polu bitwy albo przeciągnij jednostkę na pole. Jednostkę z pola możesz cofnąć do bazy. Wejście na pole z wrogami zaczyna starcie: obie strony mogą zagrywać czary Action i Reaction, potem jest walka. Na koniec dotknij „Koniec tury”. Dotknięcie dowolnej innej jednostki lub nazwy pola pokazuje jej tekst.</p>
       <p class="note">Tura: przebudzenie, punkty Hold, 2 runy (drugi gracz +1 w swojej pierwszej turze), dobranie karty, faza główna, koniec tury. Runa daje 1 Energię przez wyczerpanie albo 1 Moc swojej domeny przez odesłanie na spód talii run. Punkty za zdobycie (Conquer) i utrzymanie (Hold) pola, każde pole raz na turę. Ostatni punkt z Conquer wymaga zdobycia wszystkich pól w tej turze. Wygrywa 8 punktów z przewagą.</p>
       <details>
         <summary>Zasady zgadnięte, do potwierdzenia (9)</summary>
@@ -488,13 +809,16 @@ summary { cursor: pointer; font-weight: 600; }
 </div>
 
 <div class="actionbar" id="actionbar" hidden><div class="in">
+  <button class="gmenu" data-act="gamemenu" aria-label="Menu gry">☰</button>
   <div class="prompt" id="prompt" aria-live="polite"></div>
   <div class="recent" id="recent"></div>
   <div class="btns" id="btns"></div>
 </div></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="g-Fury" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 1 2 2 3 3 3 0-3-1-5 0-7z"/></symbol><symbol id="g-Calm" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M4 15c3-8 10-11 16-11-1 7-5 14-12 14-2 0-3-1-4-3zm2 4c3-4 6-7 10-10"/></symbol><symbol id="g-Mind" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10-3.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></symbol><symbol id="g-Body" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M2 20l6-13 4 6 3-4 7 11z"/></symbol><symbol id="g-Chaos" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2l2.5 7H22l-6 4.5 2.5 7.5-6.5-4.5L5.5 21 8 13.5 2 9h7.5z"/></symbol><symbol id="g-Order" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></symbol><symbol id="g-Field" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M3 20h18L15 8l-3 4-2-3z M17 6a2 2 0 1 0 0-.1z"/></symbol></defs></svg>
 <div id="fxlayer"></div>
+<div id="draglayer"></div>
 <div class="sheet-bg" id="sheetBg" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+
 
 <script>
 // Riftbound duel simulator - browser port of riftbound_sim (Python v1).
@@ -1221,7 +1545,18 @@ const RB = (() => {
     }
   }
 
-  const AGENTS = { greedy: GreedyAgent, random: RandomAgent };
+  // Medium: the greedy bot with noise. It sometimes skips a good play, a move or a reaction.
+  class MediumAgent extends GreedyAgent {
+    value(g, p, c) {
+      const [v, t] = super.value(g, p, c);
+      if (g.rng.random() < 0.3) return [0, null];
+      return [v * (0.6 + g.rng.random() * 0.8), t];
+    }
+    *planMoves(g, p) { for (const m of super.planMoves(g, p)) if (g.rng.random() > 0.25) yield m; }
+    showdownPlay(g, p, loc) { return g.rng.random() < 0.4 ? null : super.showdownPlay(g, p, loc); }
+  }
+
+  const AGENTS = { greedy: GreedyAgent, random: RandomAgent, easy: RandomAgent, medium: MediumAgent, hard: GreedyAgent };
 
   return { makeRng, loadPool, uniqueCards, profile, deckFromJson, deckToJson, validate, randomDeck, legendsWithChampions,
     unsupportedText, Game, LiveGame, HumanAgent, GameOver, AGENTS, VICTORY_SCORE, BASE, MULLIGAN_MAX };
@@ -1246,14 +1581,82 @@ const store = {
 const dc = (c) => DOMCOL[c.domains[0]] || "var(--muted)";
 let G = null, playDecks = null, simDone = false;
 
-// ------------------------------------------------------------------ tabs
-document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
-  document.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", x === b));
-  document.querySelectorAll("[data-page]").forEach((p) => (p.hidden = p.dataset.page !== b.dataset.tab));
-  $("actionbar").hidden = b.dataset.tab !== "play" || !G;
-  store.set("rb-tab", b.dataset.tab);
-  if (b.dataset.tab === "sim" && !simDone) runSim();
-}));
+// ------------------------------------------------------------------ screens
+const TITLES = { setup: "Nowa partia", builder: "Kreator talii", sim: "Bot kontra bot", settings: "Ustawienia", rules: "Jak grać", data: "Dane kart" };
+const SET = {
+  layout: store.get("rb-layout") || "classic",
+  diff: store.get("rb-diff") || "medium",
+  drag: store.get("rb-drag") !== "0",
+};
+let screen = "menu";
+function go(to) {
+  if (to === "continue") to = G && G.phase !== "over" ? "game" : "menu";
+  screen = to;
+  document.querySelectorAll("[data-screen]").forEach((el) => (el.hidden = el.dataset.screen !== to));
+  $("topbar").hidden = to === "menu" || to === "game";
+  $("screenTitle").textContent = TITLES[to] || "";
+  $("actionbar").hidden = to !== "game" || !G;
+  document.body.classList.toggle("ingame", to === "game");
+  if (to !== "game") { closeSheet(); $("fxlayer").innerHTML = ""; }
+  if (to === "menu") renderMenu();
+  if (to === "setup") rerollPlay();
+  if (to === "sim" && !simDone) runSim();
+  if (to === "builder") builderOpen();
+  if (to === "settings") renderLayoutPick();
+  if (to === "game") render();
+  window.scrollTo(0, 0);
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+
+// ------------------------------------------------------------------ layouts (three table proposals)
+const LAYOUTS = [
+  { id: "classic", name: "Klasyczny", desc: "Jedna kolumna: bot na górze, pola bitew w środku, ty i ręka na dole. Pewny wybór na telefon w pionie." },
+  { id: "panorama", name: "Panorama", desc: "Panel boczny z graczami, dużymi runami i dziennikiem; stół obok. Dla tabletu, komputera i telefonu w poziomie." },
+  { id: "mat", name: "Mata", desc: "Jak oficjalna mata Riftbound: tor punktów 1–8, pole bitwy, legenda i bohater, baza z talią, runy z talią run i odrzucone. Mata bota jest odbita nad twoją." },
+  { id: "compact", name: "Kompaktowy", desc: "Cała plansza na jednym ekranie telefonu: wąskie paski graczy, ręka w wachlarzu przyklejona do dołu." },
+];
+function setLayout(id) {
+  SET.layout = id; store.set("rb-layout", id);
+  document.body.dataset.layout = id;
+  renderLayoutPick();
+  if (G && screen === "game") render();
+}
+// Tiny schematic of each layout, drawn with the same colours as the table.
+function layoutThumb(id) {
+  const r = (x, y, w, h, c, rx = 2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${c}"/>`;
+  const P1 = "#4f8dff", P2 = "#ff6a55", BF = "#c99a2e", Z = "rgba(255,255,255,.14)", H = "rgba(255,255,255,.3)";
+  let g = "";
+  if (id === "classic") g = r(6, 4, 48, 8, P2) + r(6, 14, 48, 8, Z) + r(6, 24, 23, 22, BF) + r(31, 24, 23, 22, BF) + r(6, 48, 48, 8, Z) + r(6, 58, 48, 8, P1) + r(6, 68, 14, 18, H) + r(22, 68, 14, 18, H) + r(38, 68, 14, 18, H);
+  if (id === "panorama") g = r(4, 4, 18, 26, P2) + r(4, 32, 18, 22, Z) + r(4, 56, 18, 30, P1) + r(25, 4, 31, 10, Z) + r(25, 16, 15, 26, BF) + r(41, 16, 15, 26, BF) + r(25, 44, 31, 10, Z) + r(25, 58, 9, 14, H) + r(36, 58, 9, 14, H) + r(47, 58, 9, 14, H);
+  if (id === "compact") g = r(6, 4, 48, 5, P2) + r(6, 11, 48, 7, Z) + r(6, 20, 23, 26, BF) + r(31, 20, 23, 26, BF) + r(6, 48, 48, 7, Z) + r(6, 57, 48, 5, P1) + r(6, 64, 48, 5, "#8fd3ff") +
+    `<g transform="rotate(-12 14 82)">${r(10, 72, 12, 16, H)}</g>${r(24, 71, 12, 16, H)}<g transform="rotate(12 46 82)">${r(38, 72, 12, 16, H)}</g>`;
+  if (id === "mat") { const m = (y, f) => f ? r(4, y, 4, 40, "rgba(255,255,255,.2)") + r(10, y + 28, 7, 12, H) + r(18, y + 28, 24, 12, "#8fd3ff") + r(44, y + 28, 12, 12, H) + r(10, y + 14, 34, 12, Z) + r(46, y + 14, 10, 12, H) + r(10, y, 24, 12, BF) + r(36, y, 9, 12, P1) + r(47, y, 9, 12, P1)
+      : r(52, y, 4, 40, "rgba(255,255,255,.2)") + r(43, y, 7, 12, H) + r(18, y, 24, 12, "#8fd3ff") + r(4, y, 12, 12, H) + r(16, y + 14, 34, 12, Z) + r(4, y + 14, 10, 12, H) + r(26, y + 28, 24, 12, BF) + r(15, y + 28, 9, 12, P2) + r(4, y + 28, 9, 12, P2);
+    g = m(4, false) + m(46, true); }
+  return `<svg viewBox="0 0 60 90" aria-hidden="true"><rect width="60" height="90" rx="6" fill="#14161f"/>${g}</svg>`;
+}
+function renderLayoutPick() {
+  $("layoutPick").innerHTML = LAYOUTS.map((l) => `<button class="lay ${SET.layout === l.id ? "on" : ""}" role="radio" aria-checked="${SET.layout === l.id}" data-layout="${l.id}">
+    ${layoutThumb(l.id)}<span><b>${l.name}</b><small>${l.desc}</small></span></button>`).join("");
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-layout]");
+  if (!b) return;
+  setLayout(b.dataset.layout);
+  if (screen === "game") openGameMenu();
+});
+
+function renderMenu() {
+  const live = G && G.phase !== "over";
+  $("mContinue").hidden = !live;
+  if (live) $("mContinueInfo").textContent = `Tura ${G.turn} · Ty ${G.players[0].points} : ${G.players[1].points} Bot`;
+  // Fan of three legend cards behind the title.
+  const legs = RB.legendsWithChampions(pool);
+  if (legs.length && !$("heroArt").childElementCount) {
+    const r = RB.makeRng(Date.now() % 1e6), pick = [r.choice(legs), r.choice(legs), r.choice(legs)];
+    $("heroArt").innerHTML = pick.map((c, i) => `<div class="fan f${i}">${cardFrame(c, 'tabindex="-1"')}</div>`).join("");
+  }
+}
 
 // ------------------------------------------------------------------ pool & decks
 let pool = {}, decks = [];
@@ -1271,12 +1674,16 @@ function buildDeckList() {
   decks.push({ id: "r:*", label: "Losowa legenda", legend: null });
   for (const l of RB.legendsWithChampions(pool)) decks.push({ id: "r:" + l.name, label: l.name.replace(/ - Starter$/, " (starter)"), legend: l });
   const opts = decks.map((d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join("");
+  const uOpts = decks.filter((d) => d.json).map((d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join("");
+  const rOpts = decks.filter((d) => !d.json).map((d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join("");
+  const grouped = (uOpts ? `<optgroup label="Moje talie">${uOpts}</optgroup>` : "") + `<optgroup label="Losowa talia z legendą">${rOpts}</optgroup>`;
   for (const sel of ["deckA", "deckB", "myDeck", "botDeck"]) {
     const el = $(sel), prev = el.value || store.get("rb-sel-" + sel);
-    el.innerHTML = opts;
+    el.innerHTML = grouped;
     el.value = decks.some((d) => d.id === prev) ? prev : "r:*";
   }
-  rerollPlay(); showInfo();
+  if (screen === "setup") rerollPlay();
+  showInfo();
 }
 
 function makeDeck(id, rng) {
@@ -1507,12 +1914,11 @@ function startGame() {
   if (!playDecks) return;
   closeSheet();
   const f = $("firstSel").value;
-  const g = new RB.LiveGame(playDecks[0], playDecks[1], new RB.HumanAgent(humanUi), new RB.AGENTS[$("botKind").value](), {
+  const g = new RB.LiveGame(playDecks[0], playDecks[1], new RB.HumanAgent(humanUi), new RB.AGENTS[SET.diff](), {
     seed: Math.floor(Math.random() * 1e9), first: f === "r" ? null : +f, names: ["Ty", "Bot"], delay: +$("pace").value, onUpdate: () => G === g && render() });
   G = g; resetFx();
   Object.assign(ui, { mode: "busy", sel: new Set(), pending: null, busy: false });
-  $("setup").hidden = true; $("board").hidden = false; $("actionbar").hidden = false;
-  window.scrollTo(0, 0);
+  go("game");
   g.start().then(() => { if (G === g) { ui.mode = "over"; render(); } });
   render();
 }
@@ -1580,22 +1986,37 @@ function ghostHtml(g) {
     <span class="un">${esc(shortName(g.card))}</span></span><span class="mi">${g.might}</span></span>`;
 }
 
+// Runes as small cards: tapped (rotated) when exhausted, like on a real table.
+const runeImg = (dom) => { const c = pool[`${dom} Rune`]; return c && c.img ? c : null; };
+function runesHtml(p) {
+  if (!p.runes.length) return '<span class="emptyz">brak run</span>';
+  return p.runes.map((r) => {
+    const dom = r.card.domains[0], c = runeImg(dom) || r.card;
+    return `<span class="rc ${r.exhausted ? "ex" : ""}" style="--g:${dcol(dom)}" title="${esc(DOMPL[dom] || dom)}${r.exhausted ? " (wyczerpana)" : " (gotowa)"}">
+      <span class="rf"><svg aria-hidden="true"><use href="#g-${dom}"/></svg></span>${scan(c, "rimg")}</span>`;
+  }).join("");
+}
+// Battlefield cards are printed sideways: show them landscape, with the scan rotated 90 degrees.
+function bfCardHtml(c, attrs = "", extra = "") {
+  return `<div class="bfcard" style="${artBg(c)}" ${attrs} role="button" tabindex="0" aria-label="Pole bitwy ${esc(c.name)}">
+    <span class="bft"><span class="bfn">${esc(c.name)}</span><span class="bftx">${prettyText(c).html}</span></span>${scan(c, "bfimg")}${extra}</div>`;
+}
 function hudHtml(p, isMe) {
   const ready = p.runes.filter((r) => !r.exhausted).length;
-  const gems = p.runes.map((r) => `<span class="gem ${r.exhausted ? "ex" : ""}" style="--g:${dcol(r.card.domains[0])}" title="${esc(r.card.name)}${r.exhausted ? " (wyczerpana)" : ""}"></span>`).join("");
   const pi = p.idx, from = fx.ptsFrom[pi], fresh = live(fx.ptsT[pi], 900) && !reduced;
   const track = Array.from({ length: RB.VICTORY_SCORE }, (_, i) =>
     `<i class="${i < p.points ? "on" : ""} ${fresh && i >= from && i < p.points ? "new" : ""}" ${fresh && i >= from && i < p.points ? `style="${delay(fx.ptsT[pi])}"` : ""}></i>`).join("");
   const leg = p.deck.legend;
   const extra = isMe
-    ? `<span>Talia <b>${p.library.length}</b></span><span>Odrzucone <b>${p.trash.length}</b></span><span>Tura <b>${G.turn}</b></span>`
+    ? `<span>Ręka <b>${p.hand.length}</b></span><span>Talia <b>${p.library.length}</b></span><span>Odrzucone <b>${p.trash.length}</b></span><span>Tura <b>${G.turn}</b></span>`
     : `<span class="cardback" title="Karty w ręce bota">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span><b>${p.hand.length}</b>
        <span>Talia <b>${p.library.length}</b></span>${p.championZone ? `<button class="chip" data-champview="1">Bohater: ${esc(shortName(p.championZone))}</button>` : ""}`;
   return `<div class="hud ${isMe ? "me" : "bot"} ${G.active === pi && G.phase !== "over" ? "active" : ""}">
     <button class="avatar" style="${artBg(leg)}; border:none; padding:0" data-legend="${pi}" aria-label="Legenda ${esc(leg.name)}">${glyph(leg)}<span>${ini(leg)}</span>${scan(leg, "crop")}</button>
     <div style="min-width:0"><div class="nm">${isMe ? "Ty" : "Bot"}<small>${esc(shortName(leg))}</small></div><div class="track" aria-label="${p.points} z ${RB.VICTORY_SCORE} punktów">${track}</div></div>
     <div class="bigpts">${p.points}<small>/ ${RB.VICTORY_SCORE} PKT</small></div>
-    <div class="hudrow"><span class="energy" title="Gotowe runy">${ready}/${p.runes.length}</span><span class="gems">${gems}</span>${extra}</div></div>`;
+    <div class="hudrow">${extra}</div>
+    <div class="runerow"><span class="energy" title="Gotowe runy"><b>${ready}</b>/${p.runes.length}<small>run</small></span><span class="runes">${runesHtml(p)}</span></div></div>`;
 }
 
 function render() {
@@ -1615,10 +2036,9 @@ function render() {
     const clash = fx.clash && fx.clash.loc === bf.idx && live(fx.clash.t0, 1400) && !reduced ? `<div class="clash" style="${delay(fx.clash.t0)}"><b>⚔ ${fx.clash.txt}</b></div>` : "";
     return `<div class="bf ${bf.controller === null ? "" : "c" + bf.controller} ${G.showdownLoc === bf.idx ? "sd" : ""}">
       ${G.showdownLoc === bf.idx ? '<span class="sdtag">STARCIE</span>' : ""}
-      <div class="bfart" style="${artBg(bf.card)}" data-bfcard="${bf.idx}">${scan(bf.card, "bfimg")}<span class="bfn">${esc(bf.card.name)}</span><span class="ctl">Kontrola: ${ctl}</span></div>
-      <div class="half">${here.filter((u) => u.owner === BOTI).map(U).join("")}${ghostsAt(bf.idx, BOTI)}</div>
-      <div class="mid"></div>
-      <div class="half">${here.filter((u) => u.owner === ME).map(U).join("")}${ghostsAt(bf.idx, ME)}</div>
+      <div class="half top" data-drop="${bf.idx}">${here.filter((u) => u.owner === BOTI).map(U).join("")}${ghostsAt(bf.idx, BOTI)}</div>
+      ${bfCardHtml(bf.card, `data-bfcard="${bf.idx}"`, `<span class="ctl">${ctl === "niczyje" ? "Niczyje" : ctl === "twoje" ? "Twoje" : "Bota"}</span>`)}
+      <div class="half" data-drop="${bf.idx}">${here.filter((u) => u.owner === ME).map(U).join("")}${ghostsAt(bf.idx, ME)}</div>
       ${sendBtn(bf.idx)}${clash}</div>`;
   };
   const okSet = new Set(myMain ? G.playable(me) : ui.mode === "showdown" ? G.playable(me, "showdown") : []);
@@ -1628,19 +2048,61 @@ function render() {
   const board = $("board");
   const keep = { open: board.querySelector("details")?.open, scroll: board.querySelector(".hand")?.scrollLeft || 0 };
 
+  board.className = "board L-" + SET.layout;
+  if (SET.layout === "mat") {
+    // Official playmat: score track, battlefield, legend, chosen champion / base, main deck / rune deck, runes, trash.
+    const slot = (cls, label, inner, attrs = "") => `<div class="slot ${cls}" ${attrs}><span class="sl">${label}</span>${inner}</div>`;
+    const back = (n, kind) => `<div class="pile ${kind}" aria-label="${n} kart">${n ? `<i></i><i></i><i></i>` : ""}<b>${n}</b></div>`;
+    const matHtml = (p, mine) => {
+      const pi = p.idx, bf = G.battlefields[pi], here = G.unitsAt(bf.idx);
+      const ctl = bf.controller === null ? "" : bf.controller === ME ? "c0" : "c1";
+      const clash = fx.clash && fx.clash.loc === bf.idx && live(fx.clash.t0, 1400) && !reduced ? `<div class="clash" style="${delay(fx.clash.t0)}"><b>⚔ ${fx.clash.txt}</b></div>` : "";
+      const pts = Array.from({ length: RB.VICTORY_SCORE }, (_, i) => `<i class="${i < p.points ? "on" : ""} ${i + 1 === p.points ? "cur" : ""}">${i + 1}</i>`).join("");
+      const top = p.trash[p.trash.length - 1];
+      return `<div class="mat ${mine ? "me" : "bot"} ${G.active === pi && G.phase !== "over" ? "active" : ""}">
+        <div class="m-score" aria-label="${p.points} z ${RB.VICTORY_SCORE} punktów">${pts}</div>
+        <div class="slot m-bf bf ${ctl} ${G.showdownLoc === bf.idx ? "sd" : ""}">
+          <span class="sl">Pole bitwy · ${mine ? "twoje" : "bota"}</span>
+          ${bfCardHtml(bf.card, `data-bfcard="${bf.idx}"`, `<span class="ctl">${bf.controller === null ? "Niczyje" : bf.controller === ME ? "Twoje" : "Bota"}</span>`)}
+          <div class="bfu"><div class="half top" data-drop="${bf.idx}">${here.filter((u) => u.owner === BOTI).map(U).join("")}${ghostsAt(bf.idx, BOTI)}</div>
+            <div class="half" data-drop="${bf.idx}">${here.filter((u) => u.owner === ME).map(U).join("")}${ghostsAt(bf.idx, ME)}</div></div>
+          ${sendBtn(bf.idx)}${G.showdownLoc === bf.idx ? '<span class="sdtag">STARCIE</span>' : ""}${clash}</div>
+        ${slot("m-leg", "Legenda", `<button class="mcard" data-legend="${pi}">${cardFrame(p.deck.legend, 'tabindex="-1"')}</button>`)}
+        ${slot("m-champ", "Wybrany bohater", p.championZone ? (mine ? cardFrame(p.championZone, 'data-champ="1"', okSet.has(p.championZone) ? "ok" : "") : `<button class="mcard" data-champview="1">${cardFrame(p.championZone, 'tabindex="-1"')}</button>`) : "")}
+        ${slot("m-base zone", "Baza", `${mine ? sendBtn(RB.BASE, "base") : ""}<div class="units">${G.unitsOf(pi, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, pi)}</div>`, mine ? `data-drop="${RB.BASE}"` : "")}
+        ${slot("m-deck", "Talia", back(p.library.length, "main"))}
+        ${slot("m-rdeck", "Talia run", back(p.runeDeck.length, "rune"))}
+        ${slot("m-runes", `Runy · gotowe ${p.runes.filter((r) => !r.exhausted).length}/${p.runes.length}`, `<span class="runes">${runesHtml(p)}</span>`)}
+        ${slot("m-trash", `Odrzucone · ${p.trash.length}`, top ? `<button class="mcard" data-trash="${pi}">${cardFrame(top, 'tabindex="-1"')}</button>` : "")}
+        ${mine ? "" : `<div class="m-hand"><span class="cardback">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span> ${p.hand.length} w ręce</div>`}
+      </div>`;
+    };
+    board.innerHTML = `<div class="arena mat-arena">${matHtml(bot, false)}${matHtml(me, true)}
+      <div class="a-hand handwrap"><span class="handlbl">Twoja ręka · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · przeciągnij kartę na matę" : ""}</span><div class="hand" aria-label="Twoja ręka">${hand || '<span class="emptyz">Pusta ręka</span>'}</div></div>
+      <details class="a-log" ${keep.open ? "open" : ""}><summary>Dziennik partii</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}">${esc(l.msg)}</div>`).join("")}</div></details></div>`;
+    const h2 = board.querySelector(".hand"); if (h2) h2.scrollLeft = keep.scroll;
+  } else
+  {
   board.innerHTML = `<div class="arena">
-    ${hudHtml(bot, false)}
-    <div class="zone"><span class="zl">Baza bota</span>${G.unitsOf(BOTI, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, BOTI) || empty}</div>
-    <div class="bfs">${G.battlefields.map(bfHtml).join("")}</div>
-    <div class="zone"><span class="zl">Twoja baza</span>${sendBtn(RB.BASE, "base")}${G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME) || empty}</div>
-    ${hudHtml(me, true)}
-    <div class="handwrap"><span class="handlbl">Twoja ręka · ${me.hand.length}</span><div class="hand" aria-label="Twoja ręka">${champ}${hand || '<span class="emptyz">Pusta ręka</span>'}</div></div>
-    <details ${keep.open ? "open" : ""}><summary>Dziennik partii</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}" style="${l.kind === "turn" || l.p < 0 ? "" : `border-left:3px solid var(--p${l.p + 1});padding-left:8px`}">${esc(l.msg)}</div>`).join("")}</div></details>
+    <div class="a-bothud">${hudHtml(bot, false)}</div>
+    <div class="a-botbase zone"><span class="zl">Baza bota</span>${G.unitsOf(BOTI, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, BOTI) || empty}</div>
+    <div class="a-bfs bfs">${G.battlefields.map(bfHtml).join("")}</div>
+    <div class="a-mybase zone" data-drop="${RB.BASE}"><span class="zl">Twoja baza</span>${sendBtn(RB.BASE, "base")}${G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME) || empty}</div>
+    <div class="a-myhud">${hudHtml(me, true)}</div>
+    <div class="a-hand handwrap"><span class="handlbl">Twoja ręka · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · przeciągnij kartę na stół" : ""}</span><div class="hand" aria-label="Twoja ręka" style="--n:${me.hand.length + (me.championZone ? 1 : 0)}">${champ}${hand || '<span class="emptyz">Pusta ręka</span>'}</div></div>
+    <details class="a-log" ${keep.open || SET.layout === "panorama" ? "open" : ""}><summary>Dziennik partii</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}" style="${l.kind === "turn" || l.p < 0 ? "" : `border-left:3px solid var(--p${l.p + 1});padding-left:8px`}">${esc(l.msg)}</div>`).join("")}</div></details>
   </div>`;
   const h = board.querySelector(".hand"); if (h) h.scrollLeft = keep.scroll;
+  }
 
   renderOverlays();
   renderBar(myMain, okSet);
+  // Compact layout: fan the hand like cards held in a hand.
+  if (SET.layout === "compact") {
+    const cs = [...board.querySelectorAll(".hand > .cf")], n = cs.length;
+    cs.forEach((c, i) => { const k = n > 1 ? i / (n - 1) - 0.5 : 0; c.style.setProperty("--r", (k * Math.min(24, n * 4)) + "deg"); c.style.setProperty("--y", (Math.abs(k) * Math.min(18, n * 3)) + "px"); });
+  }
+  document.body.style.setProperty("--abh", $("actionbar").offsetHeight + "px");
   if (ui.mode === "mulligan") openMulligan();
   if (G.phase === "over" && !$("sheetBg").dataset.viewing) openOver();
 
@@ -1715,7 +2177,7 @@ function cardSheet(card, { fromHand = false, unit = null } = {}) {
     else info = `Za mało run: potrzeba ${card.energy} Energii${card.power ? ` i ${card.power} Mocy (${card.domains.map((d) => DOMPL[d]).join("/")})` : ""}.`;
   }
   if (unit) info = `${unit.owner === ME ? "Twoja" : "Bota"} jednostka w: ${esc(locName(unit.loc))} · Might teraz ${unit.might}${unit.damage ? ` · obrażenia ${unit.damage}` : ""}${unit.exhausted ? " · wyczerpana" : " · gotowa"}${unit.buffed ? " · wzmocniona" : ""}${unit.stunned ? " · ogłuszona" : ""}`;
-  openSheet(`<div class="bigcard">${cardFrame(card, 'tabindex="-1"', "big")}</div>
+  openSheet(`<div class="bigcard">${card.type === "Battlefield" ? bfCardHtml(card, 'style="width:min(420px,92vw)"') : cardFrame(card, 'tabindex="-1"', "big")}</div>
     <div class="note">${TYPEPL[card.type] || card.type}${card.isChampion ? " · bohater" : ""}${card.signature ? " · sygnatura" : ""}${card.domains.length ? " · " + card.domains.map((d) => DOMPL[d] || d).join(", ") : ""}${card.tags.length ? " · " + esc(card.tags.join(", ")) : ""}</div>
     ${t.unsup.length ? `<div class="warn">Silnik pomija: ${esc(t.unsup.join("; "))}</div>` : ""}
     ${info ? `<div class="note">${info}</div>` : ""}
@@ -1730,6 +2192,16 @@ function openMulligan() {
     <div class="btns"><button class="primary" data-act="mullok">${ui.mullPick.size ? `Wymień ${ui.mullPick.size}` : "Zostaw rękę"}</button></div>`);
 }
 
+function openGameMenu() {
+  const lay = LAYOUTS.map((l) => `<button class="${SET.layout === l.id ? "primary" : ""}" data-layout="${l.id}">${l.name}</button>`).join("");
+  openSheet(`<h3>Menu gry</h3>
+    <div class="btns"><button class="primary" data-act="close">Wróć do gry</button></div>
+    <div class="note">Układ stołu</div><div class="btns">${lay}</div>
+    <div class="note">Tura ${G.turn} · Ty ${G.players[ME].points} : ${G.players[BOTI].points} Bot · bot: ${DIFFPL[G.players[BOTI].agent.constructor.name] || ""}</div>
+    <div class="btns"><button data-act="showlog">Dziennik partii</button><button data-go="rules">Jak grać</button></div>
+    <div class="btns"><button data-act="tomenu">Menu główne</button>${G.phase !== "over" ? '<button data-act="concede" style="color:#ff9b8c">Poddaj się</button>' : ""}</div>`);
+}
+const DIFFPL = { RandomAgent: "łatwy", MediumAgent: "średni", GreedyAgent: "trudny" };
 function openOver() {
   const w = G.winner;
   const title = G.error ? "Błąd silnika" : w === null ? "Remis" : w === ME ? "Zwycięstwo!" : "Porażka";
@@ -1747,13 +2219,17 @@ document.addEventListener("click", (e) => {
     switch (d.act) {
       case "close": closeSheet(); break;
       case "view": closeSheet(); $("sheetBg").dataset.viewing = "1"; break;
+      case "showlog": openSheet(`<h3>Dziennik partii</h3><div class="logbox" style="max-height:60vh">${G.lines.map((l) => `<div class="${l.kind}">${esc(l.msg)}</div>`).join("")}</div><div class="btns"><button class="primary" data-act="close">Zamknij</button></div>`); break;
       case "endturn": if (ui.mode === "main" && !ui.busy && ui.turnRes) { ui.mode = "busy"; ui.sel.clear(); const r = ui.turnRes; ui.turnRes = ui.turnRej = null; r(); render(); } break;
       case "clearsel": ui.sel.clear(); render(); break;
       case "pass": if (ui.sdRes) ui.sdRes(null); render(); break;
       case "canceltarget": ui.mode = ui.pending.back; ui.pending = null; render(); break;
       case "notarget": { const p = ui.pending; ui.mode = p.back; ui.pending = null; finishPlay(p.card, null, p.accel, p.back === "showdown"); break; }
       case "mullok": { const me = G.players[ME]; const back = [...ui.mullPick].map((i) => me.hand[i]); closeSheet(); ui.mode = "busy"; const r = ui.mullRes; ui.mullRes = null; r(back); break; }
-      case "newgame": closeSheet(); G = null; $("fxlayer").innerHTML = ""; $("setup").hidden = false; $("board").hidden = true; $("actionbar").hidden = true; rerollPlay(); break;
+      case "newgame": closeSheet(); G = null; go("setup"); break;
+      case "gamemenu": openGameMenu(); break;
+      case "tomenu": closeSheet(); go("menu"); break;
+      case "concede": if (G && G.phase !== "over") { G.winner = BOTI; G.endReason = "Poddanie"; G.phase = "over"; G.lines.push({ turn: G.turn, p: ME, msg: "Ty poddajesz partię", kind: "score" }); closeSheet(); render(); } break;
       case "rematch": startGame(); break;
     }
     return;
@@ -1765,6 +2241,7 @@ document.addEventListener("click", (e) => {
   if (d.hand !== undefined) { cardSheet(G.players[ME].hand[+d.hand], { fromHand: true }); return; }
   if (d.champ) { cardSheet(G.players[ME].championZone, { fromHand: true }); return; }
   if (d.champview) { cardSheet(G.players[BOTI].championZone); return; }
+  if (d.trash !== undefined) { const t = G.players[+d.trash].trash; openSheet(`<h3>Odrzucone · ${t.length}</h3><div class="mull">${[...t].reverse().map((c) => cardFrame(c, 'tabindex="-1"')).join("")}</div><div class="btns"><button class="primary" data-act="close">Zamknij</button></div>`); return; }
   if (d.legend !== undefined) { cardSheet(G.players[+d.legend].deck.legend); return; }
   if (d.bfcard !== undefined) { cardSheet(G.battlefields[+d.bfcard].card); return; }
   if (d.send !== undefined) {
@@ -1792,6 +2269,299 @@ document.addEventListener("click", (e) => {
   }
 });
 
+// ------------------------------------------------------------------ drag to play cards and move units
+// A card dragged from the hand onto the table is played; dropped on a highlighted unit it also picks that
+// target. A ready unit dragged onto a battlefield or your base moves there (with the other selected units).
+const drag = { el: null, card: null, unit: null, on: false, ghost: null, pid: null };
+let suppressClick = false;
+function dragEnd() {
+  if (drag.ghost) drag.ghost.remove();
+  document.querySelectorAll(".lifted, .dropon").forEach((x) => x.classList.remove("lifted", "dropon"));
+  document.body.classList.remove("isdragging");
+  Object.assign(drag, { el: null, card: null, unit: null, on: false, ghost: null, pid: null });
+}
+function dragUnits() {
+  const u = drag.unit;
+  const sel = [...ui.sel].map(unitById).filter((x) => x && x.loc === u.loc);
+  return ui.sel.has(u.uid) ? sel : [u];
+}
+function dropTarget(x, y) {
+  const el = document.elementFromPoint(x, y);
+  if (!el) return null;
+  if (drag.card) {
+    const kind = G.targetKind(drag.card), uEl = el.closest(".unit[data-unit]");
+    if (kind && uEl) {
+      const u = unitById(uEl.dataset.unit);
+      if (u && targetCandidates(drag.card, ui.mode === "showdown" ? ui.sdLoc : null).includes(u)) return { kind: "target", unit: u, el: uEl };
+    }
+    const ar = el.closest(".arena");
+    if (ar && !el.closest(".a-hand")) return { kind: "play", el: ar };
+    return null;
+  }
+  const z = el.closest("[data-drop]");
+  if (!z) return null;
+  const dest = +z.dataset.drop, units = dragUnits();
+  if (!units.length || !units.every((u) => canMoveTo(u, dest))) return null;
+  return { kind: "move", dest, units, el: z.closest(".bf") || z };
+}
+document.addEventListener("pointerdown", (e) => {
+  if (!G || screen !== "game" || !SET.drag || e.button > 0 || drag.el) return;
+  const h = e.target.closest(".hand .cf, .unit.can, .unit.sel");
+  if (!h) return;
+  const myMain = ui.mode === "main" && G.active === ME && !ui.busy, sd = ui.mode === "showdown";
+  if (h.classList.contains("cf")) {
+    if (!(myMain || sd)) return;
+    const me = G.players[ME];
+    Object.assign(drag, { card: h.dataset.champ ? me.championZone : me.hand[+h.dataset.hand], unit: null });
+  } else {
+    if (!myMain) return;
+    Object.assign(drag, { card: null, unit: unitById(h.dataset.unit) });
+  }
+  Object.assign(drag, { el: h, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId });
+});
+addEventListener("pointermove", (e) => {
+  if (!drag.el || e.pointerId !== drag.pid) return;
+  const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+  if (!drag.on) {
+    if (Math.hypot(dx, dy) < 12) return;
+    if (drag.card && Math.abs(dx) > Math.abs(dy) * 1.3) { dragEnd(); return; } // sideways swipe = scroll the hand
+    drag.on = true; pressing = true;
+    const r = drag.el.getBoundingClientRect();
+    drag.ox = drag.x0 - r.left; drag.oy = drag.y0 - r.top;
+    const g = drag.el.cloneNode(true);
+    g.classList.add("dragging"); g.classList.remove("lifted");
+    g.style.width = r.width + "px"; g.style.height = r.height + "px";
+    $("draglayer").appendChild(g); drag.ghost = g;
+    drag.el.classList.add("lifted");
+    document.body.classList.add("isdragging");
+  }
+  e.preventDefault();
+  drag.ghost.style.transform = `translate(${e.clientX - drag.ox}px, ${e.clientY - drag.oy}px) rotate(${Math.max(-10, Math.min(10, dx / 25))}deg) scale(1.06)`;
+  const t = dropTarget(e.clientX, e.clientY);
+  document.querySelectorAll(".dropon").forEach((x) => x !== t?.el && x.classList.remove("dropon"));
+  if (t) t.el.classList.add("dropon");
+}, { passive: false });
+addEventListener("pointerup", (e) => {
+  if (!drag.el || e.pointerId !== drag.pid) return;
+  if (!drag.on) { drag.el = null; return; }
+  const t = dropTarget(e.clientX, e.clientY), card = drag.card;
+  dragEnd();
+  suppressClick = true; setTimeout(() => (suppressClick = false), 60);
+  if (!t) return;
+  const me = G.players[ME], sd = ui.mode === "showdown";
+  if (card) {
+    const ok = sd ? G.playable(me, "showdown").includes(card) : ui.mode === "main" && G.playable(me).includes(card);
+    if (!ok) { note(sd ? `${card.name}: w starciu tylko Action i Reaction, na które masz runy.` : `${card.name}: za mało run.`); return; }
+    if (t.kind === "target") finishPlay(card, t.unit, false, sd);
+    else beginPlay(card, false);
+    return;
+  }
+  ui.sel.clear();
+  act(() => G.moveLive(me, t.units, t.dest));
+});
+addEventListener("pointercancel", (e) => { if (drag.el && e.pointerId === drag.pid) dragEnd(); });
+document.addEventListener("click", (e) => { if (suppressClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+// ------------------------------------------------------------------ deck builder
+// Deck JSON: {name, legend, champion, main: {cardName: count}, runes: {"Fury Rune": n}, battlefields: [3 names]}
+let B = null, bPage = 1;
+const PAGE = 36;
+const sigFits = (c, tag) => c.champTag === tag || c.tags.includes(tag);
+const savedDecks = () => { try { return JSON.parse(store.get("rb-decks") || "[]"); } catch { return []; } };
+const allCards = () => RB.uniqueCards(pool);
+const byName = (n) => pool[n];
+
+function bNewDeck(legend) {
+  const legs = RB.legendsWithChampions(pool);
+  legend = legend || legs[0];
+  const b = { name: "Nowa talia", legend: legend.name, champion: null, main: {}, runes: {}, battlefields: [], saved: null };
+  bSetLegend(b, legend.name);
+  const bfs = RB.makeRng(Date.now() % 1e6).shuffle(allCards().filter((c) => c.type === "Battlefield" && !c.banned));
+  b.battlefields = bfs.slice(0, 3).map((c) => c.name);
+  return b;
+}
+function bSetLegend(b, name) {
+  const leg = byName(name);
+  b.legend = name;
+  const tag = leg.champTag, ident = new Set(leg.domains);
+  const champs = bChampions(leg);
+  if (!champs.some((c) => c.name === b.champion)) b.champion = champs[0]?.name || null;
+  for (const k of Object.keys(b.main)) { const c = byName(k); if (!c || !c.domains.every((d) => ident.has(d)) || (c.signature && !sigFits(c, tag))) delete b.main[k]; }
+  const doms = leg.domains.length ? leg.domains : ["Fury"];
+  b.runes = {};
+  doms.forEach((d, i) => (b.runes[d + " Rune"] = Math.floor(12 / doms.length) + (i < 12 % doms.length ? 1 : 0)));
+}
+function bChampions(leg) {
+  return allCards().filter((c) => c.isChampion && c.champTag === leg.champTag && c.domains.every((d) => leg.domains.includes(d)) && !c.banned);
+}
+function bToJson(b) {
+  return { name: b.name, legend: b.legend, champion: b.champion, main: { ...b.main }, runes: { ...b.runes }, battlefields: [...b.battlefields] };
+}
+function bFromJson(d) {
+  return { name: d.name || "Talia", legend: d.legend, champion: d.champion, main: { ...(d.main || {}) }, runes: { ...(d.runes || {}) }, battlefields: [...(d.battlefields || [])], saved: d.name || null };
+}
+function bCount(b, c) {
+  // copies of this card by base name, the chosen champion included
+  let n = 0;
+  for (const [k, v] of Object.entries(b.main)) { const x = byName(k); if (x && x.baseName === c.baseName) n += v; }
+  if (b.champion && byName(b.champion)?.baseName === c.baseName) n++;
+  return n;
+}
+function bTotal(b) { return Object.values(b.main).reduce((a, v) => a + v, 0) + (b.champion ? 1 : 0); }
+function bSigs(b) { return Object.entries(b.main).reduce((a, [k, v]) => a + (byName(k)?.signature ? v : 0), 0); }
+function bCanAdd(b, c) {
+  if (bCount(b, c) >= 3) return "Limit 3 kopii";
+  if (c.signature && bSigs(b) >= 3) return "Limit 3 kart sygnaturowych";
+  return null;
+}
+function bAdd(c, k = 1) {
+  if (k > 0) { const why = bCanAdd(B, c); if (why) { bToast(why); return; } B.main[c.name] = (B.main[c.name] || 0) + 1; }
+  else if (B.main[c.name]) { B.main[c.name]--; if (!B.main[c.name]) delete B.main[c.name]; }
+  bRender(false);
+}
+function bValidate(b) {
+  try { return RB.deckFromJson(bToJson(b), pool).errors; } catch (e) { return [e.message]; }
+}
+
+function bPool() {
+  const leg = byName(B.legend), tag = leg.champTag, ident = new Set(leg.domains);
+  const q = $("bSearch").value.trim().toLowerCase(), ty = $("bType").value, cost = $("bCost").value, sup = $("bSup").checked;
+  return allCards().filter((c) => ["Unit", "Spell", "Gear"].includes(c.type) && !c.isToken && !c.banned && c.domains.every((d) => ident.has(d))
+      && (!c.signature || sigFits(c, tag)) && (!ty || c.type === ty)
+      && (cost === "" || (cost === "7" ? c.energy >= 7 : c.energy === +cost))
+      && (!sup || !RB.profile(c).unsupported.length)
+      && (!q || (c.name + " " + c.text + " " + c.tags.join(" ")).toLowerCase().includes(q)))
+    .sort((a, b) => a.energy - b.energy || a.name.localeCompare(b.name));
+}
+
+function builderOpen() {
+  if (!B) {
+    const sel = decks.find((d) => d.id === $("myDeck").value);
+    B = sel && sel.json ? bFromJson(sel.json) : bNewDeck(sel && sel.legend);
+  }
+  bRender(true);
+}
+
+function bRender(full) {
+  const leg = byName(B.legend);
+  if (full) {
+    const saved = savedDecks();
+    $("bSaved").innerHTML = `<option value="">— wybierz zapisaną talię —</option>` + saved.map((d) => `<option ${d.name === B.saved ? "selected" : ""}>${esc(d.name)}</option>`).join("");
+    $("bName").value = B.name;
+    $("bLegend").innerHTML = RB.legendsWithChampions(pool).map((l) => `<option ${l.name === B.legend ? "selected" : ""}>${esc(l.name)}</option>`).join("");
+    $("bChamp").innerHTML = bChampions(leg).map((c) => `<option ${c.name === B.champion ? "selected" : ""}>${esc(c.name)}</option>`).join("");
+    const bfs = allCards().filter((c) => c.type === "Battlefield" && !c.banned).sort((a, b) => a.name.localeCompare(b.name));
+    $("bBfRow").innerHTML = [0, 1, 2].map((i) => `<label style="flex:1 1 160px">Pole bitwy ${i + 1}<select data-bf="${i}">${bfs.map((c) => `<option ${c.name === B.battlefields[i] ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>`).join("");
+    bPage = 1;
+  }
+  // runes
+  const rk = Object.keys(B.runes);
+  $("bRuneRow").innerHTML = rk.length === 2
+    ? `<label style="flex:1 1 260px">Runy: ${rk.map((k) => `<span class="rchip" style="--g:${dcol(k.split(" ")[0])}">${DOMPL[k.split(" ")[0]] || k} <b>${B.runes[k]}</b></span>`).join(" ")}
+        <input type="range" min="0" max="12" value="${B.runes[rk[0]]}" id="bRuneSplit" aria-label="Podział run"></label>`
+    : `<span class="note">Runy: ${rk.map((k) => `${k} × ${B.runes[k]}`).join(", ")}</span>`;
+  // stats
+  const tot = bTotal(B), errs = bValidate(B), cnt = { Unit: 0, Spell: 0, Gear: 0 }, curve = Array(8).fill(0);
+  for (const [k, v] of Object.entries(B.main)) { const c = byName(k); if (!c) continue; cnt[c.type] = (cnt[c.type] || 0) + v; curve[Math.min(7, c.energy)] += v; }
+  if (B.champion) { cnt.Unit++; curve[Math.min(7, byName(B.champion).energy)]++; }
+  const mx = Math.max(1, ...curve);
+  $("bStat").innerHTML = `<div class="bsum"><div class="bnum ${tot >= 40 ? "ok" : ""}"><b>${tot}</b><small>/ 40+ kart</small></div>
+      <div class="bmix"><span>Jednostki <b>${cnt.Unit}</b></span><span>Czary <b>${cnt.Spell}</b></span><span>Ekwipunek <b>${cnt.Gear}</b></span><span>Sygnatury <b>${bSigs(B)}/3</b></span></div>
+      <div class="curve" aria-label="Krzywa kosztu">${curve.map((v, i) => `<span title="${v} kart za ${i}${i === 7 ? "+" : ""} Energii"><i style="height:${(v / mx) * 100}%"></i><small>${i}${i === 7 ? "+" : ""}</small></span>`).join("")}</div></div>
+    <div class="legal ${errs.length ? "bad" : "ok"}">${errs.length ? "Nielegalna: " + esc(errs.slice(0, 3).join("; ")) + (errs.length > 3 ? ` (i ${errs.length - 3} więcej)` : "") : "Talia legalna"}</div>`;
+  // grid
+  const list = bPool(), shown = list.slice(0, PAGE * bPage);
+  $("bGrid").innerHTML = shown.map((c) => {
+    const n = B.main[c.name] || 0, full = bCanAdd(B, c);
+    return `<div class="ci ${n ? "in" : ""}">${cardFrame(c, `data-bcard="${esc(c.name)}"`)}
+      <div class="cnt"><button data-bdec="${esc(c.name)}" ${n ? "" : "disabled"} aria-label="Usuń kopię">−</button><b>${n}</b><button data-binc="${esc(c.name)}" ${full ? `disabled title="${full}"` : ""} aria-label="Dodaj kopię">+</button></div></div>`;
+  }).join("") || '<p class="empty">Brak kart dla tych filtrów.</p>';
+  $("bMore").hidden = list.length <= shown.length;
+  $("bMore").textContent = `Pokaż więcej (${list.length - shown.length})`;
+}
+
+function bToast(t) { const el = $("bStat").querySelector(".legal"); if (el) { el.textContent = t; el.className = "legal bad"; } }
+
+const bCode = (d) => btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const bDecode = (s) => JSON.parse(decodeURIComponent(escape(atob(s.trim().replace(/-/g, "+").replace(/_/g, "/")))));
+
+function bListSheet() {
+  const rows = Object.entries(B.main).map(([k, v]) => [byName(k), v]).filter((x) => x[0]).sort((a, b) => a[0].energy - b[0].energy || a[0].name.localeCompare(b[0].name));
+  const grp = (t) => rows.filter(([c]) => c.type === t).map(([c, v]) => `<li><span class="lc">${c.energy}</span>${esc(c.name)}<b>× ${v}</b><button data-bdec="${esc(c.name)}" aria-label="Usuń kopię">−</button></li>`).join("");
+  openSheet(`<h3>${esc(B.name)}</h3><p class="note">Bohater: ${esc(B.champion || "brak")} · ${bTotal(B)} kart</p>
+    ${["Unit", "Spell", "Gear"].map((t) => grp(t) ? `<div class="note">${TYPEPL[t]}</div><ul class="dlist">${grp(t)}</ul>` : "").join("")}
+    <div class="btns"><button class="primary" data-act="close">Zamknij</button></div>`);
+}
+function bCodeSheet() {
+  const code = bCode(bToJson(B)), link = location.href.split("#")[0] + "#deck=" + code;
+  openSheet(`<h3>Kod talii</h3><p class="note">Skopiuj kod albo link i wyślij komuś. Wklej cudzy kod poniżej, żeby wczytać talię.</p>
+    <textarea id="bCodeTxt" spellcheck="false" style="min-height:90px">${esc(code)}</textarea>
+    <div class="btns"><button data-bcopy="code">Kopiuj kod</button><button data-bcopy="link">Kopiuj link</button><button class="primary" data-bload="1">Wczytaj wklejony kod</button></div>
+    <div class="btns"><button data-act="close">Zamknij</button></div>`);
+  $("sheet")._link = link;
+}
+function bSave() {
+  B.name = ($("bName").value || "Talia").trim();
+  const all = savedDecks().filter((d) => d.name !== B.name && d.name !== B.saved);
+  all.push(bToJson(B)); store.set("rb-decks", JSON.stringify(all));
+  B.saved = B.name; buildDeckList(); bRender(true);
+  bToast(`Zapisano talię „${B.name}”.`);
+}
+
+$("bName").addEventListener("input", () => (B.name = $("bName").value));
+$("bLegend").addEventListener("change", () => { bSetLegend(B, $("bLegend").value); bRender(true); });
+$("bChamp").addEventListener("change", () => { B.champion = $("bChamp").value; bRender(false); });
+$("bSaved").addEventListener("change", () => { const d = savedDecks().find((x) => x.name === $("bSaved").value); if (d) { B = bFromJson(d); bRender(true); } });
+$("bNew").addEventListener("click", () => { B = bNewDeck(byName(B.legend)); bRender(true); });
+$("bDelete").addEventListener("click", () => {
+  if (!B.saved) return bToast("Ta talia nie jest zapisana.");
+  store.set("rb-decks", JSON.stringify(savedDecks().filter((d) => d.name !== B.saved)));
+  const n = B.saved; B.saved = null; buildDeckList(); bRender(true); bToast(`Usunięto talię „${n}”. Możesz ją jeszcze zapisać ponownie.`);
+});
+["bSearch", "bType", "bCost", "bSup"].forEach((id) => $(id).addEventListener(id === "bSearch" ? "input" : "change", () => { bPage = 1; bRender(false); }));
+$("bMore").addEventListener("click", () => { bPage++; bRender(false); });
+$("bRuneRow").addEventListener("input", (e) => {
+  if (e.target.id !== "bRuneSplit") return;
+  const rk = Object.keys(B.runes); B.runes[rk[0]] = +e.target.value; B.runes[rk[1]] = 12 - e.target.value; bRender(false);
+});
+$("bBfRow").addEventListener("change", (e) => { const i = e.target.dataset.bf; if (i !== undefined) { B.battlefields[+i] = e.target.value; bRender(false); } });
+$("bList").addEventListener("click", bListSheet);
+$("bCode").addEventListener("click", bCodeSheet);
+$("bSave").addEventListener("click", bSave);
+$("bFill").addEventListener("click", () => {
+  const rng = RB.makeRng(Math.floor(Math.random() * 1e9));
+  const extra = RB.randomDeck(pool, rng, byName(B.legend)).main;
+  for (const c of extra) { if (bTotal(B) >= 40) break; if (!bCanAdd(B, c)) B.main[c.name] = (B.main[c.name] || 0) + 1; }
+  bRender(false);
+});
+$("bPlay").addEventListener("click", () => {
+  bSave();
+  const id = "u:" + B.name; $("myDeck").value = id; store.set("rb-sel-myDeck", id);
+  go("setup");
+});
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-binc], [data-bdec], [data-bcard], [data-bcopy], [data-bload]");
+  if (!t || !B) return;
+  const d = t.dataset;
+  if (d.binc) bAdd(byName(d.binc), 1);
+  else if (d.bdec) { bAdd(byName(d.bdec), -1); if (t.closest(".dlist")) bListSheet(); }
+  else if (d.bcard) {
+    const c = byName(d.bcard), tx = prettyText(c);
+    openSheet(`<div class="bigcard">${cardFrame(c, 'tabindex="-1"', "big")}</div>
+      ${tx.unsup.length ? `<div class="warn">Silnik pomija: ${esc(tx.unsup.join("; "))}</div>` : '<div class="note">Silnik rozumie cały tekst tej karty.</div>'}
+      <div class="btns"><button data-bdec="${esc(c.name)}">− Usuń kopię</button><button class="primary" data-binc="${esc(c.name)}">+ Dodaj kopię</button><button data-act="close">Zamknij</button></div>`);
+  } else if (d.bcopy) {
+    const text = d.bcopy === "link" ? $("sheet")._link : $("bCodeTxt").value;
+    navigator.clipboard?.writeText(text).then(() => (t.textContent = "Skopiowano"), () => { $("bCodeTxt").value = text; $("bCodeTxt").select(); });
+  } else if (d.bload) {
+    try { B = bFromJson(bDecode($("bCodeTxt").value)); B.saved = null; closeSheet(); bRender(true); bToast("Wczytano talię z kodu. Zapisz ją, żeby została."); }
+    catch { t.textContent = "To nie jest poprawny kod"; }
+  }
+});
+function bImportHash() {
+  const m = location.hash.match(/^#deck=([\w-]+)/);
+  if (!m) return false;
+  try { B = bFromJson(bDecode(m[1])); B.saved = null; history.replaceState(null, "", location.pathname + location.search); return true; } catch { return false; }
+}
 // ------------------------------------------------------------------ data tab
 function showMsg(text) { $("dataMsg").textContent = text; $("dataMsg").hidden = false; }
 $("poolFile").addEventListener("change", async (ev) => {
@@ -1829,7 +2599,14 @@ $("copyDeck").addEventListener("click", async () => {
 ["myDeck", "botDeck"].forEach((id) => $(id).addEventListener("change", () => { store.set("rb-sel-" + id, $(id).value); rerollPlay(); }));
 $("reroll").addEventListener("click", rerollPlay);
 $("imgOn").checked = IMG.on;
-$("imgOn").addEventListener("change", () => { IMG.on = $("imgOn").checked; store.set("rb-img", IMG.on ? "1" : "0"); if (G) render(); });
+$("imgOn").addEventListener("change", () => { IMG.on = $("imgOn").checked; store.set("rb-img", IMG.on ? "1" : "0"); });
+$("dragOn").checked = SET.drag;
+$("dragOn").addEventListener("change", () => { SET.drag = $("dragOn").checked; store.set("rb-drag", SET.drag ? "1" : "0"); });
+$("pace").value = store.get("rb-pace") || "900";
+$("pace").addEventListener("change", () => store.set("rb-pace", $("pace").value));
+function renderDiff() { document.querySelectorAll("[data-diff]").forEach((b) => b.setAttribute("aria-checked", b.dataset.diff === SET.diff)); }
+document.querySelectorAll("[data-diff]").forEach((b) => b.addEventListener("click", () => { SET.diff = b.dataset.diff; store.set("rb-diff", SET.diff); renderDiff(); }));
+renderDiff();
 $("startGame").addEventListener("click", startGame);
 $("run").addEventListener("click", runSim);
 $("replay").addEventListener("click", replay);
@@ -1838,8 +2615,8 @@ $("replay").addEventListener("click", replay);
   let raw = null;
   try { raw = JSON.parse(store.get("rb-pool") || "null"); } catch {}
   if (raw) loadPoolFrom(raw, store.get("rb-pool-name") || "zapisana pula"); else loadPoolFrom(DEFAULT_POOL, "riftbound.gg");
-  const tab = store.get("rb-tab");
-  if (tab && tab !== "play") document.querySelector(`[data-tab="${tab}"]`)?.click();
+  document.body.dataset.layout = SET.layout;
+  go(bImportHash() ? "builder" : "menu");
 })();
 </script>
 

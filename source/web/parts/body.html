@@ -1,0 +1,226 @@
+<div class="wrap">
+  <header class="topbar" id="topbar" hidden>
+    <button class="back" data-go="menu" aria-label="Wróć do menu">‹ Menu</button>
+    <h1 id="screenTitle"></h1>
+  </header>
+
+  <!-- ============ MENU ============ -->
+  <div data-screen="menu" class="menu">
+    <div class="menuhero">
+      <div class="heroart" id="heroArt" aria-hidden="true"></div>
+      <div class="eyebrow">Fanowski symulator · pojedynek 1v1</div>
+      <h1 class="logo">Riftbound</h1>
+      <p class="tagline">Graj z botem prawdziwymi kartami, buduj talie i testuj je w setkach partii.</p>
+    </div>
+    <nav class="menugrid" aria-label="Menu główne">
+      <button class="mtile big" data-go="setup"><span class="mi-ic">⚔</span><b>Graj z botem</b><small>Nowa partia z wybraną talią i poziomem trudności</small></button>
+      <button class="mtile" data-go="continue" id="mContinue" hidden><span class="mi-ic">▶</span><b>Wróć do partii</b><small id="mContinueInfo"></small></button>
+      <button class="mtile" data-go="builder"><span class="mi-ic">❖</span><b>Kreator talii</b><small>Złóż własną talię z prawdziwych kart</small></button>
+      <button class="mtile" data-go="sim"><span class="mi-ic">⚙</span><b>Bot kontra bot</b><small>Setki partii i statystyki talii</small></button>
+      <button class="mtile" data-go="settings"><span class="mi-ic">☰</span><b>Ustawienia</b><small>Układ stołu, grafiki, tempo</small></button>
+      <button class="mtile" data-go="rules"><span class="mi-ic">?</span><b>Jak grać</b><small>Sterowanie i zasady</small></button>
+      <button class="mtile" data-go="data"><span class="mi-ic">⇅</span><b>Dane kart</b><small>Import i eksport talii, inna pula kart</small></button>
+    </nav>
+    <p class="menunote">Nieoficjalny projekt fanowski. Riftbound i grafiki kart należą do Riot Games.</p>
+  </div>
+
+  <!-- ============ SETUP ============ -->
+  <div data-screen="setup" class="table" hidden>
+    <section class="panel" id="setup" aria-labelledby="h-setup">
+      <h2 id="h-setup">Nowa partia</h2>
+      <div class="duel">
+        <div class="side a">
+          <span class="tag">TY</span>
+          <label for="myDeck">Twoja talia lub legenda<select id="myDeck"></select></label>
+          <div class="deckinfo" id="myInfo"></div>
+        </div>
+        <div class="rift" aria-hidden="true"></div>
+        <div class="side b">
+          <span class="tag">BOT</span>
+          <label for="botDeck">Talia lub legenda bota<select id="botDeck"></select></label>
+          <div class="deckinfo" id="botInfo"></div>
+        </div>
+      </div>
+      <div class="field">
+        <span class="flabel" id="diffLbl">Poziom trudności</span>
+        <div class="seg" role="radiogroup" aria-labelledby="diffLbl" id="diffSeg">
+          <button role="radio" data-diff="easy"><b>Łatwy</b><small>gra losowo</small></button>
+          <button role="radio" data-diff="medium"><b>Średni</b><small>myśli, ale się myli</small></button>
+          <button role="radio" data-diff="hard"><b>Trudny</b><small>najlepsze ruchy</small></button>
+        </div>
+      </div>
+      <div class="row">
+        <label for="firstSel">Kto zaczyna<select id="firstSel"><option value="r">Losowo</option><option value="0">Ty</option><option value="1">Bot</option></select></label>
+        <button id="reroll">Wylosuj talie ponownie</button>
+        <button class="primary" id="startGame">Zacznij partię</button>
+      </div>
+      <p class="msg" id="imgNote" hidden>Ta strona nie może wczytać oficjalnych grafik kart (blokuje obrazy z innych serwerów), więc karty mają grafiki zastępcze. Na stronie filipkasper1.github.io/riftbound-sim grafiki działają.</p>
+      <p class="note">Legenda bez własnej talii oznacza losową legalną talię: pasujący bohater, 39 kart z domen legendy, 12 run i 3 pola bitwy. Własne talie złożysz w kreatorze talii.</p>
+    </section>
+  </div>
+
+  <!-- ============ GAME ============ -->
+  <div data-screen="game" hidden><div id="board" class="board"></div></div>
+
+  <!-- ============ BUILDER ============ -->
+  <div data-screen="builder" class="table" hidden>
+    <section class="panel builder-top">
+      <div class="row">
+        <label for="bSaved" style="flex:2 1 200px">Moje talie<select id="bSaved"></select></label>
+        <button id="bNew">Nowa talia</button>
+        <button id="bDelete">Usuń</button>
+      </div>
+      <div class="row">
+        <label for="bName" style="flex:2 1 200px">Nazwa talii<input id="bName" type="text" maxlength="40"></label>
+        <label for="bLegend" style="flex:2 1 220px">Legenda<select id="bLegend"></select></label>
+        <label for="bChamp" style="flex:2 1 220px">Bohater<select id="bChamp"></select></label>
+      </div>
+      <div class="row" id="bBfRow"></div>
+      <div class="row" id="bRuneRow"></div>
+    </section>
+    <section class="panel bstat" id="bStat" aria-live="polite"></section>
+    <section class="panel">
+      <div class="row">
+        <label for="bSearch" style="flex:3 1 200px">Szukaj<input id="bSearch" type="search" placeholder="nazwa, tekst lub tag"></label>
+        <label for="bType" style="flex:1 1 120px">Typ<select id="bType"><option value="">Wszystkie</option><option value="Unit">Jednostki</option><option value="Spell">Czary</option><option value="Gear">Ekwipunek</option></select></label>
+        <label for="bCost" style="flex:1 1 110px">Energia<select id="bCost"><option value="">Każda</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option value="7">7+</option></select></label>
+        <label class="chk"><input type="checkbox" id="bSup"> Tylko w pełni obsługiwane</label>
+      </div>
+      <div class="cgrid" id="bGrid"></div>
+      <button id="bMore" hidden>Pokaż więcej</button>
+    </section>
+    <div class="bbar" id="bBar">
+      <button id="bList">Lista talii</button>
+      <button id="bFill">Uzupełnij losowo</button>
+      <button id="bCode">Kod talii</button>
+      <button class="primary" id="bSave">Zapisz</button>
+      <button class="primary" id="bPlay">Graj tą talią</button>
+    </div>
+  </div>
+
+  <!-- ============ SETTINGS ============ -->
+  <div data-screen="settings" class="table" hidden>
+    <section class="panel">
+      <h2>Układ stołu</h2>
+      <p class="note">Trzy propozycje układu. Możesz je zmieniać także w trakcie partii, z menu gry.</p>
+      <div class="layouts" id="layoutPick" role="radiogroup" aria-label="Układ stołu"></div>
+    </section>
+    <section class="panel">
+      <h2>Rozgrywka</h2>
+      <div class="row">
+        <label for="pace">Tempo ruchów bota<select id="pace"><option value="400">Szybkie</option><option value="900" selected>Normalne</option><option value="1500">Wolne</option></select></label>
+        <label class="chk"><input type="checkbox" id="imgOn"> Oficjalne grafiki kart</label>
+        <label class="chk"><input type="checkbox" id="dragOn"> Przeciąganie kart i jednostek</label>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ SIM ============ -->
+  <div data-screen="sim" class="table" hidden>
+    <section class="panel" aria-labelledby="h-duel">
+      <h2 id="h-duel">Pojedynek botów</h2>
+      <div class="duel">
+        <div class="side a">
+          <span class="tag">GRACZ 1</span>
+          <label for="deckA">Talia<select id="deckA"></select></label>
+          <label for="botA">Bot<select id="botA"><option value="hard">Trudny</option><option value="medium">Średni</option><option value="easy">Łatwy</option></select></label>
+          <div class="deckinfo" id="infoA"></div>
+        </div>
+        <div class="rift" aria-hidden="true"></div>
+        <div class="side b">
+          <span class="tag">GRACZ 2</span>
+          <label for="deckB">Talia<select id="deckB"></select></label>
+          <label for="botB">Bot<select id="botB"><option value="hard">Trudny</option><option value="medium">Średni</option><option value="easy">Łatwy</option></select></label>
+          <div class="deckinfo" id="infoB"></div>
+        </div>
+      </div>
+      <div class="row">
+        <label for="games">Liczba partii<input id="games" type="number" min="1" max="20000" value="300"></label>
+        <label for="seed">Ziarno losowania<input id="seed" type="number" min="1" value="1"></label>
+        <button class="primary" id="run">Rozegraj</button>
+      </div>
+      <div class="progress" aria-hidden="true"><i id="prog"></i></div>
+    </section>
+    <section class="panel" aria-labelledby="h-res">
+      <h2 id="h-res">Wyniki</h2>
+      <div id="results"><p class="empty">Wyniki pojawią się po rozegraniu partii.</p></div>
+    </section>
+    <section class="panel" aria-labelledby="h-log">
+      <div class="row" style="justify-content: space-between; align-items: center">
+        <h2 id="h-log">Przebieg partii</h2>
+        <button id="replay">Rozegraj jedną partię</button>
+      </div>
+      <div id="logSummary" class="note">Pokazuje każdy ruch jednej partii między wybranymi taliami.</div>
+      <div class="log" id="log" hidden></div>
+    </section>
+  </div>
+
+  <!-- ============ DATA ============ -->
+  <div data-screen="data" class="table" hidden>
+    <section class="panel" aria-labelledby="h-data">
+      <h2 id="h-data">Karty i talie</h2>
+      <div class="note" id="poolInfo"></div>
+      <div class="row">
+        <label for="poolFile">Wczytaj inną pulę kart (JSON)<input id="poolFile" type="file" accept=".json,application/json"></label>
+        <button id="resetPool">Przywróć karty z riftbound.gg</button>
+      </div>
+      <label for="deckJson">Wklej talię (JSON) lub wczytaj plik
+        <textarea id="deckJson" spellcheck="false" placeholder='{"name":"Moja talia","legend":"Jinx - Loose Cannon","champion":"...","main":{"Karta":3},"runes":{"Fury Rune":6,"Chaos Rune":6},"battlefields":["...","...","..."]}'></textarea>
+      </label>
+      <div class="row">
+        <input id="deckFile" type="file" accept=".json,application/json" aria-label="Plik talii">
+        <button id="addDeck">Dodaj talię</button>
+        <button id="copyDeck">Kopiuj moją wybraną talię jako JSON</button>
+      </div>
+      <div id="dataMsg" class="msg" hidden></div>
+      <details>
+        <summary>Tekst kart z wylosowanych talii, którego silnik nie rozumie</summary>
+        <ul class="list" id="unsupported"></ul>
+      </details>
+    </section>
+  </div>
+
+  <!-- ============ RULES ============ -->
+  <div data-screen="rules" class="table" hidden>
+    <section class="panel" aria-labelledby="h-rules">
+      <h2 id="h-rules">Jak grać i co działa</h2>
+      <p class="note">Twoja tura: przeciągnij kartę z ręki na stół, żeby ją zagrać, albo dotknij jej, żeby obejrzeć i zagrać przyciskiem. Kartę z celem możesz upuścić prosto na jednostkę. Gdy karta potrzebuje celu, dotknij pulsującej jednostki. Żeby zająć pole lub zaatakować, zaznacz gotowe jednostki w bazie (zielona ramka) i dotknij „Wyślij tutaj” przy polu bitwy albo przeciągnij jednostkę na pole. Jednostkę z pola możesz cofnąć do bazy. Wejście na pole z wrogami zaczyna starcie: obie strony mogą zagrywać czary Action i Reaction, potem jest walka. Na koniec dotknij „Koniec tury”. Dotknięcie dowolnej innej jednostki lub nazwy pola pokazuje jej tekst.</p>
+      <p class="note">Tura: przebudzenie, punkty Hold, 2 runy (drugi gracz +1 w swojej pierwszej turze), dobranie karty, faza główna, koniec tury. Runa daje 1 Energię przez wyczerpanie albo 1 Moc swojej domeny przez odesłanie na spód talii run. Punkty za zdobycie (Conquer) i utrzymanie (Hold) pola, każde pole raz na turę. Ostatni punkt z Conquer wymaga zdobycia wszystkich pól w tej turze. Wygrywa 8 punktów z przewagą.</p>
+      <details>
+        <summary>Zasady zgadnięte, do potwierdzenia (9)</summary>
+        <ol class="list">
+          <li>Pole bitwy w pojedynku jest losowane z trzech pól gracza.</li>
+          <li>Mulligan: do 2 kart, odłożone idą na spód talii po dobraniu nowych.</li>
+          <li>Burn Out: odrzucone karty stają się nową talią, przeciwnik dostaje 1 punkt.</li>
+          <li>Ta sama runa daje Energię (wyczerpanie), a potem Moc (odesłanie).</li>
+          <li>Accelerate kosztuje dodatkowo 1 Energię i 1 Moc.</li>
+          <li>Gdy obie strony przeżyją walkę, atakujący wracają do bazy.</li>
+          <li>Na pustym polu nie ma starcia z reakcjami obrońcy.</li>
+          <li>Ekwipunek zakłada się od razu i za darmo.</li>
+          <li>Runy dodane efektem karty wchodzą wyczerpane.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Co silnik rozumie z tekstu kart</summary>
+        <p class="note">Słowa kluczowe: Accelerate, Assault, Shield, Tank, Temporary, Action, Reaction, „I enter ready”. Efekty: obrażenia dla jednostki lub wszystkich wrogów, zabicie, ogłuszenie, dobieranie, buff, +X Might w tej turze, channel run, żetony jednostek, powrót do ręki, odwołanie do bazy, ekwipunek z +Might. Wyzwalacze: zagranie, Deathknell, Conquer, Hold. Resztę tekstu silnik pomija; podgląd karty mówi, co dokładnie.</p>
+      </details>
+      <details>
+        <summary>Czego jeszcze brakuje</summary>
+        <p class="note">Zdolności legend i pól bitwy, zdolności aktywowane ({T}), Hidden, Deflect, Legion, Vision, XP i poziomy, odpowiedzi na czary i jednostki poza starciem, ręczny rozdział obrażeń w walce.</p>
+      </details>
+      <p class="note">Nieoficjalny symulator fanowski do użytku prywatnego. Riftbound, nazwy kart, teksty i grafiki należą do Riot Games. Dane kart pochodzą z riftbound.gg; grafiki są wczytywane z ich serwera i nie są przechowywane w aplikacji.</p>
+    </section>
+  </div>
+</div>
+
+<div class="actionbar" id="actionbar" hidden><div class="in">
+  <button class="gmenu" data-act="gamemenu" aria-label="Menu gry">☰</button>
+  <div class="prompt" id="prompt" aria-live="polite"></div>
+  <div class="recent" id="recent"></div>
+  <div class="btns" id="btns"></div>
+</div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="g-Fury" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 1 2 2 3 3 3 0-3-1-5 0-7z"/></symbol><symbol id="g-Calm" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M4 15c3-8 10-11 16-11-1 7-5 14-12 14-2 0-3-1-4-3zm2 4c3-4 6-7 10-10"/></symbol><symbol id="g-Mind" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10-3.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></symbol><symbol id="g-Body" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M2 20l6-13 4 6 3-4 7 11z"/></symbol><symbol id="g-Chaos" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2l2.5 7H22l-6 4.5 2.5 7.5-6.5-4.5L5.5 21 8 13.5 2 9h7.5z"/></symbol><symbol id="g-Order" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></symbol><symbol id="g-Field" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M3 20h18L15 8l-3 4-2-3z M17 6a2 2 0 1 0 0-.1z"/></symbol></defs></svg>
+<div id="fxlayer"></div>
+<div id="draglayer"></div>
+<div class="sheet-bg" id="sheetBg" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+

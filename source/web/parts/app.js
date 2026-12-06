@@ -1,0 +1,227 @@
+<script>
+"use strict";
+const DEFAULT_POOL = __POOL__;
+const DOMCOL = { Fury: "var(--fury)", Calm: "var(--calm)", Mind: "var(--mind)", Body: "var(--body)", Chaos: "var(--chaos)", Order: "var(--order)" };
+const DOMPL = { Fury: "Furia", Calm: "Spokój", Mind: "Umysł", Body: "Ciało", Chaos: "Chaos", Order: "Ład" };
+const TYPEPL = { Unit: "Jednostka", Spell: "Czar", Gear: "Ekwipunek", Legend: "Legenda", Battlefield: "Pole bitwy", Rune: "Runa" };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+const dc = (c) => DOMCOL[c.domains[0]] || "var(--muted)";
+let G = null, playDecks = null, simDone = false;
+
+// ------------------------------------------------------------------ screens
+const TITLES = { setup: "Nowa partia", builder: "Kreator talii", sim: "Bot kontra bot", settings: "Ustawienia", rules: "Jak grać", data: "Dane kart" };
+const SET = {
+  layout: store.get("rb-layout") || "classic",
+  diff: store.get("rb-diff") || "medium",
+  drag: store.get("rb-drag") !== "0",
+};
+let screen = "menu";
+function go(to) {
+  if (to === "continue") to = G && G.phase !== "over" ? "game" : "menu";
+  screen = to;
+  document.querySelectorAll("[data-screen]").forEach((el) => (el.hidden = el.dataset.screen !== to));
+  $("topbar").hidden = to === "menu" || to === "game";
+  $("screenTitle").textContent = TITLES[to] || "";
+  $("actionbar").hidden = to !== "game" || !G;
+  document.body.classList.toggle("ingame", to === "game");
+  if (to !== "game") { closeSheet(); $("fxlayer").innerHTML = ""; }
+  if (to === "menu") renderMenu();
+  if (to === "setup") rerollPlay();
+  if (to === "sim" && !simDone) runSim();
+  if (to === "builder") builderOpen();
+  if (to === "settings") renderLayoutPick();
+  if (to === "game") render();
+  window.scrollTo(0, 0);
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+
+// ------------------------------------------------------------------ layouts (three table proposals)
+const LAYOUTS = [
+  { id: "classic", name: "Klasyczny", desc: "Jedna kolumna: bot na górze, pola bitew w środku, ty i ręka na dole. Pewny wybór na telefon w pionie." },
+  { id: "panorama", name: "Panorama", desc: "Panel boczny z graczami, dużymi runami i dziennikiem; stół obok. Dla tabletu, komputera i telefonu w poziomie." },
+  { id: "mat", name: "Mata", desc: "Jak oficjalna mata Riftbound: tor punktów 1–8, pole bitwy, legenda i bohater, baza z talią, runy z talią run i odrzucone. Mata bota jest odbita nad twoją." },
+  { id: "compact", name: "Kompaktowy", desc: "Cała plansza na jednym ekranie telefonu: wąskie paski graczy, ręka w wachlarzu przyklejona do dołu." },
+];
+function setLayout(id) {
+  SET.layout = id; store.set("rb-layout", id);
+  document.body.dataset.layout = id;
+  renderLayoutPick();
+  if (G && screen === "game") render();
+}
+// Tiny schematic of each layout, drawn with the same colours as the table.
+function layoutThumb(id) {
+  const r = (x, y, w, h, c, rx = 2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${c}"/>`;
+  const P1 = "#4f8dff", P2 = "#ff6a55", BF = "#c99a2e", Z = "rgba(255,255,255,.14)", H = "rgba(255,255,255,.3)";
+  let g = "";
+  if (id === "classic") g = r(6, 4, 48, 8, P2) + r(6, 14, 48, 8, Z) + r(6, 24, 23, 22, BF) + r(31, 24, 23, 22, BF) + r(6, 48, 48, 8, Z) + r(6, 58, 48, 8, P1) + r(6, 68, 14, 18, H) + r(22, 68, 14, 18, H) + r(38, 68, 14, 18, H);
+  if (id === "panorama") g = r(4, 4, 18, 26, P2) + r(4, 32, 18, 22, Z) + r(4, 56, 18, 30, P1) + r(25, 4, 31, 10, Z) + r(25, 16, 15, 26, BF) + r(41, 16, 15, 26, BF) + r(25, 44, 31, 10, Z) + r(25, 58, 9, 14, H) + r(36, 58, 9, 14, H) + r(47, 58, 9, 14, H);
+  if (id === "compact") g = r(6, 4, 48, 5, P2) + r(6, 11, 48, 7, Z) + r(6, 20, 23, 26, BF) + r(31, 20, 23, 26, BF) + r(6, 48, 48, 7, Z) + r(6, 57, 48, 5, P1) + r(6, 64, 48, 5, "#8fd3ff") +
+    `<g transform="rotate(-12 14 82)">${r(10, 72, 12, 16, H)}</g>${r(24, 71, 12, 16, H)}<g transform="rotate(12 46 82)">${r(38, 72, 12, 16, H)}</g>`;
+  if (id === "mat") { const m = (y, f) => f ? r(4, y, 4, 40, "rgba(255,255,255,.2)") + r(10, y + 28, 7, 12, H) + r(18, y + 28, 24, 12, "#8fd3ff") + r(44, y + 28, 12, 12, H) + r(10, y + 14, 34, 12, Z) + r(46, y + 14, 10, 12, H) + r(10, y, 24, 12, BF) + r(36, y, 9, 12, P1) + r(47, y, 9, 12, P1)
+      : r(52, y, 4, 40, "rgba(255,255,255,.2)") + r(43, y, 7, 12, H) + r(18, y, 24, 12, "#8fd3ff") + r(4, y, 12, 12, H) + r(16, y + 14, 34, 12, Z) + r(4, y + 14, 10, 12, H) + r(26, y + 28, 24, 12, BF) + r(15, y + 28, 9, 12, P2) + r(4, y + 28, 9, 12, P2);
+    g = m(4, false) + m(46, true); }
+  return `<svg viewBox="0 0 60 90" aria-hidden="true"><rect width="60" height="90" rx="6" fill="#14161f"/>${g}</svg>`;
+}
+function renderLayoutPick() {
+  $("layoutPick").innerHTML = LAYOUTS.map((l) => `<button class="lay ${SET.layout === l.id ? "on" : ""}" role="radio" aria-checked="${SET.layout === l.id}" data-layout="${l.id}">
+    ${layoutThumb(l.id)}<span><b>${l.name}</b><small>${l.desc}</small></span></button>`).join("");
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-layout]");
+  if (!b) return;
+  setLayout(b.dataset.layout);
+  if (screen === "game") openGameMenu();
+});
+
+function renderMenu() {
+  const live = G && G.phase !== "over";
+  $("mContinue").hidden = !live;
+  if (live) $("mContinueInfo").textContent = `Tura ${G.turn} · Ty ${G.players[0].points} : ${G.players[1].points} Bot`;
+  // Fan of three legend cards behind the title.
+  const legs = RB.legendsWithChampions(pool);
+  if (legs.length && !$("heroArt").childElementCount) {
+    const r = RB.makeRng(Date.now() % 1e6), pick = [r.choice(legs), r.choice(legs), r.choice(legs)];
+    $("heroArt").innerHTML = pick.map((c, i) => `<div class="fan f${i}">${cardFrame(c, 'tabindex="-1"')}</div>`).join("");
+  }
+}
+
+// ------------------------------------------------------------------ pool & decks
+let pool = {}, decks = [];
+
+function loadPoolFrom(raw, label) {
+  pool = RB.loadPool(raw, {});
+  const cards = RB.uniqueCards(pool);
+  $("poolInfo").textContent = `Pula: ${label} · ${cards.length} kart · ${RB.legendsWithChampions(pool).length} legend z bohaterem. Zbanowane karty nie trafiają do losowych talii.`;
+  buildDeckList();
+}
+
+function buildDeckList() {
+  decks = [];
+  JSON.parse(store.get("rb-decks") || "[]").forEach((d) => decks.push({ id: "u:" + d.name, label: d.name + " (twoja)", json: d }));
+  decks.push({ id: "r:*", label: "Losowa legenda", legend: null });
+  for (const l of RB.legendsWithChampions(pool)) decks.push({ id: "r:" + l.name, label: l.name.replace(/ - Starter$/, " (starter)"), legend: l });
+  const opts = decks.map((d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join("");
+  const uOpts = decks.filter((d) => d.json).map((d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join("");
+  const rOpts = decks.filter((d) => !d.json).map((d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join("");
+  const grouped = (uOpts ? `<optgroup label="Moje talie">${uOpts}</optgroup>` : "") + `<optgroup label="Losowa talia z legendą">${rOpts}</optgroup>`;
+  for (const sel of ["deckA", "deckB", "myDeck", "botDeck"]) {
+    const el = $(sel), prev = el.value || store.get("rb-sel-" + sel);
+    el.innerHTML = grouped;
+    el.value = decks.some((d) => d.id === prev) ? prev : "r:*";
+  }
+  if (screen === "setup") rerollPlay();
+  showInfo();
+}
+
+function makeDeck(id, rng) {
+  const d = decks.find((x) => x.id === id) || decks.find((x) => x.id === "r:*");
+  if (d.json) return RB.deckFromJson(d.json, pool);
+  return RB.randomDeck(pool, rng, d.legend || undefined);
+}
+
+function deckInfoHtml(deck) {
+  const doms = deck.legend.domains.map((d) => `<span class="dom" style="background:${DOMCOL[d] || "var(--muted)"}">${esc(DOMPL[d] || d)}</span>`).join("");
+  const units = deck.main.filter((c) => c.type === "Unit").length;
+  return `<div class="doms">${doms}</div>
+    <div>Legenda: <b>${esc(deck.legend.name)}</b></div>
+    <div>Bohater: <b>${esc(deck.champion.name)}</b></div>
+    <div>${deck.main.length + 1} kart (${units + 1} jednostek) · pola: ${deck.battlefields.map((b) => esc(b.name)).join(", ")}</div>
+    <div class="legal ${deck.errors.length ? "bad" : "ok"}">${deck.errors.length ? "Nielegalna: " + esc(deck.errors[0]) : "Talia legalna"}</div>`;
+}
+
+function showInfo() {
+  const seed = +$("seed").value || 1;
+  ["A", "B"].forEach((s, i) => {
+    try { $("info" + s).innerHTML = deckInfoHtml(makeDeck($("deck" + s).value, RB.makeRng(seed * 7 + i))); }
+    catch (e) { $("info" + s).innerHTML = `<div class="legal bad">${esc(e.message)}</div>`; }
+  });
+}
+
+// ------------------------------------------------------------------ bot vs bot
+function currentDecks() {
+  const seed = +$("seed").value || 1;
+  return [makeDeck($("deckA").value, RB.makeRng(seed * 7)), makeDeck($("deckB").value, RB.makeRng(seed * 7 + 1))];
+}
+function runSim() {
+  let A, B;
+  try { [A, B] = currentDecks(); } catch (e) { $("results").innerHTML = `<p class="legal bad">${esc(e.message)}</p>`; return; }
+  simDone = true;
+  const n = Math.max(1, Math.min(20000, +$("games").value || 1)), seed = +$("seed").value || 1;
+  const botA = $("botA").value, botB = $("botB").value;
+  const r = { n, wins: [0, 0], draws: 0, firstWins: 0, decided: 0, turns: [], pts: [0, 0], conq: [0, 0], hold: [0, 0], combats: 0, reasons: {} };
+  $("run").disabled = true;
+  let i = 0;
+  const step = () => {
+    const end = Math.min(n, i + 100);
+    for (; i < end; i++) {
+      const g = new RB.Game(A, B, new RB.AGENTS[botA](), new RB.AGENTS[botB](), { seed: seed * 100003 + i, first: i % 2 }).run();
+      if (g.winner === null) r.draws++; else { r.wins[g.winner]++; r.decided++; if (g.winner === g.first) r.firstWins++; }
+      r.turns.push(g.turn);
+      g.players.forEach((p) => (r.pts[p.idx] += p.points));
+      for (let k = 0; k < 2; k++) { r.conq[k] += g.stats.conquers[k]; r.hold[k] += g.stats.holds[k]; }
+      r.combats += g.stats.combats;
+      r.reasons[g.endReason] = (r.reasons[g.endReason] || 0) + 1;
+    }
+    $("prog").style.width = (100 * i / n) + "%";
+    if (i < n) setTimeout(step, 0);
+    else { $("run").disabled = false; renderResults(r, A, B, botA, botB); }
+  };
+  step();
+}
+const pct = (x) => (100 * x).toFixed(1).replace(".", ",") + "%";
+const num = (x, d = 1) => x.toFixed(d).replace(".", ",");
+const BOT = { greedy: "heurystyczny", random: "losowy" };
+function renderResults(r, A, B, botA, botB) {
+  const wa = r.wins[0] / r.n, wb = r.wins[1] / r.n, dr = r.draws / r.n;
+  const avgT = r.turns.reduce((a, b) => a + b, 0) / r.n;
+  const hist = {};
+  r.turns.forEach((t) => (hist[t] = (hist[t] || 0) + 1));
+  const keys = Object.keys(hist).map(Number), lo = Math.min(...keys), hi = Math.max(...keys), mx = Math.max(...Object.values(hist));
+  const W = 600, H = 150, pad = 22, bw = (W - pad * 2) / (hi - lo + 1);
+  let bars = "";
+  for (let t = lo; t <= hi; t++) {
+    const h = ((hist[t] || 0) / mx) * (H - 40);
+    bars += `<rect x="${pad + (t - lo) * bw + 1}" y="${H - 20 - h}" width="${Math.max(1, bw - 2)}" height="${h}" rx="2" fill="var(--gold)"><title>${t} tur: ${hist[t] || 0} partii</title></rect>`;
+    if ((t - lo) % Math.max(1, Math.ceil((hi - lo + 1) / 12)) === 0) bars += `<text x="${pad + (t - lo) * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${t}</text>`;
+  }
+  const reasons = Object.entries(r.reasons).map(([k, v]) => `${esc(k)}: ${v}`).join(" · ");
+  $("results").innerHTML = `
+    <div class="vs">
+      <div class="names"><span style="color:var(--p1)">${esc(A.name)} <small style="color:var(--muted);font-weight:400">(${BOT[botA]})</small></span><span style="color:var(--p2)">${esc(B.name)} <small style="color:var(--muted);font-weight:400">(${BOT[botB]})</small></span></div>
+      <div class="bar" role="img" aria-label="Wygrane: gracz 1 ${pct(wa)}, gracz 2 ${pct(wb)}">
+        <div class="a" style="flex-basis:${wa * 100}%">${wa > 0.12 ? pct(wa) : ""}</div>
+        ${dr > 0 ? `<div class="d" style="flex-basis:${dr * 100}%">${dr > 0.1 ? pct(dr) : ""}</div>` : ""}
+        <div class="b" style="flex-basis:${wb * 100}%">${wb > 0.12 ? pct(wb) : ""}</div>
+      </div>
+      <div class="note">${r.n} partii · ${r.wins[0]} : ${r.wins[1]}${r.draws ? ` · remisy ${r.draws}` : ""}</div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="k">Wygrane gracza zaczynającego</span><span class="v">${r.decided ? pct(r.firstWins / r.decided) : "–"}</span></div>
+      <div class="stat"><span class="k">Średnia długość partii</span><span class="v">${num(avgT)} <small>tur</small></span></div>
+      <div class="stat"><span class="k">Średnie punkty G1 : G2</span><span class="v">${num(r.pts[0] / r.n)} : ${num(r.pts[1] / r.n)}</span></div>
+      <div class="stat"><span class="k">Conquer na partię G1 : G2</span><span class="v">${num(r.conq[0] / r.n)} : ${num(r.conq[1] / r.n)}</span></div>
+      <div class="stat"><span class="k">Hold na partię G1 : G2</span><span class="v">${num(r.hold[0] / r.n)} : ${num(r.hold[1] / r.n)}</span></div>
+      <div class="stat"><span class="k">Walki na partię</span><span class="v">${num(r.combats / r.n)}</span></div>
+    </div>
+    <div class="chart">
+      <div class="note">Długość partii (liczba tur)</div>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Histogram długości partii">${bars}<line x1="${pad}" x2="${W - pad}" y1="${H - 20}" y2="${H - 20}" stroke="var(--line)"/></svg>
+    </div>
+    <div class="note">Koniec partii: ${reasons}</div>`;
+}
+function replay() {
+  let A, B;
+  try { [A, B] = currentDecks(); } catch (e) { return; }
+  const g = new RB.Game(A, B, new RB.AGENTS[$("botA").value](), new RB.AGENTS[$("botB").value](), { seed: Math.floor(Math.random() * 1e9), log: true }).run();
+  const who = g.winner === null ? "Remis" : `Wygrywa gracz ${g.winner + 1} (${esc(g.players[g.winner].deck.name)})`;
+  $("logSummary").innerHTML = `<b>${who}</b> · wynik ${g.players[0].points} : ${g.players[1].points} · ${g.turn} tur · zaczynał gracz ${g.first + 1} · ${esc(g.endReason)}`;
+  $("log").innerHTML = g.lines.map((l) => `<div class="${l.kind} ${l.kind === "turn" ? "" : "p" + l.p}">${esc(l.msg)}</div>`).join("");
+  $("log").hidden = false;
+}
+

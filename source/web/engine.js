@@ -722,7 +722,18 @@ const RB = (() => {
     }
   }
 
-  const AGENTS = { greedy: GreedyAgent, random: RandomAgent };
+  // Medium: the greedy bot with noise. It sometimes skips a good play, a move or a reaction.
+  class MediumAgent extends GreedyAgent {
+    value(g, p, c) {
+      const [v, t] = super.value(g, p, c);
+      if (g.rng.random() < 0.3) return [0, null];
+      return [v * (0.6 + g.rng.random() * 0.8), t];
+    }
+    *planMoves(g, p) { for (const m of super.planMoves(g, p)) if (g.rng.random() > 0.25) yield m; }
+    showdownPlay(g, p, loc) { return g.rng.random() < 0.4 ? null : super.showdownPlay(g, p, loc); }
+  }
+
+  const AGENTS = { greedy: GreedyAgent, random: RandomAgent, easy: RandomAgent, medium: MediumAgent, hard: GreedyAgent };
 
   return { makeRng, loadPool, uniqueCards, profile, deckFromJson, deckToJson, validate, randomDeck, legendsWithChampions,
     unsupportedText, Game, LiveGame, HumanAgent, GameOver, AGENTS, VICTORY_SCORE, BASE, MULLIGAN_MAX };
