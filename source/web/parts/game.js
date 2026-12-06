@@ -32,16 +32,18 @@ function ini(c) {
 function prettyText(card) {
   let h = esc(card.text || "");
   h = h.replace(/:rb_energy_(\d+):/g, '<span class="ic" title="Energia">$1</span>')
-    .replace(/\{T\}/g, '<span class="ic" title="Wyczerpaj" style="background:#6b4c0e">↷</span>')
-    .replace(/\{(Fury|Calm|Mind|Body|Chaos|Order)\}/g, (m, d) => `<span class="ic dot" style="background:${DOMCOL[d]}" title="Moc: ${DOMPL[d]}"></span>`)
-    .replace(/\{Rainbow\}/g, '<span class="ic dot" style="background:conic-gradient(var(--fury),var(--body),var(--order),var(--calm),var(--mind),var(--chaos),var(--fury))" title="Moc dowolnej domeny"></span>')
-    .replace(/:rb_might:/g, "Might").replace(/\[([A-Za-z ]+\d*)\](\[&gt;\])?/g, '<span class="kw">$1</span>')
+    .replace(/\{T\}/g, '<span class="ic dk" title="Wyczerpaj"><i class="ri ri-exhaust"></i></span>')
+    .replace(/\{(Fury|Calm|Mind|Body|Chaos|Order)\}/g, (m, d) => `<i class="ri ri-${d.toLowerCase()} pi" title="Moc: ${DOMPL[d]}"></i>`)
+    .replace(/\{Rainbow\}/g, '<i class="ri ri-wild pi" title="Moc dowolnej domeny"></i>')
+    .replace(/:rb_might:/g, '<span class="ic dk" title="Might"><i class="ri ri-might"></i></span>').replace(/\[([A-Za-z ]+\d*)\](\[&gt;\])?/g, '<span class="kw">$1</span>')
     .replace(/ \/ /g, "<br>");
   return { html: h, unsup: RB.profile(card).unsupported };
 }
 function costGems(c) {
-  const col = c.domains.length > 1 ? `linear-gradient(90deg, ${dcol(c.domains[0])} 50%, ${dcol(c.domains[1])} 50%)` : dcol(c.domains[0]);
-  return `<span class="e" title="Energia">${c.energy}</span>` + Array.from({ length: c.power }, () => `<span class="pw" title="Moc" style="background:${col}"></span>`).join("");
+  // Power pips use the official domain icons; a dual-domain card alternates its two domains.
+  const ds = c.domains.length ? c.domains : ["Rune"];
+  return `<span class="e" title="Energia">${c.energy}</span>` + Array.from({ length: c.power }, (_, i) => { const d = ds[i % ds.length];
+    return `<span class="pw ri ri-${DOMCOL[d] ? d.toLowerCase() : "rune"}" title="Moc: ${DOMPL[d] || d}"></span>`; }).join("");
 }
 const shortName = (c) => c.name.replace(/ - Starter$/, "");
 function cardFrame(c, attrs = "", cls = "") {
@@ -199,9 +201,9 @@ const runeImg = (dom) => { const c = pool[`${dom} Rune`]; return c && c.img ? c 
 function runesHtml(p) {
   if (!p.runes.length) return '<span class="emptyz">brak run</span>';
   return p.runes.map((r) => {
-    const dom = r.card.domains[0], c = runeImg(dom) || r.card;
+    const dom = r.card.domains[0];
     return `<span class="rc ${r.exhausted ? "ex" : ""}" style="--g:${dcol(dom)}" title="${esc(DOMPL[dom] || dom)}${r.exhausted ? " (wyczerpana)" : " (gotowa)"}">
-      <span class="rf"><svg aria-hidden="true"><use href="#g-${dom}"/></svg></span>${scan(c, "rimg")}</span>`;
+      <i class="ri ri-${String(dom).toLowerCase()} rr rimg"></i></span>`;
   }).join("");
 }
 // Battlefield cards are printed sideways: show them landscape, with the scan rotated 90 degrees.
