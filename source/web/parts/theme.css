@@ -158,3 +158,11 @@ button.primary:hover, .actionbar .btns .endturn:hover, .actionbar .btns .pass:ho
 .cf .cost .e, .cf .mt span, .unit .mi { font-family: var(--rb-title); font-weight: 700; }
 .kw { font-family: var(--rb-text); font-weight: 700; font-style: italic; text-transform: uppercase; letter-spacing: .02em;
   padding: 0 .3em; border-radius: 3px; background: #2c2a33; color: #fff; white-space: nowrap; }
+
+/* ================= Roboto everywhere (Sufik, 2026-12-06): menu, headings, HUD, buttons use the card fonts too ================= */
+:root:not(#_) { --display: var(--rb-title); --card-font: var(--rb-title); --flavor: var(--rb-text); }
+.logo { font-family: var(--rb-title); font-weight: 900; font-style: italic; letter-spacing: .02em; text-transform: uppercase; }
+h1, h2, h3, .panel h2, .sheet h3, .mtile b, .hud .nm, .eyebrow, .back, button.primary, .btns .endturn, .btns .pass, .zone .zl, .slot .sl, .handlbl,
+.logbox .turn, .arena details summary, .a-log summary, .pile b, .bigpts, .seg button b { font-family: var(--rb-title) !important; font-weight: 700 !important; }
+h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btns .pass { letter-spacing: .03em; }
+.tagline { font-family: var(--rb-text); font-style: italic; }
