@@ -1,5 +1,5 @@
 // Riftbound duel simulator - browser port of riftbound_sim (Python v1).
-// Every place where rules were guessed is tagged RULE GUESS.
+// Rules follow the official Riftbound Core Rules; comments cite rule numbers. Simplifications are tagged SIMPLIFIED.
 "use strict";
 
 const RB = (() => {
@@ -82,7 +82,7 @@ const RB = (() => {
     [new RegExp(`draw ${NUM}`), (m) => ["draw", n(m[1])]],
     [/buff (?:a|an|target|me|another) ?(?:friendly )?(?:unit)?/, () => ["buff", 1]],
     [/give (?:a|an|target) (?:friendly )?unit \+(\d+) might this turn/, (m) => ["pump", +m[1]]],
-    [new RegExp(`channel ${NUM} runes?`), (m) => ["channel", n(m[1])]],
+    [new RegExp(`channel ${NUM} runes?( exhausted)?`), (m) => ["channel", n(m[1]), { exhausted: !!m[2] }]],  // rule 430.2.a: ready unless the text says exhausted
     [/play (?:a|an|one|two|three|\d+) (\d+) might [\w ]*?unit tokens?/, (m) => ["token", +m[1]]],
     [/return (?:a|an|target|another) (?:enemy )?unit(?: at a battlefield)?(?: with \d+ might or less)? to (?:its owner's )?hand/, () => ["bounce", 0]],
     [/recall (?:a|an|target) (?:enemy )?unit/, () => ["recall", 0]],
@@ -107,7 +107,14 @@ const RB = (() => {
     if (p.reaction) p.timing = "reaction"; else if (p.action) p.timing = "action";
     if (card.type === "Gear") {
       m = t.match(/\+(\d+) might/);
-      if (m && t.includes("equip")) { p.equip = +m[1]; profCache.set(key, p); return p; }
+      if (m && t.includes("equip")) {
+        // Rule 818: Equip [cost] is an activated ability; attaching costs this much on top of playing the gear.
+        const eq = (card.text || "").match(/\[Equip\]\s*((?::rb_energy_\d+:|\{\w+\})*)/i);
+        const c = eq ? eq[1] : "";
+        p.equip = +m[1];
+        p.equipCost = [[...c.matchAll(/:rb_energy_(\d+):/g)].reduce((a, x) => a + +x[1], 0), (c.match(/\{\w+\}/g) || []).length];
+        profCache.set(key, p); return p;
+      }
     }
     t = t.replace(/:rb_energy_(\d+):/g, "$1 energy").replace(/\{t\}/g, "exhaust");
     for (let s of t.split(/[.\n;\/]/)) {
@@ -123,7 +130,7 @@ const RB = (() => {
       let found = false;
       for (const [rx, build] of PATTERNS) {
         const mm = s.match(rx);
-        if (mm) { const [kind, amount] = build(mm); p.effects.push({ kind, amount, trigger }); found = true; break; }
+        if (mm) { const [kind, amount, extra] = build(mm); p.effects.push({ kind, amount, trigger, ...extra }); found = true; break; }
       }
       if (!found && s.length > 2 && !["me", "when you play me", "equip", "unit", "might"].includes(s)) p.unsupported.push(s);
       if (found && p.effects[p.effects.length - 1].kind === "ready") { p.enterReady = true; p.effects.pop(); }
@@ -252,13 +259,13 @@ const RB = (() => {
     constructor(deckA, deckB, agentA, agentB, { seed = 1, first = null, log = false, names = null } = {}) {
       this.rng = makeRng(seed);
       this.players = [deckA, deckB].map((deck, idx) => ({ idx, deck, agent: [agentA, agentB][idx], library: [], runeDeck: [],
-        runes: [], hand: [], trash: [], championZone: null, points: 0, scored: new Set(), burnouts: 0 }));
+        runes: [], hand: [], trash: [], gear: [], championZone: null, points: 0, scored: new Set(), burnouts: 0 }));
       this.units = []; this.turn = 0; this.active = 0; this.uid = 0; this.attacker = null;
       this.first = first ?? this.rng.int(2);
       this.winner = null; this.endReason = ""; this.logOn = log; this.lines = [];
       this.names = names || null;
       this.stats = { combats: 0, conquers: [0, 0], holds: [0, 0], blocked: [0, 0] };
-      // RULE GUESS: in a Duel each player's battlefield is picked at random from their three.
+      // Rule 485.5 (Duel): each player's battlefield is picked at random from their three.
       this.battlefields = this.players.map((p, i) => ({ card: this.rng.choice(p.deck.battlefields), idx: i, controller: null }));
     }
     log(msg, kind = "", extra = null) { if (this.logOn) this.lines.push({ turn: this.turn, p: this.active, msg, kind, ...extra }); }
@@ -275,7 +282,7 @@ const RB = (() => {
       }
     }
     mulligan(p, back) {
-      // RULE GUESS: mulligan up to 2, draw replacements, set-aside cards go to the bottom.
+      // Rule 117: set aside up to 2, draw that many, then recycle the set-aside cards (bottom of the deck).
       back = back.slice(0, MULLIGAN_MAX);
       for (const c of back) p.hand.splice(p.hand.indexOf(c), 1);
       this.draw(p, back.length);
@@ -292,7 +299,8 @@ const RB = (() => {
       }
     }
     burnOut(p) {
-      // RULE GUESS: Burn Out shuffles the trash into a new deck and the opponent gains 1 point.
+      // Rule 431: recycle the trash into the deck, the opponent gains 1 point, then finish the draw.
+      // With an empty trash the player keeps burning out (431.3), so the opponent climbs to victory.
       p.burnouts++;
       const o = this.players[this.opp(p.idx)];
       o.points++;
@@ -303,13 +311,13 @@ const RB = (() => {
     channel(p, k) { for (let i = 0; i < k; i++) if (p.runeDeck.length) p.runes.push({ card: p.runeDeck.shift(), exhausted: false }); }
     pname(p) { return this.names ? this.names[p.idx] : `G${p.idx + 1}`; }
 
-    cost(card, accel) { return accel ? [card.energy + 1, card.power + 1] : [card.energy, card.power]; } // RULE GUESS: Accelerate = +1 energy +1 power
+    cost(card, accel) { return accel ? [card.energy + 1, card.power + 1] : [card.energy, card.power]; } // rule 805: Accelerate = additional [1][C]
     domsFor(p, card) { return card.domains.length ? new Set(card.domains) : new Set(p.runes.map((r) => r.card.domains[0])); }
     canPay(p, card, accel = false) {
       const [e, pw] = this.cost(card, accel), doms = this.domsFor(p, card);
       const ready = p.runes.filter((r) => !r.exhausted).length;
       const matching = p.runes.filter((r) => doms.has(r.card.domains[0])).length;
-      return ready >= e && matching >= pw; // RULE GUESS: one rune may be exhausted for energy, then recycled for power
+      return ready >= e && matching >= pw; // rule 164.2: exhaust a rune for [1], recycle it for its Power (the same rune may do both)
     }
     pay(p, card, accel = false) {
       const [e, pw] = this.cost(card, accel), doms = this.domsFor(p, card);
@@ -336,17 +344,32 @@ const RB = (() => {
         this.log(`${this.pname(p)} zagrywa ${card.name} (${u.might})${at !== BASE ? " na " + this.battlefields[at].card.name : ""}${accel ? ", przyspieszona" : ""}`, "play", { card, p: p.idx, loc: at });
         this.resolve(p, prof.effects, "play", target, u);
       } else if (card.type === "Gear") {
-        if (prof.equip) {
-          // RULE GUESS: equipment attaches immediately and for free.
-          const holder = target || this.unitsOf(p.idx).sort((a, b) => b.might - a.might)[0];
-          if (holder) { holder.gear += prof.equip; this.log(`${this.pname(p)} zakłada ${card.name} na ${holder.card.name}`, "play", { card, p: p.idx }); }
-          else p.trash.push(card);
-        } else this.log(`${this.pname(p)} zagrywa ekwipunek ${card.name}`, "play", { card, p: p.idx });
+        // Rule 149: gear enters the base ready. Equipment is attached later with its Equip ability (rule 818).
+        p.gear.push(card);
+        this.log(`${this.pname(p)} zagrywa ekwipunek ${card.name}`, "play", { card, p: p.idx });
+        if (prof.equip && this.canEquip(p, card)) this.equip(p, card, target);
       } else {
         this.log(`${this.pname(p)} rzuca ${card.name}${target ? " na " + target : ""}`, "spell", { card, p: p.idx });
         this.resolve(p, prof.effects, "play", target);
         p.trash.push(card);
       }
+      this.cleanup();
+    }
+    // Equip: pay the Equip cost and attach the gear to a unit you control (rule 818.1.c.2).
+    canEquip(p, card) {
+      const prof = profile(card);
+      if (!prof.equip || !p.gear.includes(card) || !this.unitsOf(p.idx).length) return false;
+      const [e, pw] = prof.equipCost || [0, 0];
+      return this.canPay(p, { ...card, energy: e, power: pw });
+    }
+    equip(p, card, holder = null) {
+      const prof = profile(card), [e, pw] = prof.equipCost || [0, 0];
+      holder = holder && holder.owner === p.idx && this.units.includes(holder) ? holder : this.unitsOf(p.idx).sort((a, b) => b.might - a.might)[0];
+      if (!holder) return;
+      this.pay(p, { ...card, energy: e, power: pw });
+      p.gear.splice(p.gear.indexOf(card), 1);
+      holder.gear += prof.equip; (holder.equipment ||= []).push(card);
+      this.log(`${this.pname(p)} zakłada ${card.name} na ${holder.card.name} (Equip)`, "play", { card, p: p.idx });
       this.cleanup();
     }
     spawn(owner, card, loc, exhausted = true) { const u = mkUnit(card, owner, loc, exhausted, ++this.uid); this.units.push(u); return u; }
@@ -364,7 +387,7 @@ const RB = (() => {
           case "damage_all_enemy": this.unitsOf(o).forEach((u) => (u.damage += e.amount)); break;
           case "kill": if (t) t.damage += 1e4; break;
           case "stun": if (t) t.stunned = true; break;
-          case "debuff": if (t) t.temp -= Math.min(e.amount, Math.max(0, t.might - 1)); break; // RULE GUESS: never below 1 Might
+          case "debuff": if (t) t.temp -= e.amount; break; // rule 143.2.b: Might can drop to 0 (or below, treated as 0)
           case "damage_all": this.units.filter((u) => u.loc !== BASE).forEach((u) => (u.damage += e.amount)); break;
           case "pump_all": this.unitsOf(p.idx).forEach((u) => (u.temp += e.amount)); break;
           case "ready_unit": if (t) t.exhausted = false; break;
@@ -374,7 +397,7 @@ const RB = (() => {
           case "draw": this.draw(p, e.amount); break;
           case "buff": if (t) t.buffed = true; break;
           case "pump": if (t) t.temp += e.amount; break;
-          case "channel": this.channel(p, e.amount); p.runes.slice(-e.amount).forEach((r) => (r.exhausted = true)); break; // RULE GUESS: enter exhausted
+          case "channel": { const before = p.runes.length; this.channel(p, e.amount); if (e.exhausted) p.runes.slice(before).forEach((r) => (r.exhausted = true)); break; }
           case "token": this.spawn(p.idx, makeCard({ name: "Żeton", type: "Unit", might: e.amount, supertype: "Token" }), BASE); break;
           case "bounce": if (t) { this.units.splice(this.units.indexOf(t), 1); if (!t.card.isToken) this.players[t.owner].hand.push(t.card); } break;
           case "recall": if (t) t.loc = BASE; break;
@@ -387,6 +410,7 @@ const RB = (() => {
         this.units.splice(this.units.indexOf(u), 1);
         const owner = this.players[u.owner];
         if (!u.card.isToken) owner.trash.push(u.card);
+        if (u.equipment) owner.gear.push(...u.equipment); // its equipment stays on the board, unattached, in the base
         this.log(`${u.card.name} ginie${inCombat ? " w walce" : ""}`, "death", { p: u.owner });
         this.resolve(owner, u.prof.effects, "deathknell");
         any = true;
@@ -427,11 +451,16 @@ const RB = (() => {
       const bf = this.battlefields[dest];
       this.log(`${this.pname(p)} wysyła ${units.join(", ")} na ${bf.card.name}`, "move");
       if (this.unitsAt(dest).some((u) => u.owner !== p.idx)) this.combat(p.idx, dest);
-      else this.claim(p, bf);
+      else if (bf.controller !== p.idx) {
+        // Rule 316.8.b.1: moving to a battlefield you don't control opens a non-combat showdown first.
+        this.attacker = p.idx;
+        this.showdown(p.idx, this.opp(p.idx), dest);
+        if (this.unitsAt(dest).some((u) => u.owner === p.idx)) this.claim(p, bf);
+      }
       this.cleanup();
     }
     claim(p, bf) {
-      if (bf.controller !== p.idx) { bf.controller = p.idx; this.score(p, bf, "conquer"); } // RULE GUESS: no showdown on empty battlefield
+      if (bf.controller !== p.idx) { bf.controller = p.idx; this.score(p, bf, "conquer"); }
     }
     combatTriggers(att, loc) {
       for (const u of this.unitsAt(loc)) {
@@ -458,10 +487,10 @@ const RB = (() => {
       this.log(`Walka na ${bf.card.name}: ${A.join(", ")} [${ad}] vs ${D.join(", ")} [${dd}]`, "combat", { loc, ad, dd, att });
       this.killDead(true);
       A = this.unitsAt(loc).filter((u) => u.owner === att); D = this.unitsAt(loc).filter((u) => u.owner === def);
-      [...A, ...D].forEach((u) => (u.damage = 0));
+      this.units.forEach((u) => (u.damage = 0)); // rule 466.1.a.1: the combat cleanup heals all units
       if (A.length && !D.length) { bf.controller = att; this.score(this.players[att], bf, "conquer"); }
       else if (D.length && !A.length) { if (bf.controller !== def) { bf.controller = def; this.score(this.players[def], bf, "conquer"); } }
-      else if (A.length && D.length) A.forEach((u) => (u.loc = BASE)); // RULE GUESS: both survive -> attackers recalled
+      else if (A.length && D.length) A.forEach((u) => (u.loc = BASE)); // rule 466.1.a.2: attackers are recalled if defenders survive
       else bf.controller = null;
     }
     static assign(total, targets) {
@@ -503,7 +532,7 @@ const RB = (() => {
       this.cleanup();
     }
     startTurn(p) {
-      p.scored = new Set();
+      this.players.forEach((x) => (x.scored = new Set())); // rule 470: each battlefield scores once per player per turn
       this.log(`— Tura ${this.turn}: ${this.pname(p)} (${this.players[0].points}:${this.players[1].points}) —`, "turn");
       p.runes.forEach((r) => (r.exhausted = false));
       this.unitsOf(p.idx).forEach((u) => (u.exhausted = false));
@@ -590,6 +619,7 @@ const RB = (() => {
         g.playCard(p, c, t, c.type === "Unit" && profile(c).accelerate && g.canPay(p, c, true), c.type === "Unit" ? this.deployAt(g, p) : BASE);
         yield null;
       }
+      for (const gc of [...p.gear]) if (g.canEquip(p, gc)) { g.equip(p, gc); yield null; }
       yield* this.planMoves(g, p);
     }
     // Guard a battlefield we hold but nobody defends; otherwise keep the unit in base to attack later.
@@ -707,18 +737,29 @@ const RB = (() => {
         this.showdownLoc = dest;
         this.combatTriggers(p.idx, dest);
         await this.pause();
-        let passes = 0, cur = p.idx;
-        while (passes < 2) {
-          const pl = this.players[cur];
-          this.showdownTurn = cur;
-          const ch = pl.agent.human ? await pl.agent.ui.showdown(this, pl, dest) : pl.agent.showdownPlay(this, pl, dest);
-          if (ch) { this.playCard(pl, ch[0], ch[1]); passes = 0; await this.pause(); } else passes++;
-          cur = this.opp(cur);
-        }
-        this.showdownLoc = null; this.showdownTurn = null;
+        await this.showdownLive(p.idx, dest);
         this.fight(p.idx, dest);
-      } else this.claim(p, bf);
+      } else if (bf.controller !== p.idx) {
+        // Rule 316.8.b.1: a non-combat showdown at a battlefield you don't control, then you take control.
+        this.showdownLoc = dest; this.attacker = p.idx;
+        await this.showdownLive(p.idx, dest);
+        if (this.unitsAt(dest).some((u) => u.owner === p.idx)) this.claim(p, bf);
+      }
       this.cleanup();
+    }
+    // Players alternate Action/Reaction plays, mover first, until both pass in a row (rules 313, 316.8.c).
+    // A player with nothing playable passes without being asked.
+    async showdownLive(first, loc) {
+      let passes = 0, cur = first;
+      while (passes < 2) {
+        const pl = this.players[cur];
+        this.showdownTurn = cur;
+        let ch = null;
+        if (this.playable(pl, "showdown").length) ch = pl.agent.human ? await pl.agent.ui.showdown(this, pl, loc) : pl.agent.showdownPlay(this, pl, loc);
+        if (ch) { this.playCard(pl, ch[0], ch[1]); passes = 0; await this.pause(); } else passes++;
+        cur = this.opp(cur);
+      }
+      this.showdownLoc = null; this.showdownTurn = null;
     }
     // Which units a person must pick for a card: "enemy", "friendly" or null.
     targetKind(card) {

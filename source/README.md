@@ -62,19 +62,14 @@ samego bohatera, karty w domenach legendy, dokładnie 12 run, 3 różne pola bit
 - Słowa kluczowe: Accelerate, Assault N, Shield N, Tank, Temporary, Deathknell; efekty: obrażenia, zabicie, ogłuszenie, dobranie, buff, +Might do końca tury, kanałowanie run, żetony, cofnięcie do ręki/bazy, ekwipunek „+N might”.
 - Tekst kart, którego silnik nie rozumie, jest pomijany i wypisywany w podsumowaniu.
 
-## Zgadywane zasady (do potwierdzenia)
+## Zgodność z oficjalnymi zasadami
 
-W kodzie oznaczone `RULE GUESS` (`grep -n "RULE GUESS" riftbound_sim/*.py`):
-
-1. Wybór pola bitwy w Duel: losowe z 3 pól gracza (źródła się różnią: losowo vs tajny wybór).
-2. Mulligan: odłożone karty idą na spód talii po dobraniu zastępczych.
-3. Burn Out: talia z odrzuconych zostaje przetasowana jako nowa talia, przeciwnik dostaje 1 pkt; pusta talia i pusty trash = przegrana.
-4. Ta sama runa może dać Energy (wyczerpanie) i potem Power (odesłanie).
-5. Accelerate kosztuje dodatkowo 1 Energy + 1 Power.
-6. Gdy obie strony przeżyją walkę, atakujący wracają do bazy.
-7. Starcie na pustym polu jest pomijane (brak reakcji obrońcy).
-8. Ekwipunek przypina się od razu i za darmo do wybranej jednostki.
-9. Runy z efektów kart wchodzą wyczerpane.
+Silnik JS (`web/engine.js`) sprawdzono z oficjalnym dokumentem Riftbound Core Rules (wersja z 16.07.2026); komentarze w kodzie podają numery zasad.
+Potwierdzone: pole bitwy w Duel losowane (485.5), mulligan (117), Burn Out (431), runa: Energia przez wyczerpanie i Moc przez odesłanie (164.2),
+Accelerate [1][C] (805), atakujący wracają do bazy po walce bez rozstrzygnięcia (466.1), ostatni punkt (471), dodatkowa runa drugiego gracza (485.7).
+Poprawione 2026-12-06: starcie bez walki na pustym polu (316.8.b.1), Equip jako płatna zdolność (818), runy z efektów gotowe bez słowa „exhausted” (430.2),
+Might może spaść do 0 (143.2), walka leczy wszystkie jednostki (466.1), punktowanie pola raz na turę dla obu graczy (470), zagrywanie jednostek na kontrolowane pole (355.2).
+Starszy silnik Pythona (`riftbound_sim/`) nie ma tych poprawek.
 
 ## Czego jeszcze nie ma
 

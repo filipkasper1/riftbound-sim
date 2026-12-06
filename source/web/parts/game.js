@@ -225,8 +225,17 @@ function hudHtml(p, isMe) {
     <button class="avatar" style="${artBg(leg)}; border:none; padding:0" data-legend="${pi}" aria-label="Legenda ${esc(leg.name)}">${glyph(leg)}<span>${ini(leg)}</span>${scan(leg, "crop")}</button>
     <div style="min-width:0"><div class="nm">${isMe ? "Ty" : "Bot"}<small>${esc(shortName(leg))}</small></div><div class="track" aria-label="${p.points} z ${RB.VICTORY_SCORE} punktów">${track}</div></div>
     <div class="bigpts">${p.points}<small>/ ${RB.VICTORY_SCORE} PKT</small></div>
-    <div class="hudrow">${extra}</div>
+    <div class="hudrow">${extra}${gearChips(p, isMe)}</div>
     <div class="runerow"><span class="energy" title="Gotowe runy"><b>${ready}</b>/${p.runes.length}<small>run</small></span><span class="runes">${runesHtml(p)}</span></div></div>`;
+}
+
+// Gear in the base. Unattached Equipment can be attached by paying its Equip cost (rule 818).
+function gearChips(p, isMe) {
+  return p.gear.map((c, i) => {
+    const prof = RB.profile(c), myMain = isMe && ui.mode === "main" && G.active === ME && !ui.busy;
+    const can = myMain && G.canEquip(p, c), [e, pw] = prof.equipCost || [0, 0];
+    return `<button class="chip ${can ? "ok" : ""}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}">⚔ ${esc(shortName(c))}${prof.equip ? ` · ${can ? "Załóż" : "Equip"} ${e}${pw ? "+" + pw + " mocy" : ""}` : ""}</button>`;
+  }).join("");
 }
 
 function render() {
@@ -351,7 +360,7 @@ function renderBar(myMain, okSet) {
       break;
     }
     case "target":
-      prompt = `Wskaż cel: ${ui.pending.card.name}`;
+      prompt = ui.pending.equip ? `Na którą jednostkę założyć ${ui.pending.card.name}?` : `Wskaż cel: ${ui.pending.card.name}`;
       btns = `<button data-act="notarget">Wybierz za mnie</button><button data-act="canceltarget">Anuluj</button>`;
       break;
     case "showdown":
@@ -437,7 +446,7 @@ document.addEventListener("click", (e) => {
       case "clearsel": ui.sel.clear(); render(); break;
       case "pass": if (ui.sdRes) ui.sdRes(null); render(); break;
       case "canceltarget": ui.mode = ui.pending.back; ui.pending = null; render(); break;
-      case "notarget": { const p = ui.pending; ui.mode = p.back; ui.pending = null; finishPlay(p.card, null, p.accel, p.back === "showdown", p.loc); break; }
+      case "notarget": { const p = ui.pending; ui.mode = p.back; ui.pending = null; if (p.equip) { act(() => G.equip(G.players[ME], p.card)); break; } finishPlay(p.card, null, p.accel, p.back === "showdown", p.loc); break; }
       case "mullok": { const me = G.players[ME]; const back = [...ui.mullPick].map((i) => me.hand[i]); closeSheet(); ui.mode = "busy"; const r = ui.mullRes; ui.mullRes = null; r(back); break; }
       case "newgame": closeSheet(); G = null; go("setup"); break;
       case "gamemenu": openGameMenu(); break;
@@ -449,6 +458,12 @@ document.addEventListener("click", (e) => {
   }
   if (!G) return;
   if (d.mull !== undefined) { const i = +d.mull; if (ui.mullPick.has(i)) ui.mullPick.delete(i); else if (ui.mullPick.size < RB.MULLIGAN_MAX) ui.mullPick.add(i); openMulligan(); return; }
+  if (d.equip !== undefined) {
+    const c = G.players[ME].gear[+d.equip];
+    if (c) { ui.pending = { card: c, equip: true, cands: G.unitsOf(ME), back: ui.mode }; ui.mode = "target"; render(); }
+    return;
+  }
+  if (d.gearview !== undefined) { const [pi, i] = d.gearview.split(":").map(Number); const c = G.players[pi].gear[i]; if (c) cardSheet(c); return; }
   if (d.play !== undefined) { const c = $("sheet")._card; if (c) beginPlay(c, d.play === "1", d.loc !== undefined ? +d.loc : RB.BASE); return; }
   if (ui.mode === "target" && !d.unit) return;
   if (d.hand !== undefined) { cardSheet(G.players[ME].hand[+d.hand], { fromHand: true }); return; }
@@ -469,6 +484,7 @@ document.addEventListener("click", (e) => {
     if (ui.mode === "target") {
       if (!ui.pending.cands.includes(u)) return;
       const p = ui.pending; ui.mode = p.back; ui.pending = null;
+      if (p.equip) { act(() => G.equip(G.players[ME], p.card, u)); return; }
       finishPlay(p.card, u, p.accel, p.back === "showdown", p.loc);
       return;
     }
