@@ -168,33 +168,6 @@ h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btn
 .tagline { font-family: var(--rb-text); font-style: italic; }
 
 /* ================= Round 2 artwork: hextech card frames, portrait rings, point gems, crests ================= */
-/* Card frames: one generated frame per type (unit / spell / gear); our own text sits in the frame's banner, plaque and parchment box.
-   Positions are fractions measured on the frame images (art window 3–51%, name banner 52–59%, type plaque 60–64%, parchment 65.5–92%). */
-.cf .fr { background: none; padding: 0; border-radius: calc(var(--w) * .05); }
-.cf .fr::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: var(--img-cf-unit) 0 0 / 100% 100% no-repeat; }
-.cf.t-spell .fr::after { background-image: var(--img-cf-spell); }
-.cf.t-gear .fr::after { background-image: var(--img-cf-gear); }
-.cf .inr { position: absolute; inset: 1.5% 1.5%; display: block; background: #0b1622; border-radius: calc(var(--w) * .05); overflow: hidden; }
-.cf .art { position: absolute; left: 0; right: 0; top: 0; height: 53%; }
-.cf.spell .art { clip-path: none; }
-.cf .nb { position: absolute; z-index: 3; left: 6%; right: 6%; top: 51.6%; height: 7%; margin: 0; padding: 0 2%; background: none; border: 0; border-radius: 0;
-  display: flex; align-items: center; justify-content: center; text-align: center; color: #f6ead0; font-size: calc(var(--w) * .078); line-height: 1.05;
-  text-shadow: 0 1px 2px #000, 0 0 6px rgba(0,0,0,.6); -webkit-line-clamp: unset; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.cf.t-unit .nb { right: 19%; }
-.cf .ty { position: absolute; z-index: 3; left: 22%; right: 22%; top: 59.6%; height: 4.4%; padding: 0; display: grid; place-items: center;
-  font-size: calc(var(--w) * .05); color: #bfe9f2; letter-spacing: .08em; line-height: 1; white-space: nowrap; overflow: hidden; }
-.cf .tx { position: absolute; z-index: 3; left: 6.5%; right: 6.5%; top: 66.5%; bottom: 9%; margin: 0; padding: 0; background: none; border-radius: 0;
-  color: #2a2116; font-size: calc(var(--w) * .074); line-height: 1.17; overflow: hidden; }
-.cf .tx .clamp { -webkit-line-clamp: var(--lines, 4); }
-.cf .champ { top: 39%; right: auto; left: 6%; z-index: 4; }
-/* Cost sits in the frame's top-left ring, might in the unit frame's shield. */
-.cf .cost { left: calc(var(--w) * .022); top: calc(var(--w) * .033); }
-.cf .cost .e { width: calc(var(--w) * .165); height: calc(var(--w) * .165); font-size: calc(var(--w) * .105); box-shadow: none; }
-.cf .mt { left: 82%; top: 45.6%; right: auto; bottom: auto; width: 14.2%; height: 12.4%; background: none; filter: none; box-shadow: none; }
-.cf .mt span { width: 92%; height: 92%; font-size: calc(var(--w) * .1); clip-path: polygon(50% 0, 100% 12%, 100% 55%, 50% 100%, 0 55%, 0 12%);
-  background: radial-gradient(circle at 40% 30%, #a3352a, #3a0d09); color: #fff; text-shadow: 0 1px 2px #000; }
-.cf.ok .fr { box-shadow: 0 0 0 2px var(--glow-ok), 0 0 18px var(--glow-ok); }
-
 /* Player portraits sit inside the hextech ring; the player's colour becomes a soft glow. */
 .avwrap { position: relative; display: inline-grid; place-items: center; width: 50px; height: 50px; margin: 4px; }
 .avwrap .avatar { box-shadow: 0 0 14px var(--side); width: 100%; height: 100%; }
@@ -216,7 +189,6 @@ h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btn
 .over h2 { display: grid; place-items: center; width: min(460px, 92%); aspect-ratio: 900 / 336; background: var(--img-win) center / contain no-repeat;
   -webkit-background-clip: border-box; background-clip: border-box; color: #f6ead0; -webkit-text-fill-color: #f6ead0; text-shadow: 0 2px 6px #000; font-size: clamp(1.3rem, 5vw, 1.9rem); padding-top: 4%; }
 .over.lose h2 { background: var(--img-lose) center / contain no-repeat; -webkit-background-clip: border-box; background-clip: border-box; }
-.cf .nb { display: block; line-height: calc(var(--w) * .099); }
 .track i, .hud .track i { background: var(--img-gem-off) center / contain no-repeat !important; border: 0 !important; box-shadow: none !important; transform: none; }
 .track i.on, .hud .track i.on { background-image: var(--img-gem-on) !important; }
 /* The framed hextech board needs to be seen whole: stretch it on wide screens; phones (tall arena) use the plain leather mat. */
@@ -265,3 +237,89 @@ h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btn
 @media (min-width: 700px) { .unit .mi { min-width: 32px; height: 32px; font-size: 1.12rem; } }
 .unit .tags i { background: #0b1622; border-color: #c8aa6e; }
 @media (min-width: 760px) { .L-panorama .hand .cf { --w: 146px; } }
+
+/* ================= Cards laid out 1:1 like printed Riftbound cards (2026-12-06) =================
+   Measured on official scans (744x1039): art full-bleed top, cost circle centre (11.2%w, 8.2%h), might tab top-right,
+   type tags 51.8–55%h, domain name bar 55.4–63.6%h, light rules box 63.8–92.3%h, footer 95–98%h.
+   The official scan sits underneath at exactly the card size, so its art and frame line up; our larger type covers its text. */
+.cf.rb { --bar0: #6b6f76; --bar1: var(--bar0); height: calc(var(--w) * 1.396); }
+.cf.rb.d0-Fury { --bar0: #c4282b; } .cf.rb.d1-Fury { --bar1: #c4282b; }
+.cf.rb.d0-Calm { --bar0: #3f8d3a; } .cf.rb.d1-Calm { --bar1: #3f8d3a; }
+.cf.rb.d0-Mind { --bar0: #2f6fc2; } .cf.rb.d1-Mind { --bar1: #2f6fc2; }
+.cf.rb.d0-Body { --bar0: #e27a1c; } .cf.rb.d1-Body { --bar1: #e27a1c; }
+.cf.rb.d0-Chaos { --bar0: #6b3a9f; } .cf.rb.d1-Chaos { --bar1: #6b3a9f; }
+.cf.rb.d0-Order { --bar0: #d9ae00; } .cf.rb.d1-Order { --bar1: #d9ae00; }
+.cf.rb .fr { position: absolute; inset: 0; padding: 0; border-radius: calc(var(--w) * .045); background: #0c0c0d; overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 5px 12px rgba(0,0,0,.55); }
+.cf.rb .fr::after { display: none; }
+.cf.rb .inr { position: absolute; inset: 0; display: block; padding: 0; background: transparent; border-radius: inherit; overflow: hidden; }
+.cf.rb .art { position: absolute; inset: 0; height: auto; overflow: hidden; clip-path: none; }
+.cf.rb .art .crop { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+.cf.rb .art .ini { inset: 0 0 50%; }
+.cf.rb .art svg { top: 10%; height: 34%; }
+/* No scan (offline / blocked): draw the printed frame ourselves. */
+.cf.rb .art:not(:has(.crop)) { inset: 2.6% 4.2% 44% 4.2%; border-radius: calc(var(--w) * .025); }
+.cf.rb .inr:not(:has(.crop))::before { content: ""; position: absolute; inset: 1.6% 2.6% 5.6%; z-index: 2; pointer-events: none; border-radius: calc(var(--w) * .035);
+  border: 1px solid #9aa0a8; box-shadow: inset 0 0 0 2px #0c0c0d, inset 0 0 0 3px rgba(154,160,168,.5); }
+.cf.rb.t-gear .inr:not(:has(.crop))::before { border-color: #c9a227; box-shadow: inset 0 0 0 2px #0c0c0d, inset 0 0 0 3px rgba(201,162,39,.55); }
+
+/* Type line: domain-coloured type pill + black tag boxes, slanted like the print. */
+.cf.rb .ty { position: absolute; z-index: 3; left: 10.5%; right: 6%; top: 51.7%; height: 3.5%; padding: 0; margin: 0; display: flex; gap: calc(var(--w) * .012);
+  align-items: stretch; justify-content: flex-start; overflow: hidden; letter-spacing: .02em; line-height: 1; }
+.cf.rb .ty b, .cf.rb .ty i { display: flex; align-items: center; padding: 0 calc(var(--w) * .022); transform: skewX(-14deg); font-family: var(--rb-title); font-weight: 900;
+  font-style: italic; font-size: calc(var(--w) * .041); text-transform: uppercase; color: #fff; white-space: nowrap; }
+.cf.rb .ty b { background: linear-gradient(90deg, var(--bar0), var(--bar1)); }
+.cf.rb .ty i { background: #0c0c0d; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+.cf.rb .dico { position: absolute; z-index: 4; left: 2.6%; top: 50.6%; width: calc(var(--w) * .078); height: calc(var(--w) * .078); border-radius: 50%; display: grid; place-items: center;
+  background: #0c0c0d; box-shadow: 0 0 0 1px #9aa0a8, 0 0 0 calc(var(--w) * .01) #0c0c0d; }
+.cf.rb .dico .ri { width: 78%; height: 78%; filter: grayscale(1); }
+
+/* Name bar */
+.cf.rb .nb { position: absolute; z-index: 3; left: 4.2%; right: 4.2%; top: 55.3%; height: 8.4%; margin: 0; padding: 0 0 0 5.5%; border: 0; border-radius: 0;
+  display: flex; align-items: center; justify-content: flex-start; text-align: left; font-family: var(--rb-title); font-weight: 900; font-size: calc(var(--w) * .074);
+  line-height: 1; letter-spacing: 0; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: unset;
+  background: radial-gradient(60% 140% at 80% 50%, rgba(255,255,255,.14), transparent 60%), linear-gradient(90deg, var(--bar0) 0 50%, var(--bar1) 50% 100%);
+  text-shadow: 0 1px 1px rgba(0,0,0,.45); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(0,0,0,.35); }
+.cf.rb.d0-Order .nb { text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+.cf.rb .nb { display: block; line-height: calc(var(--w) * .117); }
+
+/* Rules box: light, grainy, black text, vertically centred like the print. */
+.cf.rb .tx { position: absolute; z-index: 3; left: 4.2%; right: 4.2%; top: 63.7%; bottom: 7.4%; margin: 0; padding: calc(var(--w) * .03) calc(var(--w) * .045); border-radius: 0;
+  display: flex; align-items: center; color: #121212; font-family: var(--rb-text); font-weight: 400; font-size: calc(var(--w) * .068); line-height: 1.17;
+  background: radial-gradient(120% 90% at 30% 20%, #ffffff, #e9e8e4 70%, #d9d8d3), var(--grain); overflow: hidden; }
+.cf.rb .tx .clamp { -webkit-line-clamp: var(--lines, 4); }
+.cf.rb.t-gear .tx { background: linear-gradient(180deg, rgba(10,10,12,.9), rgba(10,10,12,.94)); color: #f3f3f1; }
+.cf.rb .ft { position: absolute; z-index: 3; left: 4%; right: 4%; bottom: 1.4%; height: 4.4%; display: flex; align-items: center; font-family: var(--rb-text);
+  font-size: calc(var(--w) * .038); color: #c9c9c9; letter-spacing: .02em; }
+.cf.rb .inr:has(.crop) .ft { display: none; }
+
+/* Keywords: slanted coloured tags. */
+.cf.rb .kw, .kw { display: inline-block; transform: skewX(-12deg); padding: 0 .3em; margin: 0 .08em; border-radius: 1px; background: #4a4f57; color: #fff;
+  font-family: var(--rb-text); font-weight: 700; font-style: italic; text-transform: uppercase; font-size: .9em; letter-spacing: .02em; line-height: 1.25; }
+.cf.rb .kw.k-action, .kw.k-action, .cf.rb .kw.k-reaction, .kw.k-reaction { background: #1f7a6c; }
+.cf.rb .kw.k-assault, .kw.k-assault, .cf.rb .kw.k-ganking, .kw.k-ganking, .cf.rb .kw.k-deathknell, .kw.k-deathknell { background: #9b3d2a; }
+.cf.rb .kw.k-shield, .kw.k-shield, .cf.rb .kw.k-tank, .kw.k-tank, .cf.rb .kw.k-deflect, .kw.k-deflect { background: #3d5a78; }
+.cf.rb .kw.k-hidden, .kw.k-hidden, .cf.rb .kw.k-ambush, .kw.k-ambush, .cf.rb .kw.k-vision, .kw.k-vision { background: #5b4a86; }
+.cf.rb .kw.k-equip, .kw.k-equip, .cf.rb .kw.k-weaponmaster, .kw.k-weaponmaster, .cf.rb .kw.k-quick, .kw.k-quick { background: #8a6d1f; }
+.cf.rb .kw.k-predict, .kw.k-predict, .cf.rb .kw.k-temporary, .kw.k-temporary { background: #6f747b; }
+
+/* Cost: white circle with black ring (gear: white diamond with gold edge), power pips below. */
+.cf.rb .cost { left: calc(var(--w) * .036); top: calc(var(--w) * .038); gap: calc(var(--w) * .01); z-index: 5; }
+.cf.rb .cost .e { width: calc(var(--w) * .153); height: calc(var(--w) * .153); border-radius: 50%; display: grid; place-items: center; padding: 0;
+  background: radial-gradient(circle at 40% 35%, #ffffff, #e6e6e3); color: #111; font-family: var(--rb-title); font-weight: 700; font-size: calc(var(--w) * .095);
+  border: calc(var(--w) * .011) solid #0c0c0d; box-shadow: 0 0 0 calc(var(--w) * .007) #a3a7ad, 0 2px 4px rgba(0,0,0,.5); text-shadow: none; }
+.cf.rb.t-gear .cost .e { border: 0; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); box-shadow: none; width: calc(var(--w) * .17); height: calc(var(--w) * .17);
+  background: radial-gradient(circle, #fff 0 54%, #0c0c0d 55% 58%, #d8b24a 59% 66%, #8a6a1a 70%); }
+/* Might: dark tab top-right with the might icon. */
+.cf.rb .mt { left: 75.6%; top: calc(var(--w) * .047); right: auto; bottom: auto; width: calc(var(--w) * .185); height: calc(var(--w) * .118); z-index: 5;
+  display: flex; align-items: center; justify-content: center; gap: calc(var(--w) * .012); background: #111214; border: 1px solid #9aa0a8; border-radius: 0 0 0 calc(var(--w) * .02);
+  clip-path: polygon(18% 0, 100% 0, 100% 100%, 0 100%, 0 40%); filter: none; box-shadow: none; }
+.cf.rb .mt .ri { width: calc(var(--w) * .062); height: calc(var(--w) * .062); filter: brightness(0) invert(1); }
+.cf.rb .mt span { width: auto; height: auto; clip-path: none; background: none; color: #fff; font-family: var(--rb-title); font-weight: 700; font-size: calc(var(--w) * .095); text-shadow: none; }
+.cf.rb .champ { left: 4.5%; right: auto; top: 44%; z-index: 5; }
+.cf.rb.ok .fr { box-shadow: 0 0 0 2px var(--glow-ok), 0 0 16px var(--glow-ok), 0 5px 12px rgba(0,0,0,.5); }
+.cf.rb .nb { left: 6%; right: 6.3%; font-weight: 700; font-size: calc(var(--w) * .066); padding-left: 4.2%; }
+.cf.rb .tx { left: 6%; right: 6.3%; bottom: 7.9%; }
+.cf.rb .ty { gap: 0; }
+.cf.rb .ty b, .cf.rb .ty i { outline: calc(var(--w) * .008) solid #0c0c0d; margin-right: calc(var(--w) * .008); }
+.cf.rb.t-gear .tx { background: linear-gradient(180deg, rgba(10,10,12,.96), rgba(10,10,12,.98)); }

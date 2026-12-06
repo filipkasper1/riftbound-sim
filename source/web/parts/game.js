@@ -35,7 +35,7 @@ function prettyText(card) {
     .replace(/\{T\}/g, '<span class="ic dk" title="Wyczerpaj"><i class="ri ri-exhaust"></i></span>')
     .replace(/\{(Fury|Calm|Mind|Body|Chaos|Order)\}/g, (m, d) => `<i class="ri ri-${d.toLowerCase()} pi" title="Moc: ${DOMPL[d]}"></i>`)
     .replace(/\{Rainbow\}/g, '<i class="ri ri-wild pi" title="Moc dowolnej domeny"></i>')
-    .replace(/:rb_might:/g, '<span class="ic dk" title="Might"><i class="ri ri-might"></i></span>').replace(/\[([A-Za-z ]+\d*)\](\[&gt;\])?/g, '<span class="kw">$1</span>')
+    .replace(/:rb_might:/g, '<span class="ic dk" title="Might"><i class="ri ri-might"></i></span>').replace(/\[([A-Za-z ]+\d*)\](\[&gt;\])?/g, (m, k) => `<span class="kw k-${k.split(" ")[0].toLowerCase()}">${k}</span>`)
     .replace(/ \/ /g, "<br>");
   return { html: h, unsup: RB.profile(card).unsupported };
 }
@@ -47,18 +47,23 @@ function costGems(c) {
 }
 const shortName = (c) => c.name.replace(/ - Starter$/, "");
 function cardFrame(c, attrs = "", cls = "") {
-  // Small cards: the official art is cropped into the art window and name/cost/text stay in our own readable type.
-  // Only the zoomed card ("big") shows the full official scan.
+  // Laid out like a printed Riftbound card: full-bleed art on top, cost circle, might tab, type tags, domain-coloured
+  // name bar, light rules box. The official scan sits underneath as the art, aligned 1:1, and our larger type covers its text.
   const t = prettyText(c).html, full = /\bbig\b/.test(cls);
-  return `<button class="cf ${c.type === "Spell" ? "spell" : ""} t-${(c.type || "").toLowerCase()} ${cls}" style="--frame:${frameBg(c)}" ${attrs} aria-label="${esc(c.name)}">
+  const d0 = c.domains[0] || "None", d1 = c.domains[1] || d0;
+  const tags = (c.tags || []).filter((x) => !/^(Signature|Champion)$/i.test(x)).slice(0, 2);
+  const num = c.img ? c.img.replace(/-0*(\d+)/, (m, n) => " • " + n.padStart(3, "0")) : "";
+  return `<button class="cf rb t-${(c.type || "").toLowerCase()} d0-${d0} d1-${d1} ${c.type === "Spell" ? "spell" : ""} ${cls}" ${attrs} aria-label="${esc(c.name)}">
     <span class="fr"><span class="inr">
       <span class="art" style="${artBg(c)}">${glyph(c)}<span class="ini">${ini(c)}</span>${full ? "" : scan(c, "crop")}</span>
+      <span class="ty"><b>${TYPEPL[c.type] || c.type}</b>${c.signature ? "<i>Sygnatura</i>" : ""}${tags.map((x) => `<i>${esc(x)}</i>`).join("")}</span>
+      <span class="dico"><i class="ri ri-${DOMCOL[d0] ? d0.toLowerCase() : "rune"}"></i></span>
       <span class="nb">${esc(shortName(c))}</span>
-      <span class="ty">${TYPEPL[c.type] || c.type}${c.signature ? " · sygn." : ""}</span>
       <span class="tx"><span class="clamp">${t || "&nbsp;"}</span></span>
+      <span class="ft">${esc(num)}</span>
     </span></span>
     ${["Battlefield", "Legend"].includes(c.type) ? "" : `<span class="cost">${costGems(c)}</span>`}
-    ${c.type === "Unit" ? `<span class="mt"><span>${c.might}</span></span>` : ""}
+    ${c.type === "Unit" ? `<span class="mt"><i class="ri ri-might"></i><span>${c.might}</span></span>` : ""}
     ${c.isChampion ? '<span class="champ">BOHATER</span>' : ""}${full ? scan(c, "scan") : ""}</button>`;
 }
 
