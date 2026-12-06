@@ -50,7 +50,7 @@ function cardFrame(c, attrs = "", cls = "") {
   // Small cards: the official art is cropped into the art window and name/cost/text stay in our own readable type.
   // Only the zoomed card ("big") shows the full official scan.
   const t = prettyText(c).html, full = /\bbig\b/.test(cls);
-  return `<button class="cf ${c.type === "Spell" ? "spell" : ""} ${cls}" style="--frame:${frameBg(c)}" ${attrs} aria-label="${esc(c.name)}">
+  return `<button class="cf ${c.type === "Spell" ? "spell" : ""} t-${(c.type || "").toLowerCase()} ${cls}" style="--frame:${frameBg(c)}" ${attrs} aria-label="${esc(c.name)}">
     <span class="fr"><span class="inr">
       <span class="art" style="${artBg(c)}">${glyph(c)}<span class="ini">${ini(c)}</span>${full ? "" : scan(c, "crop")}</span>
       <span class="nb">${esc(shortName(c))}</span>
@@ -222,7 +222,7 @@ function hudHtml(p, isMe) {
     : `<span class="cardback" title="Karty w ręce bota">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span><b>${p.hand.length}</b>
        <span>Talia <b>${p.library.length}</b></span>${p.championZone ? `<button class="chip" data-champview="1">Bohater: ${esc(shortName(p.championZone))}</button>` : ""}`;
   return `<div class="hud ${isMe ? "me" : "bot"} ${G.active === pi && G.phase !== "over" ? "active" : ""}">
-    <button class="avatar" style="${artBg(leg)}; border:none; padding:0" data-legend="${pi}" aria-label="Legenda ${esc(leg.name)}">${glyph(leg)}<span>${ini(leg)}</span>${scan(leg, "crop")}</button>
+    <span class="avwrap"><button class="avatar" style="${artBg(leg)}; border:none; padding:0" data-legend="${pi}" aria-label="Legenda ${esc(leg.name)}">${glyph(leg)}<span>${ini(leg)}</span>${scan(leg, "crop")}</button></span>
     <div style="min-width:0"><div class="nm">${isMe ? "Ty" : "Bot"}<small>${esc(shortName(leg))}</small></div><div class="track" aria-label="${p.points} z ${RB.VICTORY_SCORE} punktów">${track}</div></div>
     <div class="bigpts">${p.points}<small>/ ${RB.VICTORY_SCORE} PKT</small></div>
     <div class="hudrow">${extra}${gearChips(p, isMe)}</div>

@@ -16,7 +16,8 @@ import base64
 art = root / "data" / "art"
 art_css = ":root:not(#_){" + "".join(
     f"--img-{f.stem}:url(data:image/webp;base64,{base64.b64encode(f.read_bytes()).decode()});" for f in sorted(art.glob("*.webp"))) + "}"
-head = f"""<title>Symulator Riftbound</title>
+head = f"""<meta charset="utf-8">
+<title>Symulator Riftbound</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="{fonts}">

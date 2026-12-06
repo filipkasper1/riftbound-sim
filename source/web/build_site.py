@@ -7,7 +7,7 @@ site.mkdir(exist_ok=True)
 subprocess.run([sys.executable, str(here / "build.py")], check=True)
 page = (here / "riftbound.html").read_text()
 title_end = page.index("</title>") + len("</title>")
-head = page[:title_end]
+head = page[:title_end].replace("<meta charset=\"utf-8\">\n", "")
 rest = page[title_end:]
 doc = f"""<!doctype html>
 <html lang="pl">

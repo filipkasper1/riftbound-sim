@@ -166,3 +166,66 @@ h1, h2, h3, .panel h2, .sheet h3, .mtile b, .hud .nm, .eyebrow, .back, button.pr
 .logbox .turn, .arena details summary, .a-log summary, .pile b, .bigpts, .seg button b { font-family: var(--rb-title) !important; font-weight: 700 !important; }
 h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btns .pass { letter-spacing: .03em; }
 .tagline { font-family: var(--rb-text); font-style: italic; }
+
+/* ================= Round 2 artwork: hextech card frames, portrait rings, point gems, crests ================= */
+/* Card frames: one generated frame per type (unit / spell / gear); our own text sits in the frame's banner, plaque and parchment box.
+   Positions are fractions measured on the frame images (art window 3–51%, name banner 52–59%, type plaque 60–64%, parchment 65.5–92%). */
+.cf .fr { background: none; padding: 0; border-radius: calc(var(--w) * .05); }
+.cf .fr::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: var(--img-cf-unit) 0 0 / 100% 100% no-repeat; }
+.cf.t-spell .fr::after { background-image: var(--img-cf-spell); }
+.cf.t-gear .fr::after { background-image: var(--img-cf-gear); }
+.cf .inr { position: absolute; inset: 1.5% 1.5%; display: block; background: #0b1622; border-radius: calc(var(--w) * .05); overflow: hidden; }
+.cf .art { position: absolute; left: 0; right: 0; top: 0; height: 53%; }
+.cf.spell .art { clip-path: none; }
+.cf .nb { position: absolute; z-index: 3; left: 6%; right: 6%; top: 51.6%; height: 7%; margin: 0; padding: 0 2%; background: none; border: 0; border-radius: 0;
+  display: flex; align-items: center; justify-content: center; text-align: center; color: #f6ead0; font-size: calc(var(--w) * .078); line-height: 1.05;
+  text-shadow: 0 1px 2px #000, 0 0 6px rgba(0,0,0,.6); -webkit-line-clamp: unset; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cf.t-unit .nb { right: 19%; }
+.cf .ty { position: absolute; z-index: 3; left: 22%; right: 22%; top: 59.6%; height: 4.4%; padding: 0; display: grid; place-items: center;
+  font-size: calc(var(--w) * .05); color: #bfe9f2; letter-spacing: .08em; line-height: 1; white-space: nowrap; overflow: hidden; }
+.cf .tx { position: absolute; z-index: 3; left: 6.5%; right: 6.5%; top: 66.5%; bottom: 9%; margin: 0; padding: 0; background: none; border-radius: 0;
+  color: #2a2116; font-size: calc(var(--w) * .074); line-height: 1.17; overflow: hidden; }
+.cf .tx .clamp { -webkit-line-clamp: var(--lines, 4); }
+.cf .champ { top: 39%; right: auto; left: 6%; z-index: 4; }
+/* Cost sits in the frame's top-left ring, might in the unit frame's shield. */
+.cf .cost { left: calc(var(--w) * .022); top: calc(var(--w) * .033); }
+.cf .cost .e { width: calc(var(--w) * .165); height: calc(var(--w) * .165); font-size: calc(var(--w) * .105); box-shadow: none; }
+.cf .mt { left: 82%; top: 45.6%; right: auto; bottom: auto; width: 14.2%; height: 12.4%; background: none; filter: none; box-shadow: none; }
+.cf .mt span { width: 92%; height: 92%; font-size: calc(var(--w) * .1); clip-path: polygon(50% 0, 100% 12%, 100% 55%, 50% 100%, 0 55%, 0 12%);
+  background: radial-gradient(circle at 40% 30%, #a3352a, #3a0d09); color: #fff; text-shadow: 0 1px 2px #000; }
+.cf.ok .fr { box-shadow: 0 0 0 2px var(--glow-ok), 0 0 18px var(--glow-ok); }
+
+/* Player portraits sit inside the hextech ring; the player's colour becomes a soft glow. */
+.avwrap { position: relative; display: inline-grid; place-items: center; width: 50px; height: 50px; margin: 4px; }
+.avwrap .avatar { box-shadow: 0 0 14px var(--side); width: 100%; height: 100%; }
+.avwrap::after { content: ""; position: absolute; inset: -22% -22% -26%; pointer-events: none; z-index: 2; background: var(--img-ring) center / contain no-repeat;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+.L-compact .avwrap { width: 36px; height: 36px; }
+
+/* Victory points: hexagonal gems, unlit and lit. */
+.track { gap: 2px; }
+.track i { width: 13px; height: 15px; transform: none; border: 0; border-radius: 0; background: var(--img-gem-off) center / contain no-repeat; box-shadow: none; }
+.track i.on { background-image: var(--img-gem-on); filter: drop-shadow(0 0 4px rgba(10,200,185,.7)); box-shadow: none; }
+@keyframes gemPop { 0% { transform: scale(2.2); filter: brightness(2.5); } 100% { transform: scale(1); } }
+
+/* Turn banner on the hextech plaque. */
+.banner div { background: var(--img-button) center / 100% 100% no-repeat; box-shadow: none; color: #f6ead0; text-shadow: 0 2px 4px #000; padding: 14px 70px; border: 0; }
+.banner.bot div { background: var(--img-lose) center / 100% 100% no-repeat; box-shadow: none; padding: 26px 90px 30px; }
+
+/* End-of-game crests. */
+.over h2 { display: grid; place-items: center; width: min(460px, 92%); aspect-ratio: 900 / 336; background: var(--img-win) center / contain no-repeat;
+  -webkit-background-clip: border-box; background-clip: border-box; color: #f6ead0; -webkit-text-fill-color: #f6ead0; text-shadow: 0 2px 6px #000; font-size: clamp(1.3rem, 5vw, 1.9rem); padding-top: 4%; }
+.over.lose h2 { background: var(--img-lose) center / contain no-repeat; -webkit-background-clip: border-box; background-clip: border-box; }
+.cf .nb { display: block; line-height: calc(var(--w) * .099); }
+.track i, .hud .track i { background: var(--img-gem-off) center / contain no-repeat !important; border: 0 !important; box-shadow: none !important; transform: none; }
+.track i.on, .hud .track i.on { background-image: var(--img-gem-on) !important; }
+/* The framed hextech board needs to be seen whole: stretch it on wide screens; phones (tall arena) use the plain leather mat. */
+.arena { background: var(--img-table) center / 100% 100% no-repeat, var(--arena-lo); }
+@media (max-width: 760px) { .arena { background: radial-gradient(70% 60% at 50% 50%, rgba(5,8,14,.35), transparent 75%), var(--img-mat) center / cover no-repeat, var(--arena-lo); } }
+/* Keep text readable over the ornate board: solid-ish plates behind the log and zones. */
+.a-log, .arena details { background: rgba(7, 11, 19, .82); border: 1px solid rgba(200,170,110,.25); border-radius: 6px; padding: 4px 6px; }
+.zone { background: linear-gradient(180deg, rgba(5,9,16,.62), rgba(5,9,16,.45)); }
+.bf { background: linear-gradient(180deg, rgba(5,9,16,.6), rgba(5,9,16,.42)); }
+.btns button.primary, .sheet .btns button.primary { background: transparent; border: 1px solid transparent; box-shadow: none; filter: drop-shadow(0 3px 6px rgba(0,0,0,.5));
+  border-image: var(--img-button) 50% 15% fill / 50% 1.4em stretch; color: #f6e2a6; text-shadow: 0 1px 2px #000; padding-left: 1.6em; padding-right: 1.6em; border-radius: 0; }
+.over h2 { font-size: clamp(1.4rem, 6vw, 2.1rem); }
