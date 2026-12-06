@@ -324,13 +324,16 @@ const RB = (() => {
       return c.filter((card) => (timing === "main" || (card.type === "Spell" && ["action", "reaction"].includes(profile(card).timing)))
         && this.canPay(p, card));
     }
-    playCard(p, card, target = null, accel = false) {
+    // Where a unit may be played: your base, or a battlefield you control.
+    deployLocs(p) { return [BASE, ...this.battlefields.filter((b) => b.controller === p.idx).map((b) => b.idx)]; }
+    playCard(p, card, target = null, accel = false, loc = BASE) {
       this.pay(p, card, accel);
       if (card === p.championZone) p.championZone = null; else p.hand.splice(p.hand.indexOf(card), 1);
       const prof = profile(card);
       if (card.type === "Unit") {
-        const u = this.spawn(p.idx, card, BASE, !accel && !prof.enterReady);
-        this.log(`${this.pname(p)} zagrywa ${card.name} (${u.might})${accel ? ", przyspieszona" : ""}`, "play", { card, p: p.idx });
+        const at = this.deployLocs(p).includes(loc) ? loc : BASE;
+        const u = this.spawn(p.idx, card, at, !accel && !prof.enterReady);
+        this.log(`${this.pname(p)} zagrywa ${card.name} (${u.might})${at !== BASE ? " na " + this.battlefields[at].card.name : ""}${accel ? ", przyspieszona" : ""}`, "play", { card, p: p.idx, loc: at });
         this.resolve(p, prof.effects, "play", target, u);
       } else if (card.type === "Gear") {
         if (prof.equip) {
@@ -584,10 +587,15 @@ const RB = (() => {
         const opts = g.playable(p).map((c) => [...this.value(g, p, c), c]).filter((o) => o[0] > 0);
         if (!opts.length) break;
         const [, t, c] = maxBy(opts, (o) => o[0]);
-        g.playCard(p, c, t, c.type === "Unit" && profile(c).accelerate && g.canPay(p, c, true));
+        g.playCard(p, c, t, c.type === "Unit" && profile(c).accelerate && g.canPay(p, c, true), c.type === "Unit" ? this.deployAt(g, p) : BASE);
         yield null;
       }
       yield* this.planMoves(g, p);
+    }
+    // Guard a battlefield we hold but nobody defends; otherwise keep the unit in base to attack later.
+    deployAt(g, p) {
+      const bare = g.deployLocs(p).filter((l) => l !== BASE && !g.unitsAt(l).some((u) => u.owner === p.idx));
+      return bare.length ? bare[0] : BASE;
     }
     *planMoves(g, p) {
       const me = p.idx, op = g.opp(me);

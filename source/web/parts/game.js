@@ -157,16 +157,16 @@ function targetCandidates(card, loc = null) {
   if (!kind) return [];
   return G.units.filter((u) => (kind === "enemy" ? u.owner !== ME : u.owner === ME) && (loc === null || u.loc === loc));
 }
-function beginPlay(card, accel) {
+function beginPlay(card, accel, loc = RB.BASE) {
   closeSheet();
   const inSd = ui.mode === "showdown";
   const cands = targetCandidates(card, inSd ? ui.sdLoc : null);
-  if (cands.length) { ui.pending = { card, accel, cands, back: ui.mode }; ui.mode = "target"; render(); return; }
-  finishPlay(card, null, accel, inSd);
+  if (cands.length) { ui.pending = { card, accel, cands, back: ui.mode, loc }; ui.mode = "target"; render(); return; }
+  finishPlay(card, null, accel, inSd, loc);
 }
-function finishPlay(card, target, accel, inSd) {
+function finishPlay(card, target, accel, inSd, loc = RB.BASE) {
   if (inSd) { ui.sdRes([card, target]); render(); return; }
-  act(() => G.playCard(G.players[ME], card, target, accel));
+  act(() => G.playCard(G.players[ME], card, target, accel, loc));
 }
 
 const ICON = {
@@ -380,8 +380,13 @@ function cardSheet(card, { fromHand = false, unit = null } = {}) {
     const myMain = ui.mode === "main" && G.active === ME && !ui.busy;
     const ok = sd ? G.playable(me, "showdown").includes(card) : myMain && G.playable(me).includes(card);
     if (ok) {
-      actions += `<button class="primary" data-play="0">Zagraj</button>`;
-      if (!sd && card.type === "Unit" && prof.accelerate && G.canPay(me, card, true)) actions += `<button data-play="1">Zagraj z przyspieszeniem</button>`;
+      // Units go to your base or to a battlefield you control.
+      const locs = !sd && card.type === "Unit" ? G.deployLocs(me) : [RB.BASE];
+      const where = (l) => locs.length < 2 ? "" : l === RB.BASE ? " do bazy" : ` na ${esc(G.battlefields[l].card.name)}`;
+      for (const l of locs) {
+        actions += `<button class="${l === RB.BASE ? "primary" : ""}" data-play="0" data-loc="${l}">Zagraj${where(l)}</button>`;
+        if (!sd && card.type === "Unit" && prof.accelerate && G.canPay(me, card, true)) actions += `<button data-play="1" data-loc="${l}">Zagraj${where(l)} z przyspieszeniem</button>`;
+      }
     } else if (sd) info = "W starciu możesz zagrać tylko czary z Action lub Reaction, na które masz runy.";
     else if (!myMain) info = "Karty zagrywasz w swojej fazie głównej.";
     else info = `Za mało run: potrzeba ${card.energy} Energii${card.power ? ` i ${card.power} Mocy (${card.domains.map((d) => DOMPL[d]).join("/")})` : ""}.`;
@@ -403,10 +408,8 @@ function openMulligan() {
 }
 
 function openGameMenu() {
-  const lay = LAYOUTS.map((l) => `<button class="${SET.layout === l.id ? "primary" : ""}" data-layout="${l.id}">${l.name}</button>`).join("");
   openSheet(`<h3>Menu gry</h3>
     <div class="btns"><button class="primary" data-act="close">Wróć do gry</button></div>
-    <div class="note">Układ stołu</div><div class="btns">${lay}</div>
     <div class="note">Tura ${G.turn} · Ty ${G.players[ME].points} : ${G.players[BOTI].points} Bot · bot: ${DIFFPL[G.players[BOTI].agent.constructor.name] || ""}</div>
     <div class="btns"><button data-act="showlog">Dziennik partii</button><button data-go="rules">Jak grać</button></div>
     <div class="btns"><button data-act="tomenu">Menu główne</button>${G.phase !== "over" ? '<button data-act="concede" style="color:#ff9b8c">Poddaj się</button>' : ""}</div>`);
@@ -434,7 +437,7 @@ document.addEventListener("click", (e) => {
       case "clearsel": ui.sel.clear(); render(); break;
       case "pass": if (ui.sdRes) ui.sdRes(null); render(); break;
       case "canceltarget": ui.mode = ui.pending.back; ui.pending = null; render(); break;
-      case "notarget": { const p = ui.pending; ui.mode = p.back; ui.pending = null; finishPlay(p.card, null, p.accel, p.back === "showdown"); break; }
+      case "notarget": { const p = ui.pending; ui.mode = p.back; ui.pending = null; finishPlay(p.card, null, p.accel, p.back === "showdown", p.loc); break; }
       case "mullok": { const me = G.players[ME]; const back = [...ui.mullPick].map((i) => me.hand[i]); closeSheet(); ui.mode = "busy"; const r = ui.mullRes; ui.mullRes = null; r(back); break; }
       case "newgame": closeSheet(); G = null; go("setup"); break;
       case "gamemenu": openGameMenu(); break;
@@ -446,7 +449,7 @@ document.addEventListener("click", (e) => {
   }
   if (!G) return;
   if (d.mull !== undefined) { const i = +d.mull; if (ui.mullPick.has(i)) ui.mullPick.delete(i); else if (ui.mullPick.size < RB.MULLIGAN_MAX) ui.mullPick.add(i); openMulligan(); return; }
-  if (d.play !== undefined) { const c = $("sheet")._card; if (c) beginPlay(c, d.play === "1"); return; }
+  if (d.play !== undefined) { const c = $("sheet")._card; if (c) beginPlay(c, d.play === "1", d.loc !== undefined ? +d.loc : RB.BASE); return; }
   if (ui.mode === "target" && !d.unit) return;
   if (d.hand !== undefined) { cardSheet(G.players[ME].hand[+d.hand], { fromHand: true }); return; }
   if (d.champ) { cardSheet(G.players[ME].championZone, { fromHand: true }); return; }
@@ -466,7 +469,7 @@ document.addEventListener("click", (e) => {
     if (ui.mode === "target") {
       if (!ui.pending.cands.includes(u)) return;
       const p = ui.pending; ui.mode = p.back; ui.pending = null;
-      finishPlay(p.card, u, p.accel, p.back === "showdown");
+      finishPlay(p.card, u, p.accel, p.back === "showdown", p.loc);
       return;
     }
     if (ui.mode === "main" && G.active === ME && !ui.busy && u.owner === ME && !u.exhausted) {
@@ -504,6 +507,9 @@ function dropTarget(x, y) {
       const u = unitById(uEl.dataset.unit);
       if (u && targetCandidates(drag.card, ui.mode === "showdown" ? ui.sdLoc : null).includes(u)) return { kind: "target", unit: u, el: uEl };
     }
+    // A unit dropped on a battlefield you control is played there.
+    const z = drag.card.type === "Unit" && ui.mode !== "showdown" ? el.closest("[data-drop]") : null;
+    if (z && +z.dataset.drop !== RB.BASE && G.deployLocs(G.players[ME]).includes(+z.dataset.drop)) return { kind: "play", loc: +z.dataset.drop, el: z.closest(".bf") || z };
     const ar = el.closest(".arena");
     if (ar && !el.closest(".a-hand")) return { kind: "play", el: ar };
     return null;
@@ -563,7 +569,7 @@ addEventListener("pointerup", (e) => {
     const ok = sd ? G.playable(me, "showdown").includes(card) : ui.mode === "main" && G.playable(me).includes(card);
     if (!ok) { note(sd ? `${card.name}: w starciu tylko Action i Reaction, na które masz runy.` : `${card.name}: za mało run.`); return; }
     if (t.kind === "target") finishPlay(card, t.unit, false, sd);
-    else beginPlay(card, false);
+    else beginPlay(card, false, t.loc ?? RB.BASE);
     return;
   }
   ui.sel.clear();

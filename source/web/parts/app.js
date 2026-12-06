@@ -17,7 +17,7 @@ let G = null, playDecks = null, simDone = false;
 // ------------------------------------------------------------------ screens
 const TITLES = { setup: "Nowa partia", builder: "Kreator talii", sim: "Bot kontra bot", settings: "Ustawienia", rules: "Jak grać", data: "Dane kart" };
 const SET = {
-  layout: store.get("rb-layout") || "classic",
+  layout: "panorama",  // the only table layout (user decision 2026-12-06)
   diff: store.get("rb-diff") || "medium",
   drag: store.get("rb-drag") !== "0",
 };
@@ -43,10 +43,7 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-go
 
 // ------------------------------------------------------------------ layouts (three table proposals)
 const LAYOUTS = [
-  { id: "classic", name: "Klasyczny", desc: "Jedna kolumna: bot na górze, pola bitew w środku, ty i ręka na dole. Pewny wybór na telefon w pionie." },
   { id: "panorama", name: "Panorama", desc: "Panel boczny z graczami, dużymi runami i dziennikiem; stół obok. Dla tabletu, komputera i telefonu w poziomie." },
-  { id: "mat", name: "Mata", desc: "Jak oficjalna mata Riftbound: tor punktów 1–8, pole bitwy, legenda i bohater, baza z talią, runy z talią run i odrzucone. Mata bota jest odbita nad twoją." },
-  { id: "compact", name: "Kompaktowy", desc: "Cała plansza na jednym ekranie telefonu: wąskie paski graczy, ręka w wachlarzu przyklejona do dołu." },
 ];
 function setLayout(id) {
   SET.layout = id; store.set("rb-layout", id);
@@ -69,6 +66,7 @@ function layoutThumb(id) {
   return `<svg viewBox="0 0 60 90" aria-hidden="true"><rect width="60" height="90" rx="6" fill="#14161f"/>${g}</svg>`;
 }
 function renderLayoutPick() {
+  if (!$("layoutPick")) return;
   $("layoutPick").innerHTML = LAYOUTS.map((l) => `<button class="lay ${SET.layout === l.id ? "on" : ""}" role="radio" aria-checked="${SET.layout === l.id}" data-layout="${l.id}">
     ${layoutThumb(l.id)}<span><b>${l.name}</b><small>${l.desc}</small></span></button>`).join("");
 }
