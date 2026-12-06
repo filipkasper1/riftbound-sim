@@ -11,12 +11,17 @@ icons = json.loads((root / "data" / "rb_icons.json").read_text())  # official Ri
 icon_css = ".ri{display:inline-block;vertical-align:-.15em;background:center/contain no-repeat}" + "".join(
     f".ri-{k.replace('_rune', '')}{'.rr' if k.endswith('_rune') else ''}{{background-image:url({v})}}" if k.endswith('_rune') else f".ri-{k}{{background-image:url({v})}}"
     for k, v in icons.items())
+# generated artwork (design/prompty-chatgpt.md), embedded as CSS custom properties
+import base64
+art = root / "data" / "art"
+art_css = ":root:not(#_){" + "".join(
+    f"--img-{f.stem}:url(data:image/webp;base64,{base64.b64encode(f.read_bytes()).decode()});" for f in sorted(art.glob("*.webp"))) + "}"
 head = f"""<title>Symulator Riftbound</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="{fonts}">
 <style>
-{read("base.css")}{read("game.css")}{read("ui.css")}{read("theme.css")}{icon_css}</style>
+{read("base.css")}{read("game.css")}{read("ui.css")}{art_css}{read("theme.css")}{icon_css}</style>
 """
 js = read("app.js") + read("game.js") + read("builder.js") + read("data.js")
 js = js.replace("__POOL__", json.dumps(pool, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))

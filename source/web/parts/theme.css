@@ -115,3 +115,34 @@ label, .flabel { color: var(--muted); letter-spacing: .02em; }
 .mtile .mi-ic { transform: none; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); width: 44px; height: 44px; margin: 0; box-shadow: none; }
 .menuhero { padding-top: 190px; }
 .mtile b { line-height: 1.15; }
+
+/* ================= Artwork (data/art/*.webp, embedded by build.py as --img-*) ================= */
+.menuhero { background: linear-gradient(180deg, rgba(7,11,19,.05) 0%, rgba(7,11,19,.35) 45%, rgba(7,11,19,.9) 100%), var(--img-menu) 70% 30% / cover no-repeat, #0a111c; }
+.menuhero::after { display: none; }
+.menuhero .logo { filter: drop-shadow(0 2px 6px rgba(0,0,0,.85)); }
+.menuhero .tagline { text-shadow: 0 1px 4px #000; }
+.menuhero .tagline::after, .panel > h2::after, .sheet h3::after { content: ""; display: block; height: 16px; margin: 6px auto 0; width: min(300px, 85%);
+  background: var(--img-divider) center / contain no-repeat; }
+.panel > h2::after { margin: 4px 0 0; width: min(260px, 70%); background-position: left center; height: 12px; }
+
+.arena { background: radial-gradient(70% 60% at 50% 50%, rgba(5,8,14,.35), transparent 75%), var(--img-table) center / cover no-repeat, var(--arena-lo); }
+.arena::before { opacity: .45; }
+
+/* Panels: generated brass filigree frame as a 9-slice border image. */
+.panel { border: 0; background: linear-gradient(180deg, #152033, #0f1724); }
+.panel::before { inset: -5px; border: 24px solid transparent; border-image: var(--img-frame) 84 / 24px stretch; background: none; }
+
+/* Battlefield cards get the generated slot frame. */
+.bfcard::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: var(--img-bfframe) center / 100% 100% no-repeat; }
+.bfcard { box-shadow: 0 6px 16px rgba(0,0,0,.6); }
+
+/* Card backs: deck piles and the bot's hand. */
+.pile i, .cardback i { background: var(--img-back) center / cover; border: 0; box-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.pile.rune i { background: var(--img-runeback) center / cover; }
+.cardback i { width: 13px; height: 18px; }
+.pile b { text-shadow: 0 0 4px #000, 0 0 8px #000, 0 1px 2px #000; }
+
+/* Main action buttons use the generated brass plate. */
+button.primary, .actionbar .btns .endturn, .actionbar .btns .pass { background: transparent; border: 1px solid transparent; box-shadow: none; filter: drop-shadow(0 3px 6px rgba(0,0,0,.5));
+  border-image: var(--img-button) 50% 15% fill / 50% 1.4em stretch; color: #f6e2a6; text-shadow: 0 1px 2px #000; padding-left: 1.6em; padding-right: 1.6em; }
+button.primary:hover, .actionbar .btns .endturn:hover, .actionbar .btns .pass:hover { filter: drop-shadow(0 3px 6px rgba(0,0,0,.5)) brightness(1.15); }
