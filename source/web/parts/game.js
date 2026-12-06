@@ -256,7 +256,8 @@ function render() {
     return `<div class="bf ${bf.controller === null ? "" : "c" + bf.controller} ${G.showdownLoc === bf.idx ? "sd" : ""}">
       ${G.showdownLoc === bf.idx ? '<span class="sdtag">STARCIE</span>' : ""}
       <div class="half top" data-drop="${bf.idx}">${here.filter((u) => u.owner === BOTI).map(U).join("")}${ghostsAt(bf.idx, BOTI)}</div>
-      ${bfCardHtml(bf.card, `data-bfcard="${bf.idx}"`, `<span class="ctl">${ctl === "niczyje" ? "Niczyje" : ctl === "twoje" ? "Twoje" : "Bota"}</span>`)}
+      <div class="bfstrip" data-bfcard="${bf.idx}" role="button" tabindex="0" aria-label="Pole bitwy ${esc(bf.card.name)}">${bfCardHtml(bf.card, 'tabindex="-1"')}
+        <span class="bfinfo"><b>${esc(bf.card.name)}</b><span class="ctl2 k-${ctl}">${ctl === "niczyje" ? "Niczyje" : ctl === "twoje" ? "Twoje" : "Bota"}</span><small>${prettyText(bf.card).html}</small></span></div>
       <div class="half" data-drop="${bf.idx}">${here.filter((u) => u.owner === ME).map(U).join("")}${ghostsAt(bf.idx, ME)}</div>
       ${sendBtn(bf.idx)}${clash}</div>`;
   };
