@@ -45,17 +45,19 @@ function costGems(c) {
 }
 const shortName = (c) => c.name.replace(/ - Starter$/, "");
 function cardFrame(c, attrs = "", cls = "") {
-  const t = prettyText(c).html;
+  // Small cards: the official art is cropped into the art window and name/cost/text stay in our own readable type.
+  // Only the zoomed card ("big") shows the full official scan.
+  const t = prettyText(c).html, full = /\bbig\b/.test(cls);
   return `<button class="cf ${c.type === "Spell" ? "spell" : ""} ${cls}" style="--frame:${frameBg(c)}" ${attrs} aria-label="${esc(c.name)}">
     <span class="fr"><span class="inr">
-      <span class="art" style="${artBg(c)}">${glyph(c)}<span class="ini">${ini(c)}</span></span>
+      <span class="art" style="${artBg(c)}">${glyph(c)}<span class="ini">${ini(c)}</span>${full ? "" : scan(c, "crop")}</span>
       <span class="nb">${esc(shortName(c))}</span>
       <span class="ty">${TYPEPL[c.type] || c.type}${c.signature ? " · sygn." : ""}</span>
       <span class="tx"><span class="clamp">${t || "&nbsp;"}</span></span>
     </span></span>
     ${["Battlefield", "Legend"].includes(c.type) ? "" : `<span class="cost">${costGems(c)}</span>`}
     ${c.type === "Unit" ? `<span class="mt"><span>${c.might}</span></span>` : ""}
-    ${c.isChampion ? '<span class="champ">BOHATER</span>' : ""}${scan(c, "scan")}</button>`;
+    ${c.isChampion ? '<span class="champ">BOHATER</span>' : ""}${full ? scan(c, "scan") : ""}</button>`;
 }
 
 // ------------------------------------------------------------------ play state

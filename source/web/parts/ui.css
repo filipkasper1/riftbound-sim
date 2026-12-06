@@ -249,3 +249,7 @@ body.ingame .wrap { padding-top: 8px; }
   .mat .m-bf .half { min-height: 30px; }
 }
 .bfs .bfcard { max-width: 340px; justify-self: center; width: calc(100% - 8px); }
+/* readability: cropped official art inside our frame; battlefields show only the card image */
+.cf .art { overflow: hidden; }
+.cf .art .crop { position: absolute; left: -8%; top: -6%; width: 116%; height: auto; z-index: 1; }
+.bfcard:has(.bfimg) .bft, .bfcard:has(.bfimg) .ctl { display: none; }
