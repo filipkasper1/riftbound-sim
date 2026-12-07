@@ -2,7 +2,7 @@
 
 Stan na 2026-12-07. Źródła: oficjalne Core Rules (wersja 2026-07-16, rozdziały 400–832) oraz nowe słowa kluczowe z Radiance (Deploy 830, Disarm 831, Show Off 832, według shonentcg.com). Osobnego oficjalnego dokumentu Q&A nie znalazłem. Rozstrzygnięcia z przykładów w zasadach są wpisane w komentarze w `web/engine.js`.
 
-Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **273 z 956**. Przed pakietem 1 było 223.
+Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **322 z 956**. Przed pakietem 1 było 223, po pakiecie 1: 273.
 
 ## Pakiet 1 (zrobione)
 
@@ -26,19 +26,30 @@ Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **273 z 956**. Przed 
 
 Wcześniej obsługiwane: Accelerate, Action/Reaction, Assault, Shield, Tank, Ganking (ruch z pola na pole, teraz także z Empowered i Level), Temporary, Deathknell, Equip, Empower/Empowered, obowiązkowe koszty dodatkowe, „play me to a battlefield”, „here”.
 
+## Pakiet 2 (zrobione)
+
+- **Wyzwalacze**: „When you play a spell/unit/card”, „When you play a card from face down”, „When I move”, „When I move to a battlefield”, „The first time I move each turn”, „When I conquer / hold / conquer or hold” (wcześniej działały tylko na polach bitwy), „When I become Empowered”, „When a friendly unit dies”, „When you play this” (ekwipunek).
+- **Opcjonalne koszty dodatkowe** („You may pay X as an additional cost to play me”) z efektami „if you paid”. Człowiek dostaje pytanie, a bot płaci, gdy go stać.
+- **Czasowe słowa kluczowe**: „Give a unit [Assault 2] / [Shield] / [Tank] / [Ganking] (this turn)”, także dla kilku jednostek, jednostek „here” i tagów („your Mechs”).
+- **Aury**: „Other friendly units have +1 Might here”, „Your Mechs have [Disarm]”.
+- **Zniżki**: „I cost N less”, także z Legion.
+- **Efekty złożone** („discard 1, then draw 1”, „ready me and give me +1 Might”) są czytane w całości. Wcześniej silnik brał tylko pierwszy pasujący kawałek.
+- **Nowe efekty**: nazwane żetony (liczba, „ready”, „here”, słowo kluczowe), „score 1 point”, „kill a gear”, „return a unit/spell/gear from your trash to your hand”, „deal N to up to two/three units”, „ready me”, „buff me”.
+- **Bot**: atakuje jednostkami z Ganking z pola na pole, jeśli pole zostaje obsadzone.
+
 ## Braki (kolejne pakiety)
 
 Liczba w nawiasie to liczba kart, którym ten fragment tekstu blokuje pełne pokrycie.
 
-1. **Ogólny system wyzwalaczy**: „When you…” (48), „When I…” (30), „When a…”, „The first time…”. Potrzebne są zdarzenia: zagranie karty, ruch, stun, obrażenia, śmierć, wygrana walka, Empower i dobieranie.
+1. **Rzadsze wyzwalacze**: stun, obrażenia, wygrana walka, „become ready/exhausted”, dobieranie, odrzucanie, wydanie XP, Beginning Phase.
 2. **Efekty z warunkiem**: „If you…” (41), „If it's…”, „While I'm…” (14), „if you've…”.
-3. **Koszty opcjonalne** „You may pay … as an additional cost” i efekty „if you paid” (część z 61 „you may”).
+3. **„You may pay X to Y”** wewnątrz wyzwalaczy i „if you do”. Wymaga pytania w trakcie rozpatrywania efektu.
 4. **Wybory**: „Choose a/an…” (56), „Choose one” (8), podział obrażeń, „up to N units”.
-5. **Ruch**: „move a unit/an enemy unit” na inne pole (17). Bot nie robi jeszcze ruchów Ganking.
+5. **Ruch**: „move a unit/an enemy unit” na inne pole (17).
 6. **Deploy** (15 kart, 830): ekwipunek na polu bitwy i pasywne efekty „units here have”.
 7. **Show Off** (6 kart, 832).
-8. **Modyfikacje kosztu**: „I cost N less” (12).
-9. **Aury**: „Other friendly units have…”, „Friendly units have…”, „Your Mechs have…” (15+).
+8. **Złożone modyfikacje kosztu**: „for each…”, „to a minimum of…”, zniżki dla innych kart.
+9. **Aury z warunkiem** („while I'm at a battlefield…”) i Vision nadane aurą.
 10. **Kontrczary i stos** (7): reakcje poza starciem.
 11. **Burn X i Add**: Burn nie jest opisany w zasadach 2026-07-16, a Add wymaga puli zasobów.
 12. **Pasywne zdolności legend i pól bitwy**: działają tylko ich zdolności {T}.

@@ -190,6 +190,10 @@ async function finishPlay(card, target, accel, inSd, loc = RB.BASE, extra = {}) 
   if (prof.repeat && extra.fromHidden == null && G.canRepeat(me, card, !!extra.flow)) {
     opts.repeat = await askYesNo(`Repeat: ${esc(card.name)}`, `Zapłacić dodatkowo ${costTxt(prof.repeat)}, żeby efekt zadziałał drugi raz?`, "Tak, powtórz", "Nie");
   }
+  // Optional additional cost ("You may pay … as an additional cost"): the "if you paid" effects need it.
+  if (prof.optCost && extra.fromHidden == null && !extra.flow && G.canOptCost(me, card)) {
+    opts.optCost = await askYesNo(`Dodatkowy koszt: ${esc(card.name)}`, `Zapłacić dodatkowo ${costTxt(prof.optCost)}? Wtedy zadziałają efekty „if you paid the additional cost”.`, "Tak, zapłać", "Nie");
+  }
   // Weaponmaster (rule 821): pick the Equipment to attach (cost: its Equip cost minus 1 Power).
   if (prof.weaponmaster && card.type === "Unit") {
     const ws = G.weaponOptions(me);
