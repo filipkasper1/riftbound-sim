@@ -12,12 +12,13 @@ const SFX = (() => {
     gear: [["gear"], 0.7], draw: [["draw"], 0.55], move: [["move"], 0.6], hit: [["hit", "hit-2"], 0.7], death: [["death"], 0.75], clash: [["clash"], 0.8],
     score: [["score"], 0.85], scoreBot: [["point"], 0.8], turnMe: [["turn"], 0.7], turnBot: [["turn"], 0.55, 0.82], rune: [["rune"], 0.45], buff: [["buff"], 0.65],
     stun: [["stun"], 0.7], win: [["win"], 0.9], lose: [["lose"], 0.9], error: [["error"], 0.6] };
+  const PACK_GAIN = { tavern: 0.7 }; // the cozy pack sits quieter than the others
   const bufs = {};
   const loadRec = () => { if (!ctx || !DATA[S.style]) return; for (const [n, url] of Object.entries(DATA[S.style])) { const k = S.style + "/" + n; if (bufs[k]) continue; bufs[k] = "loading";
     try { const bin = atob(url.slice(url.indexOf(",") + 1)), arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       ctx.decodeAudioData(arr.buffer, (b) => (bufs[k] = b), () => (bufs[k] = null)); } catch (e) { bufs[k] = null; } } };
   const playRec = (name) => { const r = REC[name]; if (!r || !DATA[S.style]) return false; const ks = r[0].map((n) => S.style + "/" + n).filter((k) => bufs[k] && bufs[k] !== "loading"); if (!ks.length) return false;
-    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = bufs[ks[Math.floor(Math.random() * ks.length)]]; src.playbackRate.value = r[2] || 1; g.gain.value = r[1];
+    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = bufs[ks[Math.floor(Math.random() * ks.length)]]; src.playbackRate.value = r[2] || 1; g.gain.value = r[1] * (PACK_GAIN[S.style] || 1);
     src.connect(g); g.connect(master); src.start(); return true; };
   const init = () => {
     if (ctx) { if (ctx.state === "suspended") ctx.resume(); return true; }
