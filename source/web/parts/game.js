@@ -211,7 +211,7 @@ function canMoveTo(u, dest) {
 // Where a card from hand can go: units to base or a battlefield you control; Deploy gear to any battlefield (rule 830).
 function playLocs(card, sd) {
   if (card.type === "Gear" && RB.profile(card).deploy) return G.battlefields.map((b) => b.idx);
-  return !sd && card.type === "Unit" ? G.deployLocs(G.players[ME]) : [RB.BASE];
+  return !sd && card.type === "Unit" ? G.deployLocs(G.players[ME], card) : [RB.BASE];
 }
 function targetCandidates(card, loc = null, kind = G.targetKind(card)) {
   if (!kind) return [];
@@ -821,7 +821,7 @@ function dropTarget(x, y) {
     }
     // A unit dropped on a battlefield you control is played there.
     const z = drag.card.type === "Unit" && ui.mode !== "showdown" ? el.closest("[data-drop]") : null;
-    if (z && +z.dataset.drop !== RB.BASE && G.deployLocs(G.players[ME]).includes(+z.dataset.drop)) return { kind: "play", loc: +z.dataset.drop, el: z.closest(".bf") || z };
+    if (z && +z.dataset.drop !== RB.BASE && G.deployLocs(G.players[ME], drag.card).includes(+z.dataset.drop)) return { kind: "play", loc: +z.dataset.drop, el: z.closest(".bf") || z };
     const ar = el.closest(".arena");
     if (ar && !el.closest(".a-hand")) return { kind: "play", el: ar };
     return null;

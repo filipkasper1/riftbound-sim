@@ -2,7 +2,7 @@
 
 Stan na 2026-12-07. Źródła: oficjalne Core Rules (wersja 2026-07-16, rozdziały 400–832) oraz nowe słowa kluczowe z Radiance (Deploy 830, Disarm 831, Show Off 832, według shonentcg.com). Osobnego oficjalnego dokumentu Q&A nie znalazłem. Rozstrzygnięcia z przykładów w zasadach są wpisane w komentarze w `web/engine.js`.
 
-Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **374 z 941** (licząc karty niezbanowane). Przed pakietem 1 było 223, po kolejnych pakietach: 273, 322, 331, 339, 353.
+Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **403 z 941** (licząc karty niezbanowane). Przed pakietem 1 było 223, po kolejnych pakietach: 273, 322, 331, 339, 353, 374.
 
 ## Pakiet 1 (zrobione)
 
@@ -74,6 +74,13 @@ Silnik jest teraz asynchroniczny i może w trakcie efektu zatrzymać się i zapy
 - **Show Off** (832): przy zagraniu możesz pokazać pasującą kartę z ręki. Wtedy działają „if you showed off” i „I enter ready if you showed off”.
 - Drobne: Legion w zdolnościach aktywowanych, „This enters exhausted” dla ekwipunku.
 
+## Pakiet 8 (zrobione): legendy, pola bitwy, żetony Gold
+
+- **Wyzwalacze legend i pól bitwy**: zdolności „When you …” legendy i kontrolowanych pól bitwy działają (wcześniej tylko {T}). Nowe wyzwalacze: „At the start of your Beginning Phase”, „At the end of your turn”, „When I win a combat”, „When you win a combat (here)”.
+- **Żetony Gold** („play a Gold gear token exhausted”, także dla przeciwnika): ekwipunek „Kill this, {T}: [Reaction] — [Add] {Rainbow}”. Płaci sam, gdy brakuje run.
+- **Zagranie na otwarte pole / pole wroga** („You may play me to an open / occupied enemy battlefield”): jednostka od razu zdobywa pole albo zaczyna walkę. Bot też z tego korzysta.
+- **„If …, deal N (to it) instead”**, „Ready N runes”, „-N Might, to a minimum of N”, „Its controller draws N”, „Use this ability only while I'm at a battlefield”.
+
 ## Braki (kolejne pakiety)
 
 Liczba w nawiasie to liczba kart, którym ten fragment tekstu blokuje pełne pokrycie.
@@ -88,5 +95,5 @@ Liczba w nawiasie to liczba kart, którym ten fragment tekstu blokuje pełne pok
 9. **Aury z warunkiem** („while I'm at a battlefield…”) i Vision nadane aurą.
 10. **Rzadkie kontry**: Riposte, Repulse, Rebuttal (przejęcie czaru), Mel (zdolności nie do skontrowania).
 11. **Add z kosztem zmiennym** („Pay any amount of Energy to Add …”), Add opóźnione („at the start of your next Main Phase”).
-12. **Pasywne zdolności legend i pól bitwy**: działają tylko ich zdolności {T}.
+12. **Statyczne zdolności legend i pól bitwy** (zmiany kosztów, limity, „units here have …”). Wyzwalacze już działają.
 13. Drobne: „Give a unit [Assault N]” w czarach, „Look at / reveal”, „Banish”, „Recycle”, tokeny z nazwą (Mech, Sand Soldier), odwracanie Empowered.

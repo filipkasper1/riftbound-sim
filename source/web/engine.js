@@ -104,12 +104,17 @@ const RB = (() => {
     // [Add] (rule 160s): Energy / Power into your rune pool. {Rainbow} = Power of any domain.
     [/^add ((?:\d+ energy|\{\w+\}|\s)+)$/, (m) => ["add", costOf(m[1]).energy, { power: (m[1].match(/\{\w+\}/g) || []).map((x) => x === "{rainbow}" ? null : x[1].toUpperCase() + x.slice(2, -1)) }]],
     // [Burn N]: the top N cards of a Main Deck go to the trash (burning out if it runs empty, rule 431).
+    [new RegExp(`^(?:give )?(?:a|an|target) (?:enemy )?unit(?: at a battlefield)? -(\\d+) might this turn, to a minimum of (\\d+) might$`), (m) => ["debuff", +m[1], { min: +m[2] }]],
+    // Gold: a gear token "Kill this, {T}: [Reaction] — [Add] {Rainbow}".
+    [new RegExp(`^(its controller plays|play) ${NUMW} (ready )?gold gear tokens?( exhausted)?$`), (m) => ["gold", n(m[2]), { ready: !m[4], who: m[1] === "play" ? "self" : "opp" }]],
+    [new RegExp(`^ready (?:up to )?${NUMW} (?:friendly |of your )?runes$`), (m) => ["ready_runes", n(m[1])]],
+    [new RegExp(`^its controller draws ${NUM}$`), (m) => ["opp_draw", n(m[1])]],
     [/^burn (\d+)$/, (m) => ["burn", +m[1], { who: "self" }]],
     [/^(an opponent|a player) burns (\d+)$/, (m) => ["burn", +m[2], { who: m[1] === "a player" ? "choose" : "opp" }]],
     [/^counter (?:a|an) (enemy )?spell( or ability)?(.*)$/, (m) => { const f = readCounter(m[3]); return f ? ["counter", 0, { ability: !!m[2], ...f }] : ["?", 0]; }],
     [/^return it to its owner's hand instead of putting it in their trash$/, () => ["counter_hand", 0]],
     [/^its controller can't play spells this turn$/, () => ["silence", 0]],
-    [/^give (me|a unit|a friendly unit|another friendly unit|target unit|your units|your other units|friendly units|other friendly units|two friendly units|up to two units|it|your (\w+?)s) (.+?)(?: this turn)?$/,
+    [/^give (me|a unit|a friendly unit|another friendly unit|target unit|your units|your other units|friendly units|other friendly units|two friendly units|up to two units|it|your (\w+?)s) (?!-)(.+?)(?: this turn)?$/,
       (m) => { const gr = readGrant(m[3]); return gr ? ["grant", gr.might, { who: m[2] ? "tag" : GRANT_WHO[m[1]], tag: m[2] || null, kws: gr.kws }] : ["?", 0]; }],
     [new RegExp(`^play ${NUMW} (ready )?(\\d+) might ([a-z' ]*?)unit tokens?(?: with #kw([a-z]+)(\\d*))?(?: (?:in|to) your base| there)?$`),
       (m) => ["token", +m[3], { count: n(m[1]), ready: !!m[2], tname: m[4].trim(), tkw: m[5] || null, tkwn: m[6] ? +m[6] : 0 }]],
@@ -153,7 +158,9 @@ const RB = (() => {
     ["moveto", /^when i move to a battlefield,?/], ["firstmove", /^the first time i move each turn,?/], ["move", /^when i move(?: from a battlefield| from a location)?,?/],
     ["empowered", /^when i become empowered,?/], ["allydies", /^when (?:a|another) friendly unit dies,?/],
     ["cast_spell", /^when you play a spell,?/], ["cast_unit", /^when you play (?:a|another) unit,?/], ["cast_card", /^when you play (?:a|another) card,?/],
-    ["cast_hidden", /^when you play a card from (?:face down|hidden),?/]];
+    ["cast_hidden", /^when you play a card from (?:face down|hidden),?/],
+    ["beginning", /^at the start of your beginning phase,?/], ["endturn", /^at the end of your turn,?/],
+    ["iwin", /^when i win a combat,?/], ["youwin", /^when you win a combat( here)?,?/]];
   // Status bonuses of a "[Empowered][>]" or "[Level N][>]" line: +N Might and keywords. Returns the text it could not read.
   function readBonus(x, into) {
     x = x.replace(/\([^)]*\)/g, " ").toLowerCase().replace(/[\[\]]/g, " ");
@@ -196,6 +203,7 @@ const RB = (() => {
     if (/^it's not your turn$/.test(x)) return { k: "notmyturn" };
     if (/^it's your turn$/.test(x)) return { k: "myturn" };
     if (/^i'm buffed$/.test(x)) return { k: "buffed" };
+    if (/^i'm empowered$/.test(x)) return { k: "empowered" };
     if (/^you showed off(?: an? \w+)?$/.test(x)) return { k: "shown" };
     if (/^i'm at a battlefield$/.test(x)) return { k: "atbf" };
     if (/^there's a stunned enemy unit$/.test(x)) return { k: "stunnedenemy" };
@@ -349,6 +357,7 @@ const RB = (() => {
         continue;
       }
       // "Spend this Energy only during showdowns" / "Use only to play spells": limits on what the added resources pay for.
+      if (lastAb && /^use this ability only while /.test(s) && readCond(s.replace(/^use this ability only while /, ""))) { lastAb.cond = readCond(s.replace(/^use this ability only while /, "")); continue; }
       if (lastAb && /^(?:spend this (?:energy|power) only|use only) /.test(s) && lastAb.effects.some((e) => e.kind === "add")) {
         const only = [];
         if (/showdowns/.test(s)) only.push("showdown");
@@ -361,6 +370,21 @@ const RB = (() => {
       }
       lastAb = null;
       if (s === "this can't be countered") { p.uncounterable = true; continue; }
+      // "You may play me to an open battlefield" (nobody controls it) / "to an occupied enemy battlefield" (starts a combat).
+      if (s === "you may play me to an open battlefield") { p.playOpen = true; continue; }
+      if (s === "you may play me to an occupied enemy battlefield") { p.playEnemy = true; continue; }
+      // "Use this ability only while I'm at a battlefield" / "Use my abilities only while ..."
+      let um;
+      if ((um = s.match(/^use (?:this ability|my abilities) only while (.+)$/)) && readCond(um[1]) && p.abilities.length) {
+        const c = readCond(um[1]);
+        if (/my abilities/.test(s)) p.abilities.forEach((a) => (a.cond = c)); else p.abilities[p.abilities.length - 1].cond = c;
+        continue;
+      }
+      // "If <condition>, deal N (to it) instead": a bigger amount for the damage just before.
+      if ((um = s.match(/^if (.+?), deal (\d+)(?: to it)? instead$/)) && readCond(um[1])) {
+        const last = [...p.effects].reverse().find((e) => e.kind === "damage");
+        if (last) { last.alt = { cond: readCond(um[1]), amount: +um[2] }; continue; }
+      }
       if (s === "this enters exhausted") { p.entersExhausted = true; continue; }
       if (/\bexhaust\s*:/.test(s)) { p.unsupported.push(s); continue; }
       // "... you may pay X. If you do, Y": the second sentence belongs to the first one's trigger.
@@ -654,7 +678,7 @@ const RB = (() => {
       const out = [];
       for (const a of this.abilitiesOf(p)) {
         const ab = a.ab;
-        if (!ab.exhaust || ab.sacrifice || ab.energy || ab.power || ab.xp || !ab.effects.length || !ab.effects.every((e) => e.kind === "add") || (ab.legion && !p.played)) continue;
+        if (!ab.exhaust || (ab.sacrifice && !(a.kind === "gear" && a.card.isToken)) || ab.energy || ab.power || ab.xp || !ab.effects.length || !ab.effects.every((e) => e.kind === "add") || (ab.legion && !p.played)) continue;
         const n = a.kind === "unit" ? (a.unit.exhausted ? 0 : 1) : a.kind === "gear" ? this.readyGear(p, a.card) : p.legendExh ? 0 : 1;
         for (let i = 0; i < n; i++) out.push(a);
       }
@@ -685,6 +709,7 @@ const RB = (() => {
     tapSource(p, a) {
       if (a.kind === "unit") a.unit.exhausted = true; else if (a.kind === "gear") p.gearExh.set(a.card, (p.gearExh.get(a.card) || 0) + 1); else p.legendExh = true;
       for (const e of a.ab.effects) p.pool.push(...this.addTokens(e));
+      if (a.ab.sacrifice && a.kind === "gear") { const i = p.gear.indexOf(a.card); if (i >= 0) p.gear.splice(i, 1); p.gearExh.delete(a.card); }
       this.log(`${this.pname(p)} używa ${a.card.name}: ${a.ab.text.replace(/\s+/g, " ")}`, "play", { card: a.card, p: p.idx });
     }
     pay(p, card, accel = false) {
@@ -746,6 +771,7 @@ const RB = (() => {
       const ab = a.ab;
       if (timing === "main" ? this.active !== p.idx : timing === "reaction" ? ab.timing !== "reaction" : ab.timing === "normal") return false;
       if (ab.legion && !p.played) return false;
+      if (ab.cond && !this.condOk(ab.cond, p.idx, a.unit || null)) return false;
       if (ab.exhaust && (a.kind === "unit" ? a.unit.exhausted : a.kind === "gear" ? this.readyGear(p, a.card) <= 0 : p.legendExh)) return false;
       if (ab.xp > p.xp || !this.canPay(p, this.abilityCost(a))) return false;
       if (ab.effects.some((e) => HARMFUL.includes(e.kind)) && !this.unitsOf(this.opp(p.idx)).length) return false;
@@ -866,7 +892,12 @@ const RB = (() => {
       if (ac.act === "kill") await this.killDead();
     }
     // Where a unit may be played: your base, or a battlefield you control.
-    deployLocs(p) { return [BASE, ...this.battlefields.filter((b) => b.controller === p.idx).map((b) => b.idx)]; }
+    deployLocs(p, card = null) {
+      const pr = card && card.type === "Unit" ? profile(card) : {};
+      return [BASE, ...this.battlefields.filter((b) => b.controller === p.idx
+        || (pr.playOpen && b.controller === null && !this.unitsAt(b.idx).length)
+        || (pr.playEnemy && b.controller !== p.idx && this.unitsAt(b.idx).some((u) => u.owner !== p.idx))).map((b) => b.idx)];
+    }
     async playCard(p, card, target = null, accel = false, loc = BASE, opts = {}) {
       if (!this.addCostOk(p, card)) return false; // an unpaid additional cost means the card cannot be played
       const hb = opts.fromHidden != null ? this.battlefields[opts.fromHidden] : null;
@@ -911,7 +942,7 @@ const RB = (() => {
       if (card.type === "Unit") {
         // Ambush (rule 822): in a showdown it goes to that battlefield, where you have units.
         const amb = prof.ambush && this.showdownLoc != null && this.unitsOf(p.idx, this.showdownLoc).length ? this.showdownLoc : null;
-        const at = hb ? hb.idx : amb !== null ? amb : this.deployLocs(p).includes(loc) ? loc : BASE;
+        const at = hb ? hb.idx : amb !== null ? amb : this.deployLocs(p, card).includes(loc) ? loc : BASE;
         const ready = accel || prof.enterReady || (at !== BASE && prof.enterReadyBf) || (prof.enterReadyLegion && this._legion)
           || prof.lvl.some((l) => l.enterReady && p.xp >= l.n) || (prof.enterReadyIf && this.condOk(prof.enterReadyIf, p.idx, null));
         const u = this.spawn(p.idx, card, at, !ready);
@@ -923,6 +954,8 @@ const RB = (() => {
         await this.resolve(p, ue, "play", target, u);
         this._dest = null;
         if (at !== BASE) await this.resolve(p, prof.effects, "playbf", null, u); // "when you play me to a battlefield"
+        // Played to an open or enemy battlefield: a showdown / combat follows, like a move there.
+        if (at !== BASE && !hb && amb === null && this.battlefields[at].controller !== p.idx && this.units.includes(u)) await this.contest(p, at);
       } else if (card.type === "Gear") {
         // Rule 149: gear enters the base ready. Equipment is attached later with its Equip ability (rule 818).
         if (prof.deploy) { // rule 830: Deploy gear is played to a battlefield and stays there
@@ -972,6 +1005,12 @@ const RB = (() => {
       this._discard = null; this._paid = false; this._shown = null;
       await this.cleanup();
       return true;
+    }
+    gainGold(p, ready) {
+      const c = makeCard({ name: "Gold", type: "Gear", supertype: "Token", text: "Kill this, {T}: [Reaction] — [Add] {Rainbow}." });
+      p.gear.push(c);
+      if (!ready) p.gearExh.set(c, 1);
+      this.log(`${this.pname(p)} dostaje żeton Gold${ready ? "" : " (wyczerpany)"}`, "play", { p: p.idx });
     }
     showCands(p, card) {
       const w = profile(card).showOff;
@@ -1078,11 +1117,11 @@ const RB = (() => {
         if (["buff", "pump"].includes(e.kind) && !t) t = await this.pickTarget(p, e, source, this.unitsOf(p.idx), source && e.kind === "buff" && !source.buffed ? source : p.agent.friendlyTarget(this, p, e));
         if (e.kind === "grant" && ["friendly", "other"].includes(e.who) && !(t && t.owner === p.idx)) t = await this.pickTarget(p, e, source, this.unitsOf(p.idx).filter((u) => e.who !== "other" || u !== source), p.agent.friendlyTarget(this, p, { kind: "pump" }));
         switch (e.kind) {
-          case "damage": if (t) t.damage += e.amount; break;
+          case "damage": if (t) t.damage += e.alt && this.condOk(e.alt.cond, p.idx, source) ? e.alt.amount : e.amount; break;
           case "damage_all_enemy": this.unitsOf(o).forEach((u) => (u.damage += e.amount)); break;
           case "kill": if (t) t.damage += 1e4; break;
           case "stun": if (t) t.stunned = true; break;
-          case "debuff": if (t) t.temp -= e.amount; break; // rule 143.2.b: Might can drop to 0 (or below, treated as 0)
+          case "debuff": if (t) t.temp -= e.min != null ? Math.max(0, Math.min(e.amount, t.might - e.min)) : e.amount; break; // rule 143.2.b: Might can drop to 0 (or below, treated as 0)
           case "damage_all": this.units.filter((u) => u.loc !== BASE).forEach((u) => (u.damage += e.amount)); break;
           case "pump_all": this.unitsOf(p.idx).forEach((u) => (u.temp += e.amount)); break;
           case "ready_unit": if (t) t.exhausted = false; break;
@@ -1169,6 +1208,9 @@ const RB = (() => {
             ms.forEach((u) => (u.loc = BASE));
             break;
           }
+          case "gold": { const q = e.who === "opp" ? this.players[o] : p; for (let i = 0; i < e.amount; i++) this.gainGold(q, e.ready); break; }
+          case "ready_runes": p.runes.filter((r) => r.exhausted).slice(0, e.amount).forEach((r) => (r.exhausted = false)); break;
+          case "opp_draw": this.draw(t ? this.players[t.owner] : this.players[o], e.amount); break;
           case "add": p.pool.push(...this.addTokens(e)); this.log(`${this.pname(p)} dodaje do puli: ${e.amount ? e.amount + " Energii" : ""}${e.amount && (e.power || []).length ? " + " : ""}${(e.power || []).length ? e.power.length + " Mocy" : ""}`, "play", { p: p.idx }); break;
           case "burn": {
             const who = e.who === "self" ? p : e.who === "opp" ? this.players[o] : this.players[(await p.agent.burnWho(this, p, e.amount)) ? o : p.idx];
@@ -1229,6 +1271,7 @@ const RB = (() => {
         case "notmyturn": return this.active !== pi;
         case "myturn": return this.active === pi;
         case "buffed": return !!(u && u.buffed);
+        case "empowered": return !!(u && u.empowered);
         case "shown": return !!this._shown;
         case "atbf": return !!(u && u.loc !== BASE);
         case "stunnedenemy": return en.some((x) => x.stunned);
@@ -1250,6 +1293,9 @@ const RB = (() => {
     async fire(p, trig, exclude = null) {
       for (const u of this.unitsOf(p.idx)) if (u !== exclude && u.prof.effects.some((e) => e.trigger === trig)) await this.resolve(p, u.prof.effects, trig, null, u);
       for (const c of [...p.gear]) if (profile(c).effects.some((e) => e.trigger === trig)) await this.resolve(p, profile(c).effects, trig);
+      const L = p.deck.legend; // the legend's own triggered abilities
+      if (L && profile(L).effects.some((e) => e.trigger === trig)) await this.resolve(p, profile(L).effects, trig);
+      for (const b of this.battlefields) if (b.controller === p.idx && profile(b.card).effects.some((e) => e.trigger === trig)) { this._restrictLoc = b.idx; await this.resolve(p, profile(b.card).effects, trig); this._restrictLoc = null; }
     }
     // "When I move" / "When I move to a battlefield" / "The first time I move each turn".
     async onMove(p, units, dest) {
@@ -1376,10 +1422,18 @@ const RB = (() => {
       await this.killDead(true);
       A = this.unitsAt(loc).filter((u) => u.owner === att); D = this.unitsAt(loc).filter((u) => u.owner === def);
       this.units.forEach((u) => (u.damage = 0)); // rule 466.1.a.1: the combat cleanup heals all units
+      const winner = A.length && !D.length ? att : D.length && !A.length ? def : null;
+      if (winner !== null) await this.wonCombat(this.players[winner], loc);
       if (A.length && !D.length) { bf.controller = att; await this.score(this.players[att], bf, "conquer"); }
       else if (D.length && !A.length) { if (bf.controller !== def) { bf.controller = def; await this.score(this.players[def], bf, "conquer"); } }
       else if (A.length && D.length) A.forEach((u) => (u.loc = BASE)); // rule 466.1.a.2: attackers are recalled if defenders survive
       else bf.controller = null;
+    }
+    // "When I win a combat" (units that fought there) and "When you win a combat (here)" (legend, gear, Deploy gear there).
+    async wonCombat(p, loc) {
+      for (const u of this.unitsOf(p.idx, loc)) if (u.prof.effects.some((e) => e.trigger === "iwin")) await this.resolve(p, u.prof.effects, "iwin", null, u);
+      await this.fire(p, "youwin");
+      for (const dg of this.battlefields[loc].gear) if (dg.owner === p.idx && profile(dg.card).effects.some((e) => e.trigger === "youwin")) { this._restrictLoc = loc; await this.resolve(p, profile(dg.card).effects, "youwin"); this._restrictLoc = null; }
     }
     static assign(total, targets) {
       // Tank first (rule 815), Backline last (rule 826), otherwise the attacker's sensible order.
@@ -1424,6 +1478,8 @@ const RB = (() => {
       await this.endTurn(p);
     }
     async endTurn(p) {
+      await this.fire(p, "endturn"); // "At the end of your turn"
+      await this.cleanup();
       this.units.forEach((u) => { u.damage = 0; u.temp = 0; u.stunned = false; u.tk = {}; u.moves = 0; });
       this.players.forEach((x) => (x.pool = [])); // unused Energy and Power in the rune pool are lost
       await this.cleanup();
@@ -1438,6 +1494,8 @@ const RB = (() => {
       this.unitsOf(p.idx).filter((u) => u.prof.temporary).forEach((u) => (u.damage = 1e4));
       await this.cleanup();
       for (const bf of this.battlefields) if (bf.controller === p.idx) await this.score(p, bf, "hold");
+      await this.cleanup();
+      await this.fire(p, "beginning"); // "At the start of your Beginning Phase"
       await this.cleanup();
       this.channel(p, CHANNEL_PER_TURN + (this.turn === 2 ? 1 : 0));
       this.draw(p);
@@ -1576,7 +1634,7 @@ const RB = (() => {
         const [v, t, c, extra] = maxBy(opts, (o) => o[0]);
         if (c.type === "Spell" && v >= 1 && g.canRepeat(p, c, !!extra.flow)) extra.repeat = true;
         if (!extra.flow && g.canOptCost(p, c) && profile(c).effects.some((e) => e.paid)) extra.optCost = true;
-        const where = c.type === "Unit" ? this.deployAt(g, p) : profile(c).deploy ? this.gearSpot(g, p) : BASE;
+        const where = c.type === "Unit" ? this.deployAt(g, p, c) : profile(c).deploy ? this.gearSpot(g, p) : BASE;
         if (!await g.playCard(p, c, t, c.type === "Unit" && profile(c).accelerate && g.canPay(p, c, true), where, extra)) break;
         yield null;
       }
@@ -1604,7 +1662,16 @@ const RB = (() => {
       return pick ? pick.idx : 0;
     }
     // Guard a battlefield we hold but nobody defends; otherwise keep the unit in base to attack later.
-    deployAt(g, p) {
+    deployAt(g, p, c = null) {
+      if (c) { // open battlefields score at once; an enemy one only when this unit wins the fight there
+        const pr = profile(c);
+        for (const l of g.deployLocs(p, c)) {
+          if (l === BASE || g.battlefields[l].controller === p.idx) continue;
+          const en = g.unitsAt(l).filter((x) => x.owner !== p.idx);
+          if (!en.length && pr.playOpen) return l;
+          if (en.length && pr.playEnemy) { const [a, d] = simulate([mkUnit(c, p.idx, l, false, -1, p)], en); if (a > 0 && d === 0) return l; }
+        }
+      }
       const bare = g.deployLocs(p).filter((l) => l !== BASE && !g.unitsAt(l).some((u) => u.owner === p.idx));
       return bare.length ? bare[0] : BASE;
     }
