@@ -119,7 +119,7 @@ const humanUi = {
   mulligan() { ui.mode = "mulligan"; ui.mullPick = new Set(); render(); return new Promise((res) => (ui.mullRes = res)); },
   main() { ui.mode = "main"; ui.sel.clear(); render(); return new Promise((res, rej) => { ui.turnRes = res; ui.turnRej = rej; }); },
   showdown(g, p, loc) {
-    if (!g.playable(p, "showdown").length && !g.hiddenPlayable(p).length) return Promise.resolve(null); // nothing castable: pass automatically
+    if (!g.canRespond(p)) return Promise.resolve(null); // nothing castable: pass automatically
     const prev = ui.mode; ui.mode = "showdown"; ui.sdLoc = loc; render();
     return new Promise((res) => (ui.sdRes = (v) => { ui.mode = prev; ui.sdRes = null; res(v); }));
   },
@@ -155,26 +155,49 @@ const unitById = (uid) => G.units.find((u) => u.uid === +uid);
 function canMoveTo(u, dest) {
   if (u.owner !== ME || u.exhausted || u.loc === dest) return false;
   if (u.loc === RB.BASE || dest === RB.BASE) return true;
-  return u.prof.ganking; // battlefield to battlefield needs Ganking
+  return u.ganking; // battlefield to battlefield needs Ganking (also from Empowered / Level)
 }
-function targetCandidates(card, loc = null) {
-  const kind = G.targetKind(card);
+function targetCandidates(card, loc = null, kind = G.targetKind(card)) {
   if (!kind) return [];
-  return G.units.filter((u) => (kind === "enemy" ? u.owner !== ME : u.owner === ME) && (loc === null || u.loc === loc));
+  // Deflect (rule 812): an enemy unit with Deflect can be chosen only if you can also pay 1 more Power.
+  const defl = G.canPay(G.players[ME], { energy: card.energy || 0, power: (card.power || 0) + 1, domains: card.domains || [] });
+  return G.units.filter((u) => (kind === "enemy" ? u.owner !== ME && (defl || !u.deflect) : u.owner === ME) && (loc === null || u.loc === loc));
 }
-function beginPlay(card, accel, loc = RB.BASE) {
+function beginPlay(card, accel, loc = RB.BASE, extra = {}) {
   closeSheet();
   const inSd = ui.mode === "showdown";
-  const cands = targetCandidates(card, inSd ? ui.sdLoc : null);
-  if (cands.length) { ui.pending = { card, accel, cands, back: ui.mode, loc }; ui.mode = "target"; render(); return; }
-  finishPlay(card, null, accel, inSd, loc);
+  const tloc = extra.fromHidden != null ? extra.fromHidden : inSd ? ui.sdLoc : null;
+  const cands = targetCandidates(extra.flow ? { ...card, ...G.flowCost(card), domains: card.domains } : card, tloc);
+  if (cands.length) { ui.pending = { card, accel, cands, back: ui.mode, loc, extra }; ui.mode = "target"; render(); return; }
+  finishPlay(card, null, accel, inSd, loc, extra);
 }
-async function finishPlay(card, target, accel, inSd, loc = RB.BASE) {
+// Yes / no question in a sheet. Resolves true / false.
+function askYesNo(title, text, yes = "Tak", no = "Nie") {
+  return new Promise((res) => {
+    openSheet(`<h3>${title}</h3><p class="note">${text}</p><div class="btns"><button class="primary" id="ynYes">${yes}</button><button id="ynNo">${no}</button></div>`);
+    $("ynYes").onclick = () => { closeSheet(); res(true); };
+    $("ynNo").onclick = () => { closeSheet(); res(false); };
+  });
+}
+const costTxt = (c) => `${c.energy ? c.energy + " Energii" : ""}${c.energy && c.power ? " + " : ""}${c.power ? c.power + " Mocy" : ""}` || "0";
+async function finishPlay(card, target, accel, inSd, loc = RB.BASE, extra = {}) {
   // "Discard N": you choose which cards from your hand go to the trash.
-  const me = G.players[ME];
-  const n = RB.profile(card).effects.filter((e) => e.trigger === "play" && e.kind === "discard").reduce((a, e) => a + e.amount, 0);
+  const me = G.players[ME], prof = RB.profile(card);
+  const n = prof.effects.filter((e) => e.trigger === "play" && e.kind === "discard").reduce((a, e) => a + e.amount, 0);
   const others = me.hand.filter((c) => c !== card);
-  let opts = {};
+  let opts = { ...extra };
+  // Repeat (rule 820): an optional extra cost; paid, the spell's effect happens twice.
+  if (prof.repeat && extra.fromHidden == null && G.canRepeat(me, card, !!extra.flow)) {
+    opts.repeat = await askYesNo(`Repeat: ${esc(card.name)}`, `Zapłacić dodatkowo ${costTxt(prof.repeat)}, żeby efekt zadziałał drugi raz?`, "Tak, powtórz", "Nie");
+  }
+  // Weaponmaster (rule 821): pick the Equipment to attach (cost: its Equip cost minus 1 Power).
+  if (prof.weaponmaster && card.type === "Unit") {
+    const ws = G.weaponOptions(me);
+    if (ws.length) {
+      const pick = await pickFrom(`Weaponmaster: ${esc(card.name)}`, "Wybierz ekwipunek do założenia (koszt Equip minus 1 Moc) albo pomiń.", ws);
+      opts.weapon = pick || false;
+    }
+  }
   if (n && others.length) {
     const picked = await pickDiscard(card, Math.min(n, others.length), others);
     if (!picked) { render(); return; }
@@ -190,7 +213,64 @@ async function finishPlay(card, target, accel, inSd, loc = RB.BASE) {
     opts.addCost = pick;
   }
   if (inSd) { ui.sdRes([card, target, opts]); render(); return; }
+  if (opts.fromHidden != null) { act(() => G.playHidden(me, opts.fromHidden, target, opts)); return; }
   act(() => G.playCard(me, card, target, accel, loc, opts));
+}
+// Pick one card from a list (or skip). Resolves the card or null.
+function pickFrom(title, text, cards) {
+  return new Promise((res) => {
+    openSheet(`<h3>${title}</h3><p class="note">${text}</p><div class="mull">${cards.map((c, i) => `<button class="mcard" data-pf="${i}">${cardFrame(c, 'tabindex="-1"')}</button>`).join("")}</div><div class="btns"><button id="pfNo">Pomiń</button></div>`);
+    $("sheet").querySelectorAll("[data-pf]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); closeSheet(); res(cards[+b.dataset.pf]); }));
+    $("pfNo").onclick = () => { closeSheet(); res(null); };
+  });
+}
+// ---- Activated abilities ({T}: ..., rules 400s) of your units, gear and legend.
+function abilityOk(a) {
+  const me = G.players[ME];
+  if (ui.mode === "showdown") return G.canActivate(me, a, "showdown");
+  return ui.mode === "main" && G.active === ME && !ui.busy && G.canActivate(me, a, "main");
+}
+function abilityWhy(a) {
+  const me = G.players[ME], ab = a.ab;
+  if (!(ui.mode === "main" && G.active === ME) && ui.mode !== "showdown") return "nie teraz";
+  if (ui.mode === "showdown" && ab.timing === "normal") return "w starciu tylko zdolności z Action/Reaction";
+  if (ab.exhaust && (a.kind === "unit" ? a.unit.exhausted : a.kind === "gear" ? G.readyGear(me, a.card) <= 0 : me.legendExh)) return "już wyczerpane";
+  if (ab.xp > me.xp) return `potrzeba ${ab.xp} XP`;
+  if (!G.canPay(me, G.abilityCost(a))) return "za mało run";
+  return "brak celu";
+}
+function abilityItems(filter) {
+  const me = G.players[ME];
+  return G.abilitiesOf(me).filter(filter).map((a) => {
+    const ok = abilityOk(a);
+    return { label: `Użyj: ${esc(a.ab.text.replace(/\[(Action|Reaction)\]\[>\]\s*/g, ""))}`, disabled: !ok, sub: ok ? (a.ab.timing !== "normal" ? a.ab.timing : "") : abilityWhy(a), fn: () => useAbility(a.key) };
+  });
+}
+function useAbility(key) {
+  const me = G.players[ME], a = G.abilitiesOf(me).find((x) => x.key === key);
+  if (!a || !abilityOk(a)) return;
+  const kind = G.abilityTargetKind(key, me), inSd = ui.mode === "showdown";
+  const cands = kind ? G.units.filter((u) => (kind === "enemy" ? u.owner !== ME : u.owner === ME) && (!inSd || u.loc === ui.sdLoc || kind === "friendly") && !(a.ab.sacrifice && u === a.unit)) : [];
+  if (cands.length) { ui.pending = { card: a.card, ability: key, cands, back: ui.mode }; ui.mode = "target"; render(); return; }
+  doAbility(key, null, inSd);
+}
+function doAbility(key, target, inSd) {
+  if (inSd && ui.sdRes) { ui.sdRes([null, target, { ability: key }]); render(); return; }
+  act(() => G.activate(G.players[ME], key, target));
+}
+// Trash. Spells with Flow (rule 829) can be played from here for their flow cost, then they are banished.
+function flowOk(c) {
+  const me = G.players[ME];
+  if (ui.mode === "showdown") return G.flowPlayable(me, "showdown").includes(c);
+  return ui.mode === "main" && G.active === ME && !ui.busy && G.flowPlayable(me).includes(c);
+}
+function trashSheet(pi) {
+  const t = G.players[pi].trash, mine = pi === ME;
+  const items = t.map((c, i) => [c, i]).reverse().map(([c, i]) => {
+    const f = RB.profile(c).flow, ok = mine && f && flowOk(c);
+    return `<div class="trashit">${cardFrame(c, 'tabindex="-1"')}${f && mine ? `<button class="${ok ? "primary" : ""}" ${ok ? `data-flow="${i}"` : "disabled"}>Flow · ${costTxt(f)}</button>` : ""}</div>`;
+  }).join("");
+  openSheet(`<h3>Odrzucone · ${t.length}</h3>${mine && t.some((c) => RB.profile(c).flow) ? '<p class="note">Czary z Flow możesz zagrać stąd za koszt Flow. Potem trafiają na wygnanie.</p>' : ""}<div class="mull">${items}</div><div class="btns"><button class="primary" data-act="close">Zamknij</button></div>`);
 }
 // ---- Hidden (rules 421, 811)
 function hiddenOk(b) {
@@ -216,19 +296,10 @@ function hiddenSheet(idx) {
     <div class="note">Ukryta na ${esc(b.card.name)}. Zagranie z ukrycia kosztuje 0 i działa jak Reaction; cele muszą być na tym polu.${ok ? "" : " Teraz: " + hiddenWhy(b) + "."}</div>
     <div class="btns">${ok ? `<button class="primary" data-playhidden="${idx}">Zagraj z ukrycia (za 0)</button>` : ""}<button data-act="close">Zamknij</button></div>`);
 }
-async function playFromHidden(idx) {
-  const me = G.players[ME], b = G.battlefields[idx];
+function playFromHidden(idx) {
+  const b = G.battlefields[idx];
   if (!b || !hiddenOk(b)) return;
-  const card = b.hidden.card, opts = { fromHidden: idx };
-  const ac = RB.profile(card).addCost;
-  if (ac) {
-    const cands = G.addCostCands(me, card);
-    const pick = cands.length === 1 ? cands[0] : await pickAddCost(card, ac, cands);
-    if (!pick) { render(); return; }
-    opts.addCost = pick;
-  }
-  if (ui.mode === "showdown" && ui.sdRes) { ui.sdRes([card, null, opts]); render(); return; }
-  act(() => G.playHidden(me, idx, null, opts));
+  beginPlay(b.hidden.card, false, RB.BASE, { fromHidden: idx }); // you pick targets at that battlefield (rule 811.1.d)
 }
 function addCostText(ac) {
   const what = ac.what === "gear" ? "przyjazny ekwipunek" : ac.tags ? "swojego ptaka, kota, psa lub poro" : ac.mighty ? "przyjazną jednostkę z Mighty (5+ Siły)" : "przyjazną jednostkę";
@@ -325,7 +396,7 @@ function hudHtml(p, isMe) {
     `<i class="${i < p.points ? "on" : ""} ${fresh && i >= from && i < p.points ? "new" : ""}" ${fresh && i >= from && i < p.points ? `style="${delay(fx.ptsT[pi])}"` : ""}></i>`).join("");
   const leg = p.deck.legend;
   const extra = isMe
-    ? `<span>Ręka <b>${p.hand.length}</b></span><span>Talia <b>${p.library.length}</b></span><span>Odrzucone <b>${p.trash.length}</b></span><span>Tura <b>${G.turn}</b></span>`
+    ? `<span>Ręka <b>${p.hand.length}</b></span><span>Talia <b>${p.library.length}</b></span><button class="hudbtn${isMe && G.flowPlayable(p, ui.mode === "showdown" ? "showdown" : "main").length && (ui.mode === "showdown" || (ui.mode === "main" && G.active === ME)) ? " ok" : ""}" data-trash="${p.idx}" title="Pokaż cmentarz">Odrzucone <b>${p.trash.length}</b></button>${p.xp ? `<span>XP <b>${p.xp}</b></span>` : ""}<span>Tura <b>${G.turn}</b></span>`
     : `<span class="cardback" title="Karty w ręce bota">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span><b>${p.hand.length}</b>
        <span>Talia <b>${p.library.length}</b></span>${p.championZone ? `<button class="chip" data-champview="1">Bohater: ${esc(shortName(p.championZone))}</button>` : ""}`;
   return `<div class="hud ${isMe ? "me" : "bot"} ${G.active === pi && G.phase !== "over" ? "active" : ""}">
@@ -341,7 +412,8 @@ function gearChips(p, isMe) {
   return p.gear.map((c, i) => {
     const prof = RB.profile(c), myMain = isMe && ui.mode === "main" && G.active === ME && !ui.busy;
     const can = myMain && G.canEquip(p, c), [e, pw] = prof.equipCost || [0, 0];
-    return `<button class="chip ${can ? "ok" : ""}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}">⚔ ${esc(shortName(c))}${prof.equip ? ` · ${can ? "Załóż" : "Equip"} ${e}${pw ? "+" + pw + " mocy" : ""}` : ""}</button>`;
+    const abl = isMe && G.abilitiesOf(p).some((a) => a.kind === "gear" && a.card === c && abilityOk(a));
+    return `<button class="chip ${can || abl ? "ok" : ""}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}">⚔ ${esc(shortName(c))}${prof.equip ? ` · ${can ? "Załóż" : "Equip"} ${e}${pw ? "+" + pw + " mocy" : ""}` : ""}</button>`;
   }).join("");
 }
 
@@ -489,7 +561,7 @@ function openSheet(html) { $("sheet").innerHTML = html; $("sheetBg").hidden = fa
 function closeSheet() { $("sheetBg").hidden = true; $("sheet")._card = null; delete $("sheetBg").dataset.viewing; }
 $("sheetBg").addEventListener("click", (e) => { if (e.target === $("sheetBg") && ui.mode !== "mulligan" && G?.phase !== "over") closeSheet(); });
 
-function cardSheet(card, { fromHand = false, unit = null } = {}) {
+function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}) {
   const t = prettyText(card), prof = RB.profile(card);
   let actions = "", info = "";
   if (fromHand && G) {
@@ -515,7 +587,13 @@ function cardSheet(card, { fromHand = false, unit = null } = {}) {
     info = `${unit.owner === ME ? "Twoja" : "Bota"} jednostka w: ${esc(locName(unit.loc))} · Might teraz ${unit.might}${unit.damage ? ` · obrażenia ${unit.damage}` : ""}${unit.exhausted ? " · wyczerpana" : " · gotowa"}${unit.buffed ? " · wzmocniona (buff)" : ""}${unit.empowered ? " · Empowered" : ""}${unit.stunned ? " · ogłuszona" : ""}`;
     const st = empowerState(unit);
     if (st) actions += st.ok ? `<button class="primary" data-empower="${unit.uid}">Empower · ${empCostHtml(unit)}</button>` : "";
+    if (unit.owner === ME) for (const a of G.abilitiesOf(G.players[ME]).filter((a) => a.unit === unit)) if (abilityOk(a)) actions += `<button data-ability="${a.key}">Użyj zdolności</button>`;
     if (st && !st.ok && unit.owner === ME) info += ` · Empower: ${st.why}`;
+  }
+  if (mineKind && G) for (const a of G.abilitiesOf(G.players[ME]).filter((a) => a.kind === mineKind && a.card === card)) {
+    const ok = abilityOk(a);
+    if (ok) actions += `<button class="primary" data-ability="${a.key}">Użyj zdolności</button>`;
+    else info += `${info ? " · " : ""}Zdolność: ${abilityWhy(a)}`;
   }
   openSheet(`<div class="bigcard">${card.type === "Battlefield" ? bfCardHtml(card, 'style="width:min(420px,92vw)"') : cardFrame(card, 'tabindex="-1"', "big")}</div>
     <div class="note">${TYPEPL[card.type] || card.type}${card.isChampion ? " · bohater" : ""}${card.signature ? " · sygnatura" : ""}${card.domains.length ? " · " + card.domains.map((d) => DOMPL[d] || d).join(", ") : ""}${card.tags.length ? " · " + esc(card.tags.join(", ")) : ""}</div>
@@ -562,7 +640,7 @@ document.addEventListener("click", (e) => {
       case "clearsel": ui.sel.clear(); render(); break;
       case "pass": if (ui.sdRes) ui.sdRes(null); render(); break;
       case "canceltarget": ui.mode = ui.pending.back; ui.pending = null; render(); break;
-      case "notarget": { const p = ui.pending; ui.mode = p.back; ui.pending = null; if (p.equip) { act(() => G.equip(G.players[ME], p.card)); break; } finishPlay(p.card, null, p.accel, p.back === "showdown", p.loc); break; }
+      case "notarget": { const p = ui.pending; ui.mode = p.back; ui.pending = null; if (p.equip) { act(() => G.equip(G.players[ME], p.card)); break; } if (p.ability) { doAbility(p.ability, null, p.back === "showdown"); break; } finishPlay(p.card, null, p.accel, p.back === "showdown", p.loc, p.extra); break; }
       case "mullok": { const me = G.players[ME]; const back = [...ui.mullPick].map((i) => me.hand[i]); closeSheet(); ui.mode = "busy"; const r = ui.mullRes; ui.mullRes = null; r(back); break; }
       case "newgame": closeSheet(); G = null; go("setup"); break;
       case "gamemenu": openGameMenu(); break;
@@ -582,15 +660,17 @@ document.addEventListener("click", (e) => {
   if (d.hide !== undefined) { const c = $("sheet")._card; closeSheet(); if (c) act(() => G.hide(G.players[ME], c, +d.hide)); return; }
   if (d.hidden !== undefined) { hiddenSheet(+d.hidden); return; }
   if (d.playhidden !== undefined) { closeSheet(); playFromHidden(+d.playhidden); return; }
+  if (d.ability !== undefined) { closeSheet(); useAbility(d.ability); return; }
   if (d.empower !== undefined) { const u = unitById(d.empower); closeSheet(); if (u) act(() => G.empower(G.players[ME], u)); return; }
-  if (d.gearview !== undefined) { const [pi, i] = d.gearview.split(":").map(Number); const c = G.players[pi].gear[i]; if (c) cardSheet(c); return; }
+  if (d.gearview !== undefined) { const [pi, i] = d.gearview.split(":").map(Number); const c = G.players[pi].gear[i]; if (c) cardSheet(c, { mineKind: pi === ME ? "gear" : null }); return; }
   if (d.play !== undefined) { const c = $("sheet")._card; if (c) beginPlay(c, d.play === "1", d.loc !== undefined ? +d.loc : RB.BASE); return; }
   if (ui.mode === "target" && !d.unit) return;
   if (d.hand !== undefined) { cardSheet(G.players[ME].hand[+d.hand], { fromHand: true }); return; }
   if (d.champ) { cardSheet(G.players[ME].championZone, { fromHand: true }); return; }
   if (d.champview) { cardSheet(G.players[BOTI].championZone); return; }
-  if (d.trash !== undefined) { const t = G.players[+d.trash].trash; openSheet(`<h3>Odrzucone · ${t.length}</h3><div class="mull">${[...t].reverse().map((c) => cardFrame(c, 'tabindex="-1"')).join("")}</div><div class="btns"><button class="primary" data-act="close">Zamknij</button></div>`); return; }
-  if (d.legend !== undefined) { cardSheet(G.players[+d.legend].deck.legend); return; }
+  if (d.trash !== undefined) { trashSheet(+d.trash); return; }
+  if (d.flow !== undefined) { const c = G.players[ME].trash[+d.flow]; if (c) beginPlay(c, false, RB.BASE, { flow: true }); return; }
+  if (d.legend !== undefined) { cardSheet(G.players[+d.legend].deck.legend, { mineKind: +d.legend === ME ? "legend" : null }); return; }
   if (d.bfcard !== undefined) { cardSheet(G.battlefields[+d.bfcard].card); return; }
   if (d.send !== undefined) {
     const dest = +d.send, units = [...ui.sel].map(unitById).filter((u) => u && canMoveTo(u, dest));
@@ -605,7 +685,8 @@ document.addEventListener("click", (e) => {
       if (!ui.pending.cands.includes(u)) return;
       const p = ui.pending; ui.mode = p.back; ui.pending = null;
       if (p.equip) { act(() => G.equip(G.players[ME], p.card, u)); return; }
-      finishPlay(p.card, u, p.accel, p.back === "showdown", p.loc);
+      if (p.ability) { doAbility(p.ability, u, p.back === "showdown"); return; }
+      finishPlay(p.card, u, p.accel, p.back === "showdown", p.loc, p.extra);
       return;
     }
     if (ui.mode === "main" && G.active === ME && !ui.busy && u.owner === ME && !u.exhausted) {
@@ -774,6 +855,7 @@ function ctxItemsFor(target) {
     const items = [];
     const st = empowerState(u);
     if (st && u.owner === ME) items.push({ label: `Empower · ${empCostHtml(u)}`, disabled: !st.ok, sub: st.ok ? empText(u) : st.why, fn: () => act(() => G.empower(me, u)) });
+    if (u.owner === ME) items.push(...abilityItems((a) => a.unit === u));
     if (u.owner === ME && myMain && !u.exhausted) items.push({ label: ui.sel.has(u.uid) ? "Odznacz" : "Zaznacz do ruchu", fn: () => { if (ui.sel.has(u.uid)) ui.sel.delete(u.uid); else ui.sel.add(u.uid); render(); } });
     for (const gc of u.owner === ME ? me.gear : []) if (myMain && G.canEquip(me, gc)) items.push({ label: `Załóż ${esc(gc.name)}`, fn: () => act(() => G.equip(me, gc, u)) });
     items.push({ label: "Pokaż kartę", fn: () => cardSheet(u.card, { unit: u }) });
@@ -785,6 +867,7 @@ function ctxItemsFor(target) {
     const items = [];
     if (pi === ME && RB.profile(c).equip) items.push({ label: "Załóż (Equip)", disabled: !(myMain && G.canEquip(me, c)), sub: myMain ? (G.canEquip(me, c) ? "" : "za mało run lub brak jednostek") : "nie Twoja faza",
       fn: () => { ui.pending = { card: c, equip: true, cands: G.unitsOf(ME), back: ui.mode }; ui.mode = "target"; render(); } });
+    if (pi === ME) items.push(...abilityItems((a) => a.kind === "gear" && a.card === c));
     items.push({ label: "Pokaż kartę", fn: () => cardSheet(c) });
     return [esc(c.name), items];
   }
@@ -797,7 +880,11 @@ function ctxItemsFor(target) {
     items.push({ label: "Pokaż pole bitwy", fn: () => cardSheet(b.card) });
     return [esc(b.card.name), items];
   }
-  if (leg) { const c = G.players[+leg.dataset.legend].deck.legend; return [esc(c.name), [{ label: "Pokaż legendę", fn: () => cardSheet(c) }]]; }
+  if (leg) {
+    const c = G.players[+leg.dataset.legend].deck.legend;
+    const items = +leg.dataset.legend === ME ? abilityItems((a) => a.kind === "legend") : [];
+    return [esc(c.name), [...items, { label: "Pokaż legendę", fn: () => cardSheet(c) }]];
+  }
   return null;
 }
 function empText(u) {

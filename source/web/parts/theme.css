@@ -353,3 +353,10 @@ h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btn
 .hidcard { display: block; margin: 4px auto; padding: 3px 10px; font: 700 .72rem/1.2 "Roboto Condensed", sans-serif; letter-spacing: .03em;
   color: #e9dcbf; background: linear-gradient(#1b2440, #0e1426); border: 1px solid #785a28; border-radius: 6px; cursor: pointer; }
 .hidcard.ok { border-color: #c8aa6e; box-shadow: 0 0 8px rgba(10,200,185,.55); color: #fff; }
+
+/* Trash sheet: a card with its Flow button underneath */
+.trashit { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.trashit .cf { --w: min(130px, 40vw); }
+.trashit button { font-size: 13px; padding: 6px 10px; }
+.hudbtn { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.hudbtn.ok { color: var(--gold, #e6c15a); }
