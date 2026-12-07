@@ -360,3 +360,7 @@ h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btn
 .trashit button { font-size: 13px; padding: 6px 10px; }
 .hudbtn { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .hudbtn.ok { color: var(--gold, #e6c15a); }
+
+/* Deploy gear standing on a battlefield */
+.dgear { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line, #556); background: rgba(10,14,24,.75); color: inherit; cursor: pointer; }
+.dgear.mine { border-color: var(--p1, #4aa3ff); }

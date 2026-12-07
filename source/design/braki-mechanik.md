@@ -2,7 +2,7 @@
 
 Stan na 2026-12-07. Źródła: oficjalne Core Rules (wersja 2026-07-16, rozdziały 400–832) oraz nowe słowa kluczowe z Radiance (Deploy 830, Disarm 831, Show Off 832, według shonentcg.com). Osobnego oficjalnego dokumentu Q&A nie znalazłem. Rozstrzygnięcia z przykładów w zasadach są wpisane w komentarze w `web/engine.js`.
 
-Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **322 z 956**. Przed pakietem 1 było 223, po pakiecie 1: 273.
+Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **331 z 956**. Przed pakietem 1 było 223, po pakiecie 1: 273, po pakiecie 2: 322.
 
 ## Pakiet 1 (zrobione)
 
@@ -37,6 +37,11 @@ Wcześniej obsługiwane: Accelerate, Action/Reaction, Assault, Shield, Tank, Gan
 - **Nowe efekty**: nazwane żetony (liczba, „ready”, „here”, słowo kluczowe), „score 1 point”, „kill a gear”, „return a unit/spell/gear from your trash to your hand”, „deal N to up to two/three units”, „ready me”, „buff me”.
 - **Bot**: atakuje jednostkami z Ganking z pola na pole, jeśli pole zostaje obsadzone.
 
+## Pakiet 3 (zrobione)
+
+- **Deploy** (830): ekwipunek zagrywasz na wybrane pole bitwy i tam zostaje. Działają jego aury „Friendly units here have…”, efekty przy zagraniu (cel na tym polu) oraz „when you conquer/hold here”. Ginie, gdy przeciwnik utrzyma pole.
+- **Ruch do bazy**: „Move an enemy unit” wysyła ją do jej bazy. UPROSZCZENIE: nie można wybrać innego celu ruchu. Działa też „Move up to N friendly units to base” i „Move a unit from a battlefield to its base”.
+
 ## Braki (kolejne pakiety)
 
 Liczba w nawiasie to liczba kart, którym ten fragment tekstu blokuje pełne pokrycie.
@@ -45,8 +50,8 @@ Liczba w nawiasie to liczba kart, którym ten fragment tekstu blokuje pełne pok
 2. **Efekty z warunkiem**: „If you…” (41), „If it's…”, „While I'm…” (14), „if you've…”.
 3. **„You may pay X to Y”** wewnątrz wyzwalaczy i „if you do”. Wymaga pytania w trakcie rozpatrywania efektu.
 4. **Wybory**: „Choose a/an…” (56), „Choose one” (8), podział obrażeń, „up to N units”.
-5. **Ruch**: „move a unit/an enemy unit” na inne pole (17).
-6. **Deploy** (15 kart, 830): ekwipunek na polu bitwy i pasywne efekty „units here have”.
+5. **Ruch na wybrane pole**: „move a friendly unit (to a battlefield)”, ruch wroga na inne pole niż baza. Wymaga obsługi walki w trakcie efektu.
+6. **Resztki Deploy**: przenoszenie ekwipunku Deploy (Command: Attack), Bomby, Jarvan IV, „return this to its owner's hand”.
 7. **Show Off** (6 kart, 832).
 8. **Złożone modyfikacje kosztu**: „for each…”, „to a minimum of…”, zniżki dla innych kart.
 9. **Aury z warunkiem** („while I'm at a battlefield…”) i Vision nadane aurą.

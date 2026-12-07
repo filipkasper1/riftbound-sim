@@ -107,13 +107,16 @@ const RB = (() => {
     [/play (?:a|an|one|two|three|\d+) (\d+) might [\w ]*?unit tokens?/, (m) => ["token", +m[1]]],
     [/return (?:a|an|target|another) (?:enemy )?unit(?: at a battlefield)?(?: with \d+ might or less)? to (?:its owner's )?hand/, () => ["bounce", 0]],
     [/recall (?:a|an|target) (?:enemy )?unit/, () => ["recall", 0]],
-    [/^move (?:a|an|target) (?:enemy )?unit(?: at a battlefield)? to (?:its|their) base$/, () => ["recall", 0]],
+    [/^move (?:a|an|target) (?:enemy )?unit(?: at a battlefield| from a battlefield)? to (?:its|their) base$/, () => ["recall", 0]],
+    // SIMPLIFIED: "Move an enemy unit" (destination of your choice) sends it to its base.
+    [/^move (?:a|an) enemy unit(?: from a battlefield)?$/, () => ["recall", 0]],
+    [/^move up to (two|three|\d+) friendly units to (?:its |their )?base$/, (m) => ["recall_friend", n(m[1])]],
     [/^predict ?(\d*)$/, (m) => ["predict", m[1] ? +m[1] : 1]],      // rule 436
     [/^gain (\d+) xp$/, (m) => ["xp", +m[1]]],                         // rule 728
   ];
   const HARMFUL = ["damage", "kill", "stun", "bounce", "recall", "debuff", "damage_multi"];
   // Triggered abilities: sentence opening -> event name. Fired by Game.fire / onMove / score / killDead / empower.
-  const TRIGGERS = [["deathknell", /^deathknell/], ["conqhold", /^when i conquer or hold,?/], ["conquer", /^(?:when i conquer|the first time i conquer each turn),?/],
+  const TRIGGERS = [["deathknell", /^deathknell/], ["conqhold", /^when i conquer or hold,?/], ["conquer", /^(?:when i conquer|when you conquer|the first time i conquer each turn),?/],
     ["hold", /^when (?:i|you) hold,?/], ["fight", /^when i attack or defend,?/], ["attack", /^when i attack,?/], ["defend", /^when i defend,?/],
     ["moveto", /^when i move to a battlefield,?/], ["firstmove", /^the first time i move each turn,?/], ["move", /^when i move(?: from a battlefield| from a location)?,?/],
     ["empowered", /^when i become empowered,?/], ["allydies", /^when (?:a|another) friendly unit dies,?/],
@@ -179,7 +182,6 @@ const RB = (() => {
         if (k === "hunt") p.hunt = kw[2] ? +kw[2] : 1;                       // gain X XP when I conquer or hold
         else if (k === "disarm") p.disarm = kw[2] ? +kw[2] : 1;              // rule 831: when I attack, an enemy here gets -X Might
         else p[k] = true;
-        if (k === "deploy") p.unsupported.push("deploy (ekwipunek na polu bitwy)");
         continue;
       }
       // Rule 820: "[Repeat] cost" is an optional additional cost; paid, the spell's instructions run a second time.
@@ -426,6 +428,7 @@ const RB = (() => {
       get bonuses() {
         const b = this.prof.lvl.filter((l) => this.pl && this.pl.xp >= l.n); if (this.emp) b.push(this.emp); b.push(this.tk); if (this.tokenKw) b.push(this.tokenKw);
         const g = this.pl && this.pl.game;
+        if (g && this.loc !== BASE) for (const dg of g.battlefields[this.loc].gear) if (dg.owner === this.owner) for (const a of profile(dg.card).auras) b.push({ might: a.might, ...a.kws });
         if (g) for (const src of g.units) if (src.owner === this.owner && src.prof.auras.length) for (const a of src.prof.auras) {
           if (a.who === "allother" && src === this) continue;
           if (a.here && src.loc !== this.loc) continue;
@@ -459,7 +462,7 @@ const RB = (() => {
       this.names = names || null;
       this.stats = { combats: 0, conquers: [0, 0], holds: [0, 0], blocked: [0, 0] };
       // Rule 485.5 (Duel): each player's battlefield is picked at random from their three.
-      this.battlefields = this.players.map((p, i) => ({ card: this.rng.choice(p.deck.battlefields), idx: i, controller: null }));
+      this.battlefields = this.players.map((p, i) => ({ card: this.rng.choice(p.deck.battlefields), idx: i, controller: null, gear: [] }));
     }
     log(msg, kind = "", extra = null) { if (this.logOn) this.lines.push({ turn: this.turn, p: this.active, msg, kind, ...extra }); }
     opp(i) { return 1 - i; }
@@ -705,6 +708,14 @@ const RB = (() => {
         if (at !== BASE) this.resolve(p, prof.effects, "playbf", null, u); // "when you play me to a battlefield"
       } else if (card.type === "Gear") {
         // Rule 149: gear enters the base ready. Equipment is attached later with its Equip ability (rule 818).
+        if (prof.deploy) { // rule 830: Deploy gear is played to a battlefield and stays there
+          const b = this.battlefields[loc] || this.battlefields.find((x) => x.controller === p.idx) || this.battlefields[0];
+          b.gear.push({ card, owner: p.idx });
+          this._restrictLoc = b.idx;
+          this.log(`${this.pname(p)} rozstawia ${card.name} na ${b.card.name} (Deploy)`, "play", { card, p: p.idx, loc: b.idx });
+          this.resolve(p, prof.effects, "play", target);
+          this._restrictLoc = null;
+        } else {
         p.gear.push(card);
         this.log(`${this.pname(p)} zagrywa ekwipunek ${card.name}`, "play", { card, p: p.idx });
         if (prof.quickdraw && prof.equip) { // rule 819: Quick-Draw attaches it to a unit you control as it is played
@@ -712,6 +723,7 @@ const RB = (() => {
           if (h) this.attach(p, card, h, "Quick-Draw");
         }
         this.resolve(p, prof.effects, "play", target);
+        }
       } else {
         this.log(`${this.pname(p)} rzuca ${card.name}${target ? " na " + target : ""}`, "spell", { card, p: p.idx });
         for (let i = 0; i < reps; i++) this.resolve(p, prof.effects, "play", target);
@@ -867,6 +879,11 @@ const RB = (() => {
             picks.forEach((u) => (u.damage += e.amount));
             break;
           }
+          case "recall_friend": {
+            const ms = this.unitsOf(p.idx).filter((u) => u.loc !== BASE).sort((a, b) => (b.damage / b.might) - (a.damage / a.might)).slice(0, e.amount);
+            ms.forEach((u) => (u.loc = BASE));
+            break;
+          }
           case "ready_self": if (source && this.units.includes(source)) source.exhausted = false; break;
           case "buff_self": if (source && this.units.includes(source)) source.buffed = true; break;
           case "bounce": if (t) { this.units.splice(this.units.indexOf(t), 1); if (!t.card.isToken) this.players[t.owner].hand.push(t.card); } break;
@@ -944,6 +961,11 @@ const RB = (() => {
       this.log(`${this.pname(p)} ${how === "conquer" ? "zdobywa (Conquer)" : "utrzymuje (Hold)"} ${bf.card.name} → ${p.points} pkt`, "score", { p: p.idx, loc: bf.idx });
       this.resolve(p, profile(bf.card).effects, how);
       for (const u of this.unitsOf(p.idx, bf.idx)) this.resolve(p, u.prof.effects.map((e) => e.trigger === "conqhold" ? { ...e, trigger: how } : e), how, null, u);
+      // Deploy gear here: your "when you conquer/hold here" effects; an opponent's gear dies when you hold (rule 830).
+      for (const dg of [...bf.gear]) {
+        if (dg.owner === p.idx) { this._restrictLoc = bf.idx; this.resolve(p, profile(dg.card).effects, how); this._restrictLoc = null; }
+        else if (how === "hold") { bf.gear.splice(bf.gear.indexOf(dg), 1); this.players[dg.owner].trash.push(dg.card); this.log(`${dg.card.name} na ${bf.card.name} zostaje zniszczony (Deploy, pole utrzymane przez przeciwnika)`, "death", { p: dg.owner }); }
+      }
     }
     move(p, units, dest) {
       if (!units.length) return;
@@ -1103,7 +1125,7 @@ const RB = (() => {
       const prof = effOverride ? { effects: effOverride.map((e) => ({ ...e, trigger: "play" })), timing: "normal" } : profile(c);
       const en = g.unitsOf(g.opp(p.idx)), mine = g.unitsOf(p.idx), cost = c.energy + c.power;
       if (c.type === "Unit") return [c.might + cost * 0.5 + (c.isChampion ? 3 : 0) + prof.effects.length, null];
-      if (c.type === "Gear") return prof.equip ? [mine.length ? prof.equip + 0.5 : 0, null] : [0.5, null];
+      if (c.type === "Gear") return prof.equip ? [mine.length ? prof.equip + 0.5 : 0, null] : [prof.deploy ? 1 + prof.auras.length : 0.5, null];
       if (["action", "reaction"].includes(prof.timing) && prof.effects.some((e) => ["pump", "stun"].includes(e.kind))) return [0, null];
       let best = 0, target = null;
       for (const e of prof.effects) {
@@ -1145,7 +1167,8 @@ const RB = (() => {
         const [v, t, c, extra] = maxBy(opts, (o) => o[0]);
         if (c.type === "Spell" && v >= 1 && g.canRepeat(p, c, !!extra.flow)) extra.repeat = true;
         if (!extra.flow && g.canOptCost(p, c) && profile(c).effects.some((e) => e.paid)) extra.optCost = true;
-        if (!g.playCard(p, c, t, c.type === "Unit" && profile(c).accelerate && g.canPay(p, c, true), c.type === "Unit" ? this.deployAt(g, p) : BASE, extra)) break;
+        const where = c.type === "Unit" ? this.deployAt(g, p) : profile(c).deploy ? this.gearSpot(g, p) : BASE;
+        if (!g.playCard(p, c, t, c.type === "Unit" && profile(c).accelerate && g.canPay(p, c, true), where, extra)) break;
         yield null;
       }
       for (const gc of [...p.gear]) if (g.canEquip(p, gc)) { g.equip(p, gc); yield null; }
@@ -1164,6 +1187,12 @@ const RB = (() => {
         if ((e.might || e.assault || e.shield || e.tank) && g.canEmpower(p, u)) { g.empower(p, u); yield null; }
       }
       yield* this.planMoves(g, p);
+    }
+    // Deploy gear: where we hold the field (most of our units), else the field we will attack.
+    gearSpot(g, p) {
+      const mine = g.battlefields.filter((b) => b.controller === p.idx);
+      const pick = maxBy(mine.length ? mine : g.battlefields, (b) => g.unitsOf(p.idx, b.idx).length - (b.controller === g.opp(p.idx) ? 0.5 : 0));
+      return pick ? pick.idx : 0;
     }
     // Guard a battlefield we hold but nobody defends; otherwise keep the unit in base to attack later.
     deployAt(g, p) {

@@ -157,6 +157,11 @@ function canMoveTo(u, dest) {
   if (u.loc === RB.BASE || dest === RB.BASE) return true;
   return u.ganking; // battlefield to battlefield needs Ganking (also from Empowered / Level)
 }
+// Where a card from hand can go: units to base or a battlefield you control; Deploy gear to any battlefield (rule 830).
+function playLocs(card, sd) {
+  if (card.type === "Gear" && RB.profile(card).deploy) return G.battlefields.map((b) => b.idx);
+  return !sd && card.type === "Unit" ? G.deployLocs(G.players[ME]) : [RB.BASE];
+}
 function targetCandidates(card, loc = null, kind = G.targetKind(card)) {
   if (!kind) return [];
   // Deflect (rule 812): an enemy unit with Deflect can be chosen only if you can also pay 1 more Power.
@@ -285,6 +290,9 @@ function hiddenWhy(b) {
   if (b.hidden.turn >= G.turn) return "dopiero od następnej tury";
   if (!(ui.mode === "main" && G.active === ME) && ui.mode !== "showdown") return "nie teraz";
   return "brak celu na tym polu albo kosztu dodatkowego";
+}
+function deployHtml(bf) {
+  return (bf.gear || []).map((dg, i) => `<button class="dgear ${dg.owner === ME ? "mine" : ""}" data-dgear="${bf.idx}:${i}" title="${esc(dg.card.name)}">⚑ ${esc(shortName(dg.card))}</button>`).join("");
 }
 function hiddenHtml(bf) {
   if (!bf.hidden) return "";
@@ -442,7 +450,7 @@ function render() {
       <div class="bfstrip" data-bfcard="${bf.idx}" role="button" tabindex="0" aria-label="Pole bitwy ${esc(bf.card.name)}">${bfCardHtml(bf.card, 'tabindex="-1"')}
         <span class="bfinfo"><b>${esc(bf.card.name)}</b><span class="ctl2 k-${ctl}">${ctl === "niczyje" ? "Niczyje" : ctl === "twoje" ? "Twoje" : "Bota"}</span><small>${prettyText(bf.card).html}</small></span></div>
       <div class="half" data-drop="${bf.idx}">${here.filter((u) => u.owner === ME).map(U).join("")}${ghostsAt(bf.idx, ME)}</div>
-      ${hiddenHtml(bf)}${sendBtn(bf.idx)}${clash}</div>`;
+      ${hiddenHtml(bf)}${deployHtml(bf)}${sendBtn(bf.idx)}${clash}</div>`;
   };
   const okSet = new Set(myMain ? G.playable(me) : ui.mode === "showdown" ? G.playable(me, "showdown") : []);
   const champ = me.championZone ? cardFrame(me.championZone, 'data-champ="1"', okSet.has(me.championZone) ? "ok" : "") : "";
@@ -574,8 +582,8 @@ function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}
     const ok = sd ? G.playable(me, "showdown").includes(card) : myMain && G.playable(me).includes(card);
     if (ok) {
       // Units go to your base or to a battlefield you control.
-      const locs = !sd && card.type === "Unit" ? G.deployLocs(me) : [RB.BASE];
-      const where = (l) => locs.length < 2 ? "" : l === RB.BASE ? " do bazy" : ` na ${esc(G.battlefields[l].card.name)}`;
+      const locs = playLocs(card, sd);
+      const where = (l) => locs.length < 2 && l === RB.BASE ? "" : l === RB.BASE ? " do bazy" : ` na ${esc(G.battlefields[l].card.name)}`;
       for (const l of locs) {
         actions += `<button class="${l === RB.BASE ? "primary" : ""}" data-play="0" data-loc="${l}">Zagraj${where(l)}</button>`;
         if (!sd && card.type === "Unit" && prof.accelerate && G.canPay(me, card, true)) actions += `<button data-play="1" data-loc="${l}">Zagraj${where(l)} z przyspieszeniem</button>`;
@@ -663,6 +671,7 @@ document.addEventListener("click", (e) => {
   }
   if (d.hide !== undefined) { const c = $("sheet")._card; closeSheet(); if (c) act(() => G.hide(G.players[ME], c, +d.hide)); return; }
   if (d.hidden !== undefined) { hiddenSheet(+d.hidden); return; }
+  if (d.dgear !== undefined) { const [bi, i] = d.dgear.split(":").map(Number); const dg = G.battlefields[bi].gear[i]; if (dg) cardSheet(dg.card); return; }
   if (d.playhidden !== undefined) { closeSheet(); playFromHidden(+d.playhidden); return; }
   if (d.ability !== undefined) { closeSheet(); useAbility(d.ability); return; }
   if (d.empower !== undefined) { const u = unitById(d.empower); closeSheet(); if (u) act(() => G.empower(G.players[ME], u)); return; }
@@ -840,9 +849,9 @@ function ctxItemsFor(target) {
     if (!card) return null;
     const ok = sd ? G.playable(me, "showdown").includes(card) : myMain && G.playable(me).includes(card);
     const items = [];
-    const locs = !sd && card.type === "Unit" ? G.deployLocs(me) : [RB.BASE];
+    const locs = playLocs(card, sd);
     for (const l of locs) {
-      const where = locs.length < 2 ? "" : l === RB.BASE ? " do bazy" : ` na ${esc(G.battlefields[l].card.name)}`;
+      const where = locs.length < 2 && l === RB.BASE ? "" : l === RB.BASE ? " do bazy" : ` na ${esc(G.battlefields[l].card.name)}`;
       items.push({ label: `Zagraj${where}`, disabled: !ok, sub: ok ? "" : sd ? "w starciu tylko Action/Reaction" : !myMain ? "nie Twoja faza" : "za mało run", fn: () => beginPlay(card, false, l) });
       if (!sd && card.type === "Unit" && RB.profile(card).accelerate && ok && G.canPay(me, card, true)) items.push({ label: `Zagraj${where} z przyspieszeniem`, fn: () => beginPlay(card, true, l) });
     }
