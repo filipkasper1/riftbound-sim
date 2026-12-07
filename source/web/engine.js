@@ -250,7 +250,7 @@ const RB = (() => {
     const key = card.type + "|" + card.text + (SCRIPTS[card.baseName] || SCRIPTS[card.name] || (card.type === "Gear" && (EQUIP_BONUS[card.baseName] ?? EQUIP_BONUS[card.name]) != null) ? "|" + card.name : "");
     if (profCache.has(key)) return profCache.get(key);
     const p = { accelerate: false, assault: 0, shield: 0, tank: false, ganking: false, deflect: false, hidden: false,
-      temporary: false, timing: "normal", equip: 0, effects: [], unsupported: [], empower: null, addCost: null,
+      temporary: false, timing: "normal", equip: null, effects: [], unsupported: [], empower: null, addCost: null,
       emp: { might: 0, assault: 0, shield: 0, tank: false, ganking: false, deflect: false },
       lvl: [], abilities: [], hunt: 0, disarm: 0, repeat: null, flow: null, backline: false, unique: false, vision: false,
       quickdraw: false, weaponmaster: false, ambush: false, deploy: false, auras: [], costLess: null, modes: null, condBonus: [], enterReadyIf: null };
@@ -843,7 +843,7 @@ const RB = (() => {
       if (card.type === "Unit") return prof.ambush && this.showdownLoc != null && this.unitsOf(p.idx, this.showdownLoc).length > 0;
       return false;
     }
-    hasQD(p, card) { const pr = profile(card); return pr.quickdraw || (!!pr.equip && this.unitsOf(p.idx).some((u) => u.prof.qdAll)); }
+    hasQD(p, card) { const pr = profile(card); return pr.quickdraw || (pr.equip != null && this.unitsOf(p.idx).some((u) => u.prof.qdAll)); }
     // Flow (rule 829): spells in your trash that may be played for their flow cost (then banished).
     flowCost(card) { const ow0 = this.players.find((q) => q.trash.includes(card)); const f = (this.extraFlow && this.extraFlow.get(card)) || profile(card).flow || (ow0 && ow0.gear.some((c) => profile(c).trashAll) ? { energy: card.energy, power: card.power, domains: card.domains, all: true } : null); const ow = f && card.type === "Spell" && this.players.find((q) => q.trash.includes(card)); const cut = ow && this.units.some((u) => u.owner === ow.idx && u.prof.flowCut) ? 2 : 0; return f && { name: card.name, energy: cut ? Math.max(Math.min(1, f.energy), f.energy - cut) : f.energy, power: f.power, domains: f.domains, use: "spell" }; }
     flowPlayable(p, timing = "main") {
@@ -1044,7 +1044,7 @@ const RB = (() => {
       this._discard = opts.discard || null; // cards the player chose for "discard N" (rule: the player picks)
       this._legion = p.played > 0; p.played++;
       this._lastPlayed = card; const notHand = !p.hand.includes(card);
-      if (profile(card).equip) p.eqPlayedT = this.turn;
+      if (profile(card).equip != null) p.eqPlayedT = this.turn;
       if (notHand) (this._notHandQ ||= []).push(p.idx); // Legion: you've played another card this turn
       this._deflected = new Set();
       this._addCostLoc = null;
@@ -1151,7 +1151,7 @@ const RB = (() => {
         p.gear.push(card);
         if (prof.entersExhausted) p.gearExh.set(card, (p.gearExh.get(card) || 0) + 1);
         this.log(`${this.pname(p)} plays gear ${card.name}`, "play", { card, p: p.idx });
-        if (this.hasQD(p, card) && prof.equip) { // rule 819: Quick-Draw attaches it to a unit you control as it is played
+        if (this.hasQD(p, card) && prof.equip != null) { // rule 819: Quick-Draw attaches it to a unit you control as it is played
           const h = target && target.owner === p.idx && this.units.includes(target) ? target : maxBy(this.unitsOf(p.idx), (x) => x.might);
           if (h) this.attach(p, card, h, "Quick-Draw");
         }
@@ -1329,7 +1329,7 @@ const RB = (() => {
     // Equip: pay the Equip cost and attach the gear to a unit you control (rule 818.1.c.2).
     canEquip(p, card) {
       const prof = profile(card);
-      if (!prof.equip || !p.gear.includes(card) || !this.unitsOf(p.idx).length) return false;
+      if (prof.equip == null || !p.gear.includes(card) || !this.unitsOf(p.idx).length) return false;
       if (prof.equipExtra && !prof.equipExtra.ok(this, p)) return false;
       const [e, pw] = prof.equipCost || [0, 0];
       return this.canPay(p, { ...card, energy: e, power: pw });
@@ -1353,7 +1353,7 @@ const RB = (() => {
     }
     // Weaponmaster (rule 821): as it is played, you may attach an Equipment you control, paying its Equip cost minus [A].
     weaponCost(card) { const [e, pw] = profile(card).equipCost || [0, 0]; return { ...card, energy: e, power: Math.max(0, pw - 1) }; }
-    weaponOptions(p) { return [...new Set(p.gear)].filter((c) => profile(c).equip && this.canPay(p, this.weaponCost(c))); }
+    weaponOptions(p) { return [...new Set(p.gear)].filter((c) => profile(c).equip != null && this.canPay(p, this.weaponCost(c))); }
     weaponmaster(p, u, choice) {
       const opts = this.weaponOptions(p);
       const c = choice === false ? null : opts.includes(choice) ? choice : maxBy(opts, (x) => profile(x).equip);
@@ -2039,7 +2039,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       const prof = effOverride ? { effects: effOverride.map((e) => ({ ...e, trigger: "play" })), timing: "normal" } : profile(c);
       const en = g.unitsOf(g.opp(p.idx)), mine = g.unitsOf(p.idx), cost = c.energy + c.power;
       if (c.type === "Unit") return [c.might + cost * 0.5 + (c.isChampion ? 3 : 0) + prof.effects.length, null];
-      if (c.type === "Gear") return prof.equip ? [mine.length ? prof.equip + 0.5 : 0, null] : [prof.deploy ? 1 + prof.auras.length : 0.5, null];
+      if (c.type === "Gear") return prof.equip != null ? [mine.length ? prof.equip + 0.5 : 0, null] : [prof.deploy ? 1 + prof.auras.length : 0.5, null];
       if (["action", "reaction"].includes(prof.timing) && prof.effects.some((e) => ["pump", "stun"].includes(e.kind))) return [0, null];
       let best = 0, target = null;
       if (!effOverride && prof.modes) { const mi = this.pickMode(g, p, c); return this.value(g, p, { ...c, text: "" }, [...prof.effects, ...prof.modes[mi].effects]); }
@@ -2183,7 +2183,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       for (const c of g.playable(p, "showdown")) {
         const prof = profile(c);
         if (c.type === "Unit") { cands.push([c, {}, null, true]); continue; }
-        cands.push([c, {}, c.type === "Gear" ? [{ kind: "pump", amount: prof.equip }] : prof.effects]);
+        cands.push([c, {}, c.type === "Gear" ? [{ kind: "pump", amount: prof.equip || 0 }] : prof.effects]);
       }
       for (const b of g.hiddenPlayable(p)) if (b.idx === loc && b.hidden.card.type === "Spell") cands.push([b.hidden.card, { fromHidden: b.idx }, profile(b.hidden.card).effects]);
       for (const c of g.flowPlayable(p, "showdown")) cands.push([c, { flow: true }, profile(c).effects]);
@@ -2295,7 +2295,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
     targetKind(card, mode = null) {
       const prof = profile(card);
       if (prof.modes && mode != null && prof.modes[mode]) return effectsTarget([...prof.effects.filter((e) => e.trigger === "play"), ...prof.modes[mode].effects], card.type === "Unit");
-      if (card.type === "Gear") return prof.quickdraw && prof.equip ? "friendly" : null; // other gear goes to the base; Equip is separate (818)
+      if (card.type === "Gear") return prof.quickdraw && prof.equip != null ? "friendly" : null; // other gear goes to the base; Equip is separate (818)
       return effectsTarget(prof.effects.filter((e) => e.trigger === "play" && !(e.paid && !this._uiPaid)), card.type === "Unit");
     }
     abilityTargetKind(key, p) {

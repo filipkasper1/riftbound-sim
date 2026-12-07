@@ -564,10 +564,10 @@ function gearTiles(p) {
     const ex = k < (p.gearExh.get(c) || 0), tp = tapCls(`g${p.idx}.${i}`, ex), prof = RB.profile(c), myMain = isMe && ui.mode === "main" && G.active === ME && !ui.busy;
     const can = myMain && G.canEquip(p, c), [e, pw] = prof.equipCost || [0, 0];
     const abl = isMe && G.abilitiesOf(p).some((a) => a.kind === "gear" && a.card === c && abilityOk(a));
-    const badge = prof.equip ? (can ? `Equip ${e}${pw ? "+" + pw : ""}` : `+${prof.equip}`) : "⚙";
+    const badge = prof.equip != null ? (can ? `Equip ${e}${pw ? "+" + pw : ""}` : `+${prof.equip}`) : "⚙";
     return `<button class="unit gtile o${p.idx} ${ex ? "ex" : ""}${tp.cls} ${can || abl ? "gok" : ""}" style="${tp.st}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}${can ? " · click to attach" : ""}" aria-label="Gear ${esc(c.name)}${ex ? ", exhausted" : ""}">
       <span class="body"><span class="art" style="${artBg(c)}">${glyph(c)}<span class="ini">${ini(c)}</span>${scan(c, "crop")}</span><span class="un">${esc(shortName(c))}</span></span>
-      <span class="gk ${prof.equip ? "eq" : ""}">${badge}</span></button>`;
+      <span class="gk ${prof.equip != null ? "eq" : ""}">${badge}</span></button>`;
   }).join("");
 }
 function gearChips(p, isMe) {
@@ -575,7 +575,7 @@ function gearChips(p, isMe) {
     const prof = RB.profile(c), myMain = isMe && ui.mode === "main" && G.active === ME && !ui.busy;
     const can = myMain && G.canEquip(p, c), [e, pw] = prof.equipCost || [0, 0];
     const abl = isMe && G.abilitiesOf(p).some((a) => a.kind === "gear" && a.card === c && abilityOk(a));
-    return `<button class="chip ${can || abl ? "ok" : ""}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}">⚔ ${esc(shortName(c))}${prof.equip ? ` · ${can ? "Attach" : "Equip"} ${e}${pw ? "+" + pw + " power" : ""}` : ""}</button>`;
+    return `<button class="chip ${can || abl ? "ok" : ""}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}">⚔ ${esc(shortName(c))}${prof.equip != null ? ` · ${can ? "Attach" : "Equip"} ${e}${pw ? "+" + pw + " power" : ""}` : ""}</button>`;
   }).join("");
 }
 
@@ -1045,7 +1045,7 @@ function ctxItemsFor(target) {
     const [pi, i] = gear.dataset.gearview ? gear.dataset.gearview.split(":").map(Number) : [ME, +gear.dataset.equip];
     const c = G.players[pi].gear[i]; if (!c) return null;
     const items = [];
-    if (pi === ME && RB.profile(c).equip) items.push({ label: "Attach (Equip)", disabled: !(myMain && G.canEquip(me, c)), sub: myMain ? (G.canEquip(me, c) ? "" : "not enough runes or no units") : "not your phase",
+    if (pi === ME && RB.profile(c).equip != null) items.push({ label: "Attach (Equip)", disabled: !(myMain && G.canEquip(me, c)), sub: myMain ? (G.canEquip(me, c) ? "" : "not enough runes or no units") : "not your phase",
       fn: () => { ui.pending = { card: c, equip: true, cands: G.unitsOf(ME), back: ui.mode }; ui.mode = "target"; render(); } });
     if (pi === ME) items.push(...abilityItems((a) => a.kind === "gear" && a.card === c));
     items.push({ label: "Show card", fn: () => cardSheet(c) });

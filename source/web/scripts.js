@@ -16,7 +16,7 @@
   const enemyFirst = (p, k) => (u) => (u.owner !== p.idx ? 1000 : 0) + bestKill(k)(u) / 100;
   const killable = (k) => (u) => u.lethal <= k;
   const bestKill = (k) => (u) => (u.lethal <= k ? 1000 : 0) + val(u);
-  const hasEquip = (g, p) => g.allGear(p.idx).filter((c) => RB.profile(c).equip);
+  const hasEquip = (g, p) => g.allGear(p.idx).filter((c) => RB.profile(c).equip != null);
   const battlefieldOpt = async (g, p, title, list = g.battlefields, def = 0) => {
     if (!list.length) return null;
     const i = await g.option(p, title, list.map((b) => b.card.name), Math.min(def, list.length - 1));
@@ -68,7 +68,7 @@
     if (kills.length) { p.xp += kills.length; g.log(`${g.pname(p)} gains ${kills.length} XP`, "play", { p: p.idx }); }
   } });
   S("Angle Shot", { full: true, val: 1, play: async (g, p) => {
-    const eq = g.allGear().filter((c) => RB.profile(c).equip);
+    const eq = g.allGear().filter((c) => RB.profile(c).equip != null);
     if (eq.length) {
       const [c] = await g.pickCards(p, eq, { min: 0, max: 1, title: "Choose equipment to move or detach", def: [] });
       if (c) {
@@ -524,7 +524,7 @@
   } });
   S("Relentless Pursuit", { full: true, tgt: "friendly", val: 2, play: async (g, p, x) => {
     const u = await pick(g, p, x, g.mine(p), { score: (u) => u.might }); if (!u) return;
-    const eq = p.gear.filter((c) => RB.profile(c).equip);
+    const eq = p.gear.filter((c) => RB.profile(c).equip != null);
     const [c] = eq.length ? await g.pickCards(p, eq, { min: 0, max: 1, title: "Attach equipment (optional)" }) : [];
     if (c) g.attach(p, c, u, "Relentless Pursuit");
     (u.tkHooks ||= {}).conquer = async (gg, v) => { if (await gg.yes(p, `Return ${v.card.name} to base?`, false)) v.loc = BASE; };
@@ -673,7 +673,7 @@
     if (!x.paid || !x.src) return;
     const gs = g.allGear(g.opp(p.idx)); const [c] = gs.length ? await g.pickCards(p, gs, { min: 1, max: 1, title: "Take control of an opponent's gear", def: [...gs].sort((a, b) => (RB.profile(b).equip || 0) - (RB.profile(a).equip || 0)) }) : [];
     if (!c) return; const was = g.removeGear(c); const me = x.src;
-    if (RB.profile(c).equip) { p.gear.push(c); g.attach(p, c, me, "Akshan"); } else p.gear.push(c);
+    if (RB.profile(c).equip != null) { p.gear.push(c); g.attach(p, c, me, "Akshan"); } else p.gear.push(c);
     me.onDie = async (gg) => { const q = gg.removeGear(c); if (q && was) was.gear.push(c); };
   } });
   S("Albus Ferros", { full: true, play: async (g, p) => { let k = 0; for (const u of g.mine(p)) if (u.buffed && await g.yes(p, `Spend the buff of ${u.card.name} for a rune?`, true)) { await g.spendBuff(u); k++; } if (k) await g.fx(p, "channel", k, null, { exhausted: true }); } });
@@ -1056,7 +1056,7 @@
     if (c) { g.takeFromDeck(p, c); g.pay(p, c); const here = c.type === "Unit" && atBf(me) && await g.yes(p, `Play ${c.name} here?`, true); await g.playFree(p, c, here ? me.loc : BASE); }
     g.recycleCards(p, top.filter((k) => k !== c));
   } });
-  S("Rell - Magnetic", { attack: async (g, p, x) => { const me = x.src; if (!me) return; const eq = p.hand.filter((c) => c.type === "Gear" && RB.profile(c).equip && c.energy <= 2); const [c] = eq.length ? await g.pickCards(p, eq, { min: 0, max: 1, title: "Play a gear for free and attach it to Rell", def: [maxBy(eq, (k) => RB.profile(k).equip)] }) : []; if (!c) return; p.hand.splice(p.hand.indexOf(c), 1); await g.playFree(p, c, BASE); if (p.gear.includes(c)) g.attach(p, c, me, "Rell"); } });
+  S("Rell - Magnetic", { attack: async (g, p, x) => { const me = x.src; if (!me) return; const eq = p.hand.filter((c) => c.type === "Gear" && RB.profile(c).equip != null && c.energy <= 2); const [c] = eq.length ? await g.pickCards(p, eq, { min: 0, max: 1, title: "Play a gear for free and attach it to Rell", def: [maxBy(eq, (k) => RB.profile(k).equip)] }) : []; if (!c) return; p.hand.splice(p.hand.indexOf(c), 1); await g.playFree(p, c, BASE); if (p.gear.includes(c)) g.attach(p, c, me, "Rell"); } });
   S("Renata Glasc - Industrialist", { full: true, prof: { tokensReady: true } });
   S("Renekton - Brute", { prof: { empAt: 10, emp: { ...EMP0, deflect: true, ganking: true } } });
   S("Rengar - Pouncing", { prof: { playAttack: true } });
@@ -1371,10 +1371,10 @@
     const cands = g.mine(p).filter((u) => u.loc !== b.idx && !u.noMove); if (!cands.length) return;
     if (!await mayEx(g, p, x, `exhaust and pay {Rainbow} to move a unit to ${b.card.name}?`, { power: 1 }, g.foes(p, b.idx).reduce((a, u) => a + u.might, 0) < maxBy(cands, (u) => u.might).might)) return;
     const u = await g.choose(p, cands, { score: (v) => v.might, label: `move to ${b.card.name}` }); if (u) await g.moveBy(p, u, b.idx); } });
-  const detachedEq = (p) => [...new Set(p.gear)].filter((c) => RB.profile(c).equip);
+  const detachedEq = (p) => [...new Set(p.gear)].filter((c) => RB.profile(c).equip != null);
   const attachedEq = (g, p) => g.mine(p).flatMap((u) => (u.equipment || []).map((c) => ({ c, u })));
   S("Jax - Grandmaster at Arms", { full: true, abilities: [
-    LA(":rb_energy_1:, {T}: Attach a detached Equipment you control to a unit you control.", async (g, p) => { const eq = detachedEq(p); const [c] = await g.pickCards(p, eq, { min: 1, max: 1, title: "Equipment to attach", def: [maxBy(eq, (c) => RB.profile(c).equip)] }); if (!c) return; const u = await g.choose(p, g.mine(p), { score: (v) => v.might + (atBf(v) ? 3 : 0), label: `attach ${c.name}` }); if (u) g.attach(p, c, u, "Jax"); },
+    LA(":rb_energy_1:, {T}: Attach a detached Equipment you control to a unit you control.", async (g, p) => { const eq = detachedEq(p); const [c] = await g.pickCards(p, eq, { min: 1, max: 1, title: "Equipment to attach", def: [maxBy(eq, (c) => RB.profile(c).equip != null)] }); if (!c) return; const u = await g.choose(p, g.mine(p), { score: (v) => v.might + (atBf(v) ? 3 : 0), label: `attach ${c.name}` }); if (u) g.attach(p, c, u, "Jax"); },
       { energy: 1, val: 1.5, canUse: (g, p) => detachedEq(p).length > 0 && g.mine(p).length > 0 }),
     LA("{T}: Attach an attached Equipment you control to a unit you control.", async (g, p) => { const at = attachedEq(g, p); const [c] = await g.pickCards(p, at.map((a) => a.c), { min: 1, max: 1, title: "Equipment to move" }); if (!c) return; const from = at.find((a) => a.c === c).u; const u = await g.choose(p, g.mine(p).filter((v) => v !== from), { score: (v) => v.might, label: `move ${c.name}` }); if (!u) return; g.removeGear(c); p.gear.push(c); g.attach(p, c, u, "Jax"); },
       { val: 0.1, canUse: (g, p) => attachedEq(g, p).length > 0 && g.mine(p).length > 1 }) ] });
@@ -1500,9 +1500,9 @@
   SB("Firelights' Hideout", { conquer: async (g, p) => { p.accelNextT = g.turn; g.log(`${g.pname(p)}'s next unit this turn has Accelerate (Firelights' Hideout)`, "play", { p: p.idx }); } });
   SB("Forbidding Waste", { prof: { bfAura: (g, b, u) => (g.combatLoc === b.idx && u.owner !== g.attacker && g.unitsOf(u.owner, b.idx).length === 1 ? { might: -2 } : null) } });
   SB("Forge of the Fluft", { prof: { bfAbilities: (g, b, p) => b.controller !== p.idx ? [] : [{ kind: "legend", card: p.deck.legend, ab: bfAb("{T}: Attach an Equipment you control to a unit you control. (Forge of the Fluft)",
-    async (gg, pp) => { const eq = pp.gear.filter((c) => RB.profile(c).equip); const us = gg.mine(pp); if (!eq.length || !us.length) return;
+    async (gg, pp) => { const eq = pp.gear.filter((c) => RB.profile(c).equip != null); const us = gg.mine(pp); if (!eq.length || !us.length) return;
       const [c] = await gg.pickCards(pp, eq, { min: 1, max: 1, title: "Equipment to attach" }); const u = await gg.choose(pp, us, { score: (u) => u.might, label: "Attach to" }); if (c && u) gg.attach(pp, c, u, "Forge of the Fluft"); },
-    { exhaust: true, val: 1.2, canUse: (gg, pp) => pp.gear.some((c) => RB.profile(c).equip) && gg.mine(pp).length > 0 }) }] } });
+    { exhaust: true, val: 1.2, canUse: (gg, pp) => pp.gear.some((c) => RB.profile(c).equip != null) && gg.mine(pp).length > 0 }) }] } });
   SB("Forgotten Library", { prof: { bfOnSpell: async (g, b, p, card) => { if (b.controller === p.idx && (p.lastSpellE || 0) >= 4) { g.log(`${g.pname(p)} predicts (Forgotten Library)`, "play", { p: p.idx }); await g.fx(p, "predict", 1); } } } });
   SB("Forgotten Monument", { prof: { bfNoScore: (g, b, p) => (p.turnsTaken || 0) < 3 } });
   SB("Fortified Position", { prof: { bfCombat: async (g, b, att, def) => { const us = myHere(g, def, b); if (!us.length) return;

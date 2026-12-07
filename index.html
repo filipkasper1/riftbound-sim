@@ -1535,7 +1535,7 @@ const RB = (() => {
     const key = card.type + "|" + card.text + (SCRIPTS[card.baseName] || SCRIPTS[card.name] || (card.type === "Gear" && (EQUIP_BONUS[card.baseName] ?? EQUIP_BONUS[card.name]) != null) ? "|" + card.name : "");
     if (profCache.has(key)) return profCache.get(key);
     const p = { accelerate: false, assault: 0, shield: 0, tank: false, ganking: false, deflect: false, hidden: false,
-      temporary: false, timing: "normal", equip: 0, effects: [], unsupported: [], empower: null, addCost: null,
+      temporary: false, timing: "normal", equip: null, effects: [], unsupported: [], empower: null, addCost: null,
       emp: { might: 0, assault: 0, shield: 0, tank: false, ganking: false, deflect: false },
       lvl: [], abilities: [], hunt: 0, disarm: 0, repeat: null, flow: null, backline: false, unique: false, vision: false,
       quickdraw: false, weaponmaster: false, ambush: false, deploy: false, auras: [], costLess: null, modes: null, condBonus: [], enterReadyIf: null };
@@ -2128,7 +2128,7 @@ const RB = (() => {
       if (card.type === "Unit") return prof.ambush && this.showdownLoc != null && this.unitsOf(p.idx, this.showdownLoc).length > 0;
       return false;
     }
-    hasQD(p, card) { const pr = profile(card); return pr.quickdraw || (!!pr.equip && this.unitsOf(p.idx).some((u) => u.prof.qdAll)); }
+    hasQD(p, card) { const pr = profile(card); return pr.quickdraw || (pr.equip != null && this.unitsOf(p.idx).some((u) => u.prof.qdAll)); }
     // Flow (rule 829): spells in your trash that may be played for their flow cost (then banished).
     flowCost(card) { const ow0 = this.players.find((q) => q.trash.includes(card)); const f = (this.extraFlow && this.extraFlow.get(card)) || profile(card).flow || (ow0 && ow0.gear.some((c) => profile(c).trashAll) ? { energy: card.energy, power: card.power, domains: card.domains, all: true } : null); const ow = f && card.type === "Spell" && this.players.find((q) => q.trash.includes(card)); const cut = ow && this.units.some((u) => u.owner === ow.idx && u.prof.flowCut) ? 2 : 0; return f && { name: card.name, energy: cut ? Math.max(Math.min(1, f.energy), f.energy - cut) : f.energy, power: f.power, domains: f.domains, use: "spell" }; }
     flowPlayable(p, timing = "main") {
@@ -2329,7 +2329,7 @@ const RB = (() => {
       this._discard = opts.discard || null; // cards the player chose for "discard N" (rule: the player picks)
       this._legion = p.played > 0; p.played++;
       this._lastPlayed = card; const notHand = !p.hand.includes(card);
-      if (profile(card).equip) p.eqPlayedT = this.turn;
+      if (profile(card).equip != null) p.eqPlayedT = this.turn;
       if (notHand) (this._notHandQ ||= []).push(p.idx); // Legion: you've played another card this turn
       this._deflected = new Set();
       this._addCostLoc = null;
@@ -2436,7 +2436,7 @@ const RB = (() => {
         p.gear.push(card);
         if (prof.entersExhausted) p.gearExh.set(card, (p.gearExh.get(card) || 0) + 1);
         this.log(`${this.pname(p)} plays gear ${card.name}`, "play", { card, p: p.idx });
-        if (this.hasQD(p, card) && prof.equip) { // rule 819: Quick-Draw attaches it to a unit you control as it is played
+        if (this.hasQD(p, card) && prof.equip != null) { // rule 819: Quick-Draw attaches it to a unit you control as it is played
           const h = target && target.owner === p.idx && this.units.includes(target) ? target : maxBy(this.unitsOf(p.idx), (x) => x.might);
           if (h) this.attach(p, card, h, "Quick-Draw");
         }
@@ -2614,7 +2614,7 @@ const RB = (() => {
     // Equip: pay the Equip cost and attach the gear to a unit you control (rule 818.1.c.2).
     canEquip(p, card) {
       const prof = profile(card);
-      if (!prof.equip || !p.gear.includes(card) || !this.unitsOf(p.idx).length) return false;
+      if (prof.equip == null || !p.gear.includes(card) || !this.unitsOf(p.idx).length) return false;
       if (prof.equipExtra && !prof.equipExtra.ok(this, p)) return false;
       const [e, pw] = prof.equipCost || [0, 0];
       return this.canPay(p, { ...card, energy: e, power: pw });
@@ -2638,7 +2638,7 @@ const RB = (() => {
     }
     // Weaponmaster (rule 821): as it is played, you may attach an Equipment you control, paying its Equip cost minus [A].
     weaponCost(card) { const [e, pw] = profile(card).equipCost || [0, 0]; return { ...card, energy: e, power: Math.max(0, pw - 1) }; }
-    weaponOptions(p) { return [...new Set(p.gear)].filter((c) => profile(c).equip && this.canPay(p, this.weaponCost(c))); }
+    weaponOptions(p) { return [...new Set(p.gear)].filter((c) => profile(c).equip != null && this.canPay(p, this.weaponCost(c))); }
     weaponmaster(p, u, choice) {
       const opts = this.weaponOptions(p);
       const c = choice === false ? null : opts.includes(choice) ? choice : maxBy(opts, (x) => profile(x).equip);
@@ -3324,7 +3324,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       const prof = effOverride ? { effects: effOverride.map((e) => ({ ...e, trigger: "play" })), timing: "normal" } : profile(c);
       const en = g.unitsOf(g.opp(p.idx)), mine = g.unitsOf(p.idx), cost = c.energy + c.power;
       if (c.type === "Unit") return [c.might + cost * 0.5 + (c.isChampion ? 3 : 0) + prof.effects.length, null];
-      if (c.type === "Gear") return prof.equip ? [mine.length ? prof.equip + 0.5 : 0, null] : [prof.deploy ? 1 + prof.auras.length : 0.5, null];
+      if (c.type === "Gear") return prof.equip != null ? [mine.length ? prof.equip + 0.5 : 0, null] : [prof.deploy ? 1 + prof.auras.length : 0.5, null];
       if (["action", "reaction"].includes(prof.timing) && prof.effects.some((e) => ["pump", "stun"].includes(e.kind))) return [0, null];
       let best = 0, target = null;
       if (!effOverride && prof.modes) { const mi = this.pickMode(g, p, c); return this.value(g, p, { ...c, text: "" }, [...prof.effects, ...prof.modes[mi].effects]); }
@@ -3468,7 +3468,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       for (const c of g.playable(p, "showdown")) {
         const prof = profile(c);
         if (c.type === "Unit") { cands.push([c, {}, null, true]); continue; }
-        cands.push([c, {}, c.type === "Gear" ? [{ kind: "pump", amount: prof.equip }] : prof.effects]);
+        cands.push([c, {}, c.type === "Gear" ? [{ kind: "pump", amount: prof.equip || 0 }] : prof.effects]);
       }
       for (const b of g.hiddenPlayable(p)) if (b.idx === loc && b.hidden.card.type === "Spell") cands.push([b.hidden.card, { fromHidden: b.idx }, profile(b.hidden.card).effects]);
       for (const c of g.flowPlayable(p, "showdown")) cands.push([c, { flow: true }, profile(c).effects]);
@@ -3580,7 +3580,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
     targetKind(card, mode = null) {
       const prof = profile(card);
       if (prof.modes && mode != null && prof.modes[mode]) return effectsTarget([...prof.effects.filter((e) => e.trigger === "play"), ...prof.modes[mode].effects], card.type === "Unit");
-      if (card.type === "Gear") return prof.quickdraw && prof.equip ? "friendly" : null; // other gear goes to the base; Equip is separate (818)
+      if (card.type === "Gear") return prof.quickdraw && prof.equip != null ? "friendly" : null; // other gear goes to the base; Equip is separate (818)
       return effectsTarget(prof.effects.filter((e) => e.trigger === "play" && !(e.paid && !this._uiPaid)), card.type === "Unit");
     }
     abilityTargetKind(key, p) {
@@ -3639,7 +3639,7 @@ if (typeof module !== "undefined") { module.exports = RB; require("./scripts.js"
   const enemyFirst = (p, k) => (u) => (u.owner !== p.idx ? 1000 : 0) + bestKill(k)(u) / 100;
   const killable = (k) => (u) => u.lethal <= k;
   const bestKill = (k) => (u) => (u.lethal <= k ? 1000 : 0) + val(u);
-  const hasEquip = (g, p) => g.allGear(p.idx).filter((c) => RB.profile(c).equip);
+  const hasEquip = (g, p) => g.allGear(p.idx).filter((c) => RB.profile(c).equip != null);
   const battlefieldOpt = async (g, p, title, list = g.battlefields, def = 0) => {
     if (!list.length) return null;
     const i = await g.option(p, title, list.map((b) => b.card.name), Math.min(def, list.length - 1));
@@ -3691,7 +3691,7 @@ if (typeof module !== "undefined") { module.exports = RB; require("./scripts.js"
     if (kills.length) { p.xp += kills.length; g.log(`${g.pname(p)} gains ${kills.length} XP`, "play", { p: p.idx }); }
   } });
   S("Angle Shot", { full: true, val: 1, play: async (g, p) => {
-    const eq = g.allGear().filter((c) => RB.profile(c).equip);
+    const eq = g.allGear().filter((c) => RB.profile(c).equip != null);
     if (eq.length) {
       const [c] = await g.pickCards(p, eq, { min: 0, max: 1, title: "Choose equipment to move or detach", def: [] });
       if (c) {
@@ -4147,7 +4147,7 @@ if (typeof module !== "undefined") { module.exports = RB; require("./scripts.js"
   } });
   S("Relentless Pursuit", { full: true, tgt: "friendly", val: 2, play: async (g, p, x) => {
     const u = await pick(g, p, x, g.mine(p), { score: (u) => u.might }); if (!u) return;
-    const eq = p.gear.filter((c) => RB.profile(c).equip);
+    const eq = p.gear.filter((c) => RB.profile(c).equip != null);
     const [c] = eq.length ? await g.pickCards(p, eq, { min: 0, max: 1, title: "Attach equipment (optional)" }) : [];
     if (c) g.attach(p, c, u, "Relentless Pursuit");
     (u.tkHooks ||= {}).conquer = async (gg, v) => { if (await gg.yes(p, `Return ${v.card.name} to base?`, false)) v.loc = BASE; };
@@ -4296,7 +4296,7 @@ if (typeof module !== "undefined") { module.exports = RB; require("./scripts.js"
     if (!x.paid || !x.src) return;
     const gs = g.allGear(g.opp(p.idx)); const [c] = gs.length ? await g.pickCards(p, gs, { min: 1, max: 1, title: "Take control of an opponent's gear", def: [...gs].sort((a, b) => (RB.profile(b).equip || 0) - (RB.profile(a).equip || 0)) }) : [];
     if (!c) return; const was = g.removeGear(c); const me = x.src;
-    if (RB.profile(c).equip) { p.gear.push(c); g.attach(p, c, me, "Akshan"); } else p.gear.push(c);
+    if (RB.profile(c).equip != null) { p.gear.push(c); g.attach(p, c, me, "Akshan"); } else p.gear.push(c);
     me.onDie = async (gg) => { const q = gg.removeGear(c); if (q && was) was.gear.push(c); };
   } });
   S("Albus Ferros", { full: true, play: async (g, p) => { let k = 0; for (const u of g.mine(p)) if (u.buffed && await g.yes(p, `Spend the buff of ${u.card.name} for a rune?`, true)) { await g.spendBuff(u); k++; } if (k) await g.fx(p, "channel", k, null, { exhausted: true }); } });
@@ -4679,7 +4679,7 @@ if (typeof module !== "undefined") { module.exports = RB; require("./scripts.js"
     if (c) { g.takeFromDeck(p, c); g.pay(p, c); const here = c.type === "Unit" && atBf(me) && await g.yes(p, `Play ${c.name} here?`, true); await g.playFree(p, c, here ? me.loc : BASE); }
     g.recycleCards(p, top.filter((k) => k !== c));
   } });
-  S("Rell - Magnetic", { attack: async (g, p, x) => { const me = x.src; if (!me) return; const eq = p.hand.filter((c) => c.type === "Gear" && RB.profile(c).equip && c.energy <= 2); const [c] = eq.length ? await g.pickCards(p, eq, { min: 0, max: 1, title: "Play a gear for free and attach it to Rell", def: [maxBy(eq, (k) => RB.profile(k).equip)] }) : []; if (!c) return; p.hand.splice(p.hand.indexOf(c), 1); await g.playFree(p, c, BASE); if (p.gear.includes(c)) g.attach(p, c, me, "Rell"); } });
+  S("Rell - Magnetic", { attack: async (g, p, x) => { const me = x.src; if (!me) return; const eq = p.hand.filter((c) => c.type === "Gear" && RB.profile(c).equip != null && c.energy <= 2); const [c] = eq.length ? await g.pickCards(p, eq, { min: 0, max: 1, title: "Play a gear for free and attach it to Rell", def: [maxBy(eq, (k) => RB.profile(k).equip)] }) : []; if (!c) return; p.hand.splice(p.hand.indexOf(c), 1); await g.playFree(p, c, BASE); if (p.gear.includes(c)) g.attach(p, c, me, "Rell"); } });
   S("Renata Glasc - Industrialist", { full: true, prof: { tokensReady: true } });
   S("Renekton - Brute", { prof: { empAt: 10, emp: { ...EMP0, deflect: true, ganking: true } } });
   S("Rengar - Pouncing", { prof: { playAttack: true } });
@@ -4994,10 +4994,10 @@ if (typeof module !== "undefined") { module.exports = RB; require("./scripts.js"
     const cands = g.mine(p).filter((u) => u.loc !== b.idx && !u.noMove); if (!cands.length) return;
     if (!await mayEx(g, p, x, `exhaust and pay {Rainbow} to move a unit to ${b.card.name}?`, { power: 1 }, g.foes(p, b.idx).reduce((a, u) => a + u.might, 0) < maxBy(cands, (u) => u.might).might)) return;
     const u = await g.choose(p, cands, { score: (v) => v.might, label: `move to ${b.card.name}` }); if (u) await g.moveBy(p, u, b.idx); } });
-  const detachedEq = (p) => [...new Set(p.gear)].filter((c) => RB.profile(c).equip);
+  const detachedEq = (p) => [...new Set(p.gear)].filter((c) => RB.profile(c).equip != null);
   const attachedEq = (g, p) => g.mine(p).flatMap((u) => (u.equipment || []).map((c) => ({ c, u })));
   S("Jax - Grandmaster at Arms", { full: true, abilities: [
-    LA(":rb_energy_1:, {T}: Attach a detached Equipment you control to a unit you control.", async (g, p) => { const eq = detachedEq(p); const [c] = await g.pickCards(p, eq, { min: 1, max: 1, title: "Equipment to attach", def: [maxBy(eq, (c) => RB.profile(c).equip)] }); if (!c) return; const u = await g.choose(p, g.mine(p), { score: (v) => v.might + (atBf(v) ? 3 : 0), label: `attach ${c.name}` }); if (u) g.attach(p, c, u, "Jax"); },
+    LA(":rb_energy_1:, {T}: Attach a detached Equipment you control to a unit you control.", async (g, p) => { const eq = detachedEq(p); const [c] = await g.pickCards(p, eq, { min: 1, max: 1, title: "Equipment to attach", def: [maxBy(eq, (c) => RB.profile(c).equip != null)] }); if (!c) return; const u = await g.choose(p, g.mine(p), { score: (v) => v.might + (atBf(v) ? 3 : 0), label: `attach ${c.name}` }); if (u) g.attach(p, c, u, "Jax"); },
       { energy: 1, val: 1.5, canUse: (g, p) => detachedEq(p).length > 0 && g.mine(p).length > 0 }),
     LA("{T}: Attach an attached Equipment you control to a unit you control.", async (g, p) => { const at = attachedEq(g, p); const [c] = await g.pickCards(p, at.map((a) => a.c), { min: 1, max: 1, title: "Equipment to move" }); if (!c) return; const from = at.find((a) => a.c === c).u; const u = await g.choose(p, g.mine(p).filter((v) => v !== from), { score: (v) => v.might, label: `move ${c.name}` }); if (!u) return; g.removeGear(c); p.gear.push(c); g.attach(p, c, u, "Jax"); },
       { val: 0.1, canUse: (g, p) => attachedEq(g, p).length > 0 && g.mine(p).length > 1 }) ] });
@@ -5123,9 +5123,9 @@ if (typeof module !== "undefined") { module.exports = RB; require("./scripts.js"
   SB("Firelights' Hideout", { conquer: async (g, p) => { p.accelNextT = g.turn; g.log(`${g.pname(p)}'s next unit this turn has Accelerate (Firelights' Hideout)`, "play", { p: p.idx }); } });
   SB("Forbidding Waste", { prof: { bfAura: (g, b, u) => (g.combatLoc === b.idx && u.owner !== g.attacker && g.unitsOf(u.owner, b.idx).length === 1 ? { might: -2 } : null) } });
   SB("Forge of the Fluft", { prof: { bfAbilities: (g, b, p) => b.controller !== p.idx ? [] : [{ kind: "legend", card: p.deck.legend, ab: bfAb("{T}: Attach an Equipment you control to a unit you control. (Forge of the Fluft)",
-    async (gg, pp) => { const eq = pp.gear.filter((c) => RB.profile(c).equip); const us = gg.mine(pp); if (!eq.length || !us.length) return;
+    async (gg, pp) => { const eq = pp.gear.filter((c) => RB.profile(c).equip != null); const us = gg.mine(pp); if (!eq.length || !us.length) return;
       const [c] = await gg.pickCards(pp, eq, { min: 1, max: 1, title: "Equipment to attach" }); const u = await gg.choose(pp, us, { score: (u) => u.might, label: "Attach to" }); if (c && u) gg.attach(pp, c, u, "Forge of the Fluft"); },
-    { exhaust: true, val: 1.2, canUse: (gg, pp) => pp.gear.some((c) => RB.profile(c).equip) && gg.mine(pp).length > 0 }) }] } });
+    { exhaust: true, val: 1.2, canUse: (gg, pp) => pp.gear.some((c) => RB.profile(c).equip != null) && gg.mine(pp).length > 0 }) }] } });
   SB("Forgotten Library", { prof: { bfOnSpell: async (g, b, p, card) => { if (b.controller === p.idx && (p.lastSpellE || 0) >= 4) { g.log(`${g.pname(p)} predicts (Forgotten Library)`, "play", { p: p.idx }); await g.fx(p, "predict", 1); } } } });
   SB("Forgotten Monument", { prof: { bfNoScore: (g, b, p) => (p.turnsTaken || 0) < 3 } });
   SB("Fortified Position", { prof: { bfCombat: async (g, b, att, def) => { const us = myHere(g, def, b); if (!us.length) return;
@@ -6222,10 +6222,10 @@ function gearTiles(p) {
     const ex = k < (p.gearExh.get(c) || 0), tp = tapCls(`g${p.idx}.${i}`, ex), prof = RB.profile(c), myMain = isMe && ui.mode === "main" && G.active === ME && !ui.busy;
     const can = myMain && G.canEquip(p, c), [e, pw] = prof.equipCost || [0, 0];
     const abl = isMe && G.abilitiesOf(p).some((a) => a.kind === "gear" && a.card === c && abilityOk(a));
-    const badge = prof.equip ? (can ? `Equip ${e}${pw ? "+" + pw : ""}` : `+${prof.equip}`) : "⚙";
+    const badge = prof.equip != null ? (can ? `Equip ${e}${pw ? "+" + pw : ""}` : `+${prof.equip}`) : "⚙";
     return `<button class="unit gtile o${p.idx} ${ex ? "ex" : ""}${tp.cls} ${can || abl ? "gok" : ""}" style="${tp.st}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}${can ? " · click to attach" : ""}" aria-label="Gear ${esc(c.name)}${ex ? ", exhausted" : ""}">
       <span class="body"><span class="art" style="${artBg(c)}">${glyph(c)}<span class="ini">${ini(c)}</span>${scan(c, "crop")}</span><span class="un">${esc(shortName(c))}</span></span>
-      <span class="gk ${prof.equip ? "eq" : ""}">${badge}</span></button>`;
+      <span class="gk ${prof.equip != null ? "eq" : ""}">${badge}</span></button>`;
   }).join("");
 }
 function gearChips(p, isMe) {
@@ -6233,7 +6233,7 @@ function gearChips(p, isMe) {
     const prof = RB.profile(c), myMain = isMe && ui.mode === "main" && G.active === ME && !ui.busy;
     const can = myMain && G.canEquip(p, c), [e, pw] = prof.equipCost || [0, 0];
     const abl = isMe && G.abilitiesOf(p).some((a) => a.kind === "gear" && a.card === c && abilityOk(a));
-    return `<button class="chip ${can || abl ? "ok" : ""}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}">⚔ ${esc(shortName(c))}${prof.equip ? ` · ${can ? "Attach" : "Equip"} ${e}${pw ? "+" + pw + " power" : ""}` : ""}</button>`;
+    return `<button class="chip ${can || abl ? "ok" : ""}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}">⚔ ${esc(shortName(c))}${prof.equip != null ? ` · ${can ? "Attach" : "Equip"} ${e}${pw ? "+" + pw + " power" : ""}` : ""}</button>`;
   }).join("");
 }
 
@@ -6703,7 +6703,7 @@ function ctxItemsFor(target) {
     const [pi, i] = gear.dataset.gearview ? gear.dataset.gearview.split(":").map(Number) : [ME, +gear.dataset.equip];
     const c = G.players[pi].gear[i]; if (!c) return null;
     const items = [];
-    if (pi === ME && RB.profile(c).equip) items.push({ label: "Attach (Equip)", disabled: !(myMain && G.canEquip(me, c)), sub: myMain ? (G.canEquip(me, c) ? "" : "not enough runes or no units") : "not your phase",
+    if (pi === ME && RB.profile(c).equip != null) items.push({ label: "Attach (Equip)", disabled: !(myMain && G.canEquip(me, c)), sub: myMain ? (G.canEquip(me, c) ? "" : "not enough runes or no units") : "not your phase",
       fn: () => { ui.pending = { card: c, equip: true, cands: G.unitsOf(ME), back: ui.mode }; ui.mode = "target"; render(); } });
     if (pi === ME) items.push(...abilityItems((a) => a.kind === "gear" && a.card === c));
     items.push({ label: "Show card", fn: () => cardSheet(c) });
