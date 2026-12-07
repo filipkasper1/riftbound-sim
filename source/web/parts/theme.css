@@ -342,3 +342,9 @@ h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btn
 .unit:has(.emp.on) .body { box-shadow: 0 0 0 1.5px #ffd86b, 0 0 0 3.5px var(--side), 0 0 14px rgba(255,216,107,.55), 0 6px 12px rgba(0,0,0,.6); }
 .ctxmenu .ctxl { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .ctxmenu .ctxl .ic { display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; }
+
+/* Tournament deck source line */
+.tsrc { font-size: .8rem; margin: .2rem 0; line-height: 1.35; }
+.tsrc a { color: var(--gold, #c8aa6e); }
+.tsrc.muted { opacity: .7; }
+.legal.warn { color: #e0b050; }

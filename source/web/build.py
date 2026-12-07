@@ -25,6 +25,8 @@ head = f"""<meta charset="utf-8">
 {read("base.css")}{read("game.css")}{read("ui.css")}{art_css}{read("theme.css")}{icon_css}</style>
 """
 js = read("app.js") + read("game.js") + read("builder.js") + read("data.js")
+tdecks = json.loads((root / "data" / "tournament_decks.json").read_text())  # data/tournament_decks.txt -> convert_tournament.py
+js = js.replace("__TDECKS__", json.dumps(tdecks, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
 js = js.replace("__POOL__", json.dumps(pool, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
 html = head + read("body.html") + "\n<script>\n" + (here / "engine.js").read_text() + "\n</script>\n" + js
 (here / "riftbound.html").write_text(html)

@@ -1,0 +1,136 @@
+# Tournament decklists, one per legend, Radiance (Set 5) season only. Source: runesandrift.com Top 8/16 articles.
+# Picked per legend: lists with no currently banned card first, then best placement, then larger event.
+# @ legend | event | date | players | place | player | url
+# C: champion  R: runes  B: battlefields  M: main deck (without the champion)
+
+@ Akali, Rogue Assassin | Riftbound Showdown Manila | 2026-11-29 | 513 | 6th | lovestorm | https://runesandrift.com/riftbound-showdown-manila-top-8-decklists/
+C: Akali, Deadly Weapon
+R: 7 Fury Rune;5 Calm Rune
+B: Targon's Peak;Threshold of the Gray;Void Gate
+M: 2 Blitzcrank, Impassive;3 Defy;3 Discipline;1 En Garde;3 Falling Star;3 Ferrous Forerunner;2 Guardian Angel;3 Jhin, Murderous Artist;3 Kai'Sa, Survivor;3 Lonely Poro;3 Long Sword;1 Not So Fast;3 Scuttle Crab;3 Shuriken Flip;1 Sterak's Gage;2 Vilemaw
+
+@ Azir, Emperor of the Sands | Riftbound Anniversary Tournament (online) | 2026-11-29 | 171 | 1st | PvH | https://runesandrift.com/riftbound-anniversary-tournament-top-16-decklists/
+C: Azir, Sovereign
+R: 7 Calm Rune;5 Order Rune
+B: Trifarian War Camp;Hall of Legends;Seat of Power
+M: 3 Defy;3 Discipline;3 Hidden Blade;3 Doran's Shield;3 Brutalizer;3 Eye of the Herald;3 Guards!;3 B.F. Sword;3 Arise!;3 Soul Sword;3 Hand Hammer;1 En Garde;1 Deathgrip;1 Back Off;1 Battle Preparations;1 Vi, Peacekeeper;1 Kennen, Keeper of Balance
+
+@ Diana, Scorn of the Moon | Qingdao Riftbound Regional Open | 2026-12-06 | 1240 | 2nd | TK.Gambit.叶 | https://runesandrift.com/qingdao-riftbound-regional-top-8-decklists/
+C: Diana, Lunari
+R: 6 Mind Rune;6 Chaos Rune
+B: Sandswept Tomb;Ripper's Bay;Abandoned Hall
+M: 3 Hwei, Brooding Painter;2 Fizz, Trickster;3 Tideturner;3 Ravenbloom Student;2 Hard Bargain;2 Flash;3 Stupefy;2 Acceptable Losses;3 Ride the Wind;2 Moonfall;2 Star-Crossed;2 Gust;2 Retreat;3 Patched Porobot;1 Vex, Apathetic;3 The Empyrean;1 Siren's Song
+
+@ Ekko, Boy Who Shattered Time | Runes & Rift Open #25 (online) | 2026-10-18 | 22 | 6th | Yaw | https://runesandrift.com/riftbound-top-8-decklists-rro-25/
+C: Ekko, Ingenious
+R: 7 Fury Rune;5 Mind Rune
+B: Rockfall Path;Seat of Power;Ripper's Bay
+M: 3 Noxus Hopeful;3 Stupefy;3 Inferna;3 Plundering Poro;2 Cleave;2 Brynhir Thundersong;2 Falling Star;2 Thousand-Tailed Watcher;2 Time Warp;2 Mischievous Marai;2 Shock Blast;2 Temporal Breach;2 Bilgewater Tracker;3 Kai'Sa, Survivor;2 Vayne, Hunter;2 Pyke, Dockside Butcher;2 Ekko, Revolutionary
+
+@ Evelynn, Agony's Embrace | Riftbound Showdown Manila | 2026-11-29 | 513 | 1st | Andre Ryan See | https://runesandrift.com/riftbound-showdown-manila-top-8-decklists/
+C: Evelynn, Entrancing
+R: 6 Body Rune;6 Chaos Rune
+B: Bandle Scouts' Academy;Packed Amphitheater;Startipped Peak
+M: 2 Bedeviling Stranger;2 Boots of Swiftness;2 Edge of Night;2 Ember Monk;1 Ezreal, Prodigy;2 Gust;3 Gutter Guardian;3 Hold 'Em;2 K'Sante, Courageous;1 Momentary Companion;2 Punch First;3 Pyke, Returned;2 Rampage;3 Rengar, Trophy Hunter;2 Star-Crossed;2 Switcheroo;2 The Good Stuff;3 Vex, Apathetic
+
+@ Ezreal, Prodigal Explorer | Runes & Rift Open #26 (online) | 2026-11-14 | 51 | 2nd | GK | https://runesandrift.com/runes-rift-open-26-top-8-decklists/
+C: Ezreal, Prodigy
+R: 6 Mind Rune;6 Chaos Rune
+B: Sigil of the Storm;Void Gate;Frozen Fortress
+M: 3 Stupefy;3 Thousand-Tailed Watcher;3 Gust;3 Pack of Wonders;3 Wages of Pain;3 Bellows Breath;3 Deadly Flourish;3 Bewitching Spirit;2 Treasure Trove;2 Star-Crossed;2 The List;1 Singularity;1 Hard Bargain;1 An Offer You Can't Refuse;3 Fizz, Trickster;3 Vex, Apathetic
+
+@ Fiora, Grand Duelist | Qingdao Riftbound Regional Open | 2026-12-06 | 1240 | 3rd | JHM 豆浆 | https://runesandrift.com/qingdao-riftbound-regional-top-8-decklists/
+C: Fiora, Victorious
+R: 6 Order Rune;6 Body Rune
+B: Monastery of Hirana;Sunken Temple;Valley of Idols
+M: 1 Rengar, Trophy Hunter;2 Vi, Peacekeeper;1 Poppy, Paragon;2 Pit Rookie;3 Sea Monkey;3 Shepherd's Heirloom;3 Pillaged Armory;1 Portable Portal;2 Kinkou Initiate;2 First Mate;3 Punch First;2 Call to Glory;2 Rampage;2 Hidden Blade;3 Rift Herald;2 Harnessed Dragon;1 Mordekaiser, Dominating;2 Riposte;2 Skystrike Squadron
+
+@ Irelia, Blade Dancer | Riftbound Showdown Budapest | 2026-11-29 | 545 | 2nd | HXN Tats | https://runesandrift.com/riftbound-showdown-budapest-top-8-decklists/
+C: Irelia, Fervent
+R: 6 Calm Rune;6 Chaos Rune
+B: Abandoned Hall;Sunken Temple;Targon's Peak
+M: 1 Battle Preparations;3 Boots of Swiftness;2 Charm;3 Defiant Dance;3 Defy;3 Discipline;2 Edge of Night;1 Evelynn, Entrancing;3 Find Your Center;1 Flash;3 Guardian Angel;2 Hunker Down;1 Orianna, Exquisite;1 Ride the Wind;3 Scuttle Crab;2 The Good Stuff;2 Tideturner;1 Twilight Shroud;2 Vex, Apathetic
+
+@ Jayce, Defender of Tomorrow | Riftbound Showdown Orlando | 2026-11-01 | 556 | 7th | Swagyolo420yea | https://runesandrift.com/riftbound-showdown-orlando-top-8-decklists/
+C: Jayce, Brilliant Inventor
+R: 7 Body Rune;5 Mind Rune
+B: Sigil of the Storm;Forgotten Monument;Dragon Roost
+M: 3 Garbage Grabber;3 Flurry of Blades;3 Mobilize;3 Catalyst of Aeons;3 Dazzling Aurora;3 Bellows Breath;3 Gutter Palace;3 Elder Dragon;3 Dredge Up;3 Clairvoyance;3 Platewyrm Egg;2 Repulse;1 Progress Day;1 Sabotage;1 Temporal Breach;1 Avalanche
+
+@ Kai'Sa, Daughter of the Void | Riftbound Showdown Budapest | 2026-11-29 | 545 | 8th | CC Jey | https://runesandrift.com/riftbound-showdown-budapest-top-8-decklists/
+C: Kai'Sa, Survivor
+R: 6 Fury Rune;6 Mind Rune
+B: Frozen Fortress;The Candlelit Sanctum;Void Gate
+M: 2 Bellows Breath;2 Bilgewater Tracker;3 Falling Star;1 Ferrous Forerunner;3 Hextech Ray;2 Lecturing Yordle;3 Noxus Hopeful;3 Plundering Poro;1 Singularity;3 Sky Splitter;2 Smoke Screen;3 Stupefy;2 Temporal Breach;3 The Empyrean;3 Thousand-Tailed Watcher;2 Time Warp;1 Void Seeker
+
+@ Kennen, Heart of the Tempest | Qingdao Riftbound Regional Open | 2026-12-06 | 1240 | 1st | 沈阳哇谷.山青知 | https://runesandrift.com/qingdao-riftbound-regional-top-8-decklists/
+C: Kennen, Storm of Shuriken
+R: 9 Chaos Rune;3 Order Rune
+B: Minefield;Zaun Warrens;Trifarian War Camp
+M: 2 Fizz, Trickster;3 Bedeviling Stranger;3 Trifarian Captain;3 Tail-Cloaked Matriarch;3 Tornado Warrior;3 Traveling Merchant;2 Star-Crossed;2 Switcheroo;2 Gust;2 Ride the Wind;3 Seal of Discord;3 Lightning Rush;1 Cemetery Attendant;2 Edge of Night;1 An Offer You Can't Refuse;2 Boots of Swiftness;2 Vex, Apathetic
+
+@ Kha'Zix, Voidreaver | Runes & Rift Open #26 (online) | 2026-11-14 | 51 | 3rd | E-Gauge | https://runesandrift.com/runes-rift-open-26-top-8-decklists/
+C: Kha'Zix, Mutating Horror
+R: 6 Body Rune;6 Chaos Rune
+B: Zaun Warrens;Forbidding Waste;Sandswept Tomb
+M: 3 Traveling Merchant;3 Punch First;3 Irresistible Faefolk;3 Void Assault;3 Reckless Innovator;2 Sabotage;2 Ride the Wind;2 Star-Crossed;2 Onslaught;2 Shadow Order Disciple;2 Up from the Deep;2 Tail-Cloaked Matriarch;1 Rebuke;1 Hard Bargain;1 Hold 'Em;2 Fizz, Trickster;2 Rengar, Trophy Hunter;2 Zed, Without a Sound;1 Vex, Apathetic
+
+@ LeBlanc, Deceiver | Radiance Set Release Tournament (online) | 2026-10-25 | 105 | 6th | Sna1L | https://runesandrift.com/radiance-set-release-tournament-top-8-decklists/
+C: LeBlanc, Fragmented
+R: 8 Order Rune;4 Mind Rune
+B: Windswept Hillock;Dusk Rose Lab;Star Spring
+M: 3 Soaring Scout;3 Harnessed Dragon;3 Baited Hook;3 Glasc Mixologist;3 Ruined Rex;3 Black Rose Dignitary;3 Sacrifice;2 Watchful Sentry;2 Honest Broker;2 Deathgrip;2 Rift Herald;2 Mirror Image;1 Chakram Dancer;1 Atakhan;3 Karthus, Eternal;3 Vi, Peacekeeper
+
+@ Lillia, Bashful Bloom | Radiance Set Release Tournament (online) | 2026-10-25 | 105 | 1st | Lks10 | https://runesandrift.com/radiance-set-release-tournament-top-8-decklists/
+C: Lillia, Fae Fawn
+R: 7 Calm Rune;5 Mind Rune
+B: Seat of Power;Abandoned Hall;Dusk Rose Lab
+M: 3 Charm;3 Defy;3 Discipline;3 Mask of Foresight;3 Stupefy;3 Ravenbloom Student;3 Sprite Burst;3 Sprite Fountain;3 Smoke and Mirrors;2 En Garde;2 Brutalizer;2 Battle Preparations;1 Riptide Rex;1 Smoke Screen;1 Blastcone Fae;1 Unchecked Power;1 Lonely Poro;1 Janna, Savior
+
+@ Master Yi, Wuju Bladesman | Riftbound Showdown Budapest | 2026-11-29 | 545 | 3rd | Viktor | https://runesandrift.com/riftbound-showdown-budapest-top-8-decklists/
+C: Master Yi, Tempered
+R: 7 Body Rune;5 Calm Rune
+B: Grove of the God-Willow;Power Nexus;Seat of Power
+M: 1 Alpha Strike;3 Charm;3 Defy;3 Discipline;3 Elnuk Herd;2 En Garde;3 First Mate;3 Lonely Poro;1 Not So Fast;1 Onslaught;3 Pit Rookie;3 Punch First;1 Rampage;3 Rengar, Trophy Hunter;2 Ruin Runner;3 Scuttle Crab;1 Sterak's Gage
+
+@ Nasus, Curator of the Sands | Runes & Rift Open #26 (online) | 2026-11-14 | 51 | 4th | CasualSam | https://runesandrift.com/runes-rift-open-26-top-8-decklists/
+C: Nasus, Ascended
+R: 6 Calm Rune;6 Mind Rune
+B: Forgotten Monument;Rockfall Path;Ruined Monastery
+M: 3 Defy;3 Discipline;3 Thousand-Tailed Watcher;3 Temporal Breach;2 Charm;2 Find Your Center;2 Stupefy;2 Ravenbloom Student;2 Bellows Breath;2 Scuttle Crab;2 Sprite Queen;2 Steel Paws;2 Life from Stone;2 Strigian Oracle;2 Piltovan Guidebot;2 The Empyrean;1 Whiteflame Protector;1 Not So Fast;1 Eclipse
+
+@ Ornn, Fire Below the Mountain | Riftbound Showdown Budapest | 2026-11-29 | 545 | 1st | PoW Kapi | https://runesandrift.com/riftbound-showdown-budapest-top-8-decklists/
+C: Ornn, Blacksmith
+R: 9 Calm Rune;3 Mind Rune
+B: Ornn's Forge;Seat of Power;Veiled Temple
+M: 2 Aspiring Engineer;3 Brutalizer;2 Charm;3 Clockwork Keeper;1 Cloth Armor;3 Defy;2 Guardian Angel;1 Mask of Foresight;3 Patched Porobot;3 Pit Crew;3 Poro Snax;3 Scuttle Crab;3 Seal of Focus;3 Sprite Fountain;3 Sterak's Gage;1 Twilight Shroud
+
+@ Rengar, Pridestalker | Runes & Rift Open #26 (online) | 2026-11-14 | 51 | 1st | Maxiking1510 | https://runesandrift.com/runes-rift-open-26-top-8-decklists/
+C: Rengar, Trophy Hunter
+R: 8 Body Rune;4 Fury Rune
+B: Seat of Power;Sunken Temple;Hunters' Circle
+M: 3 Noxus Hopeful;3 First Mate;3 Pit Rookie;3 Punch First;3 Inferna;3 Grim Apothecary;3 Kinkou Initiate;3 Irresistible Faefolk;2 Sabotage;2 Thrill of the Hunt;2 Rampage;2 Elnuk Herd;1 Ferrous Forerunner;3 Kai'Sa, Survivor;2 Nidalee, Cat Form;1 Pyke, Dockside Butcher
+
+@ Riven, The Exile | Riftbound Showdown Manila | 2026-11-29 | 513 | 4th | Andrian Perez | https://runesandrift.com/riftbound-showdown-manila-top-8-decklists/
+C: Riven, Deserter
+R: 6 Calm Rune;6 Chaos Rune
+B: Forge of the Fluft;Hunters' Circle;Rakelstake
+M: 1 An Offer You Can't Refuse;3 Astral Heron;1 Baron Nashor;3 Bedeviling Stranger;3 Blade of the Exile;2 Blitzcrank, Impassive;2 Defy;3 Discipline;2 Gust;1 Irelia, Fervent;1 Not So Fast;1 Rebuke;3 Reckless Innovator;2 Switcheroo;3 The Good Stuff;2 Tideturner;2 Traveling Merchant;1 Twilight Shroud;3 Vex, Apathetic
+
+@ Sett, The Boss | Riftbound Anniversary Tournament (online) | 2026-11-29 | 171 | 8th | Mishka | https://runesandrift.com/riftbound-anniversary-tournament-top-16-decklists/
+C: Sett, Kingpin
+R: 7 Body Rune;5 Order Rune
+B: Monastery of Hirana;Valley of Idols;Hunters' Circle
+M: 3 Pit Rookie;3 Call to Glory;3 Showstopper;3 Punch First;3 Irresistible Faefolk;3 Pillaged Armory;3 Trifarian Captain;2 First Mate;2 Sabotage;2 Rampage;1 Ruin Runner;1 Repulse;1 Stalwart Goatherd;3 Fiora, Victorious;3 Vi, Peacekeeper;2 Kayle, Justified;1 Rengar, Trophy Hunter
+
+@ Vex, Gloomist | Riftbound Showdown Manila | 2026-11-29 | 513 | 5th | Arcturus Gabriel Mendenilla | https://runesandrift.com/riftbound-showdown-manila-top-8-decklists/
+C: Vex, Apathetic
+R: 6 Calm Rune;6 Chaos Rune
+B: Bandle Scouts' Academy;Hunters' Circle;Startipped Peak
+M: 1 Abandon;3 Astral Heron;2 Back Off;3 Bedeviling Stranger;2 Boots of Swiftness;1 Charm;3 Defy;3 Discipline;1 Evelynn, Entrancing;2 Guardian Angel;1 Gust;1 Irelia, Fervent;1 Pyke, Returned;1 Rebuke;3 Sneaky Deckhand;3 Steel Paws;2 Switcheroo;2 The Good Stuff;1 Tideturner;3 Tornado Warrior
+
+@ Viktor, Herald of the Arcane | Riftbound Showdown Sacramento | 2026-10-26 | 755 | 2nd | Calvin Jin | https://runesandrift.com/riftbound-showdown-sacramento-top-8-decklists/
+C: Viktor, Leader
+R: 5 Mind Rune;7 Order Rune
+B: Forbidding Waste;Ravenbloom Conservatory;Rockfall Path
+M: 1 B.F. Sword;3 Bellows Breath;1 Blood Money;3 Carrion Dredger;3 Concert Poster;3 Cull the Weak;1 Facebreaker;3 Hidden Blade;3 Imperial Decree;1 Kennen, Keeper of Balance;1 Salvage;3 Shadow's Call;3 Sprite Burst;3 Sprite Fountain;3 Stupefy;1 Thousand-Tailed Watcher;3 Wages of Pain

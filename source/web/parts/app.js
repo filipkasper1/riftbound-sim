@@ -99,15 +99,28 @@ function loadPoolFrom(raw, label) {
   buildDeckList();
 }
 
+// Tournament decklists (data/tournament_decks.txt): the base deck of each legend.
+const TDECKS = __TDECKS__;
+const placePL = (p) => /^\d+/.test(p) ? parseInt(p, 10) + ". miejsce" : p;
+const tdeckFor = (legendName) => TDECKS.find((t) => t.legend === legendName) || null;
+
 function buildDeckList() {
   decks = [];
   JSON.parse(store.get("rb-decks") || "[]").forEach((d) => decks.push({ id: "u:" + d.name, label: d.name + " (twoja)", json: d }));
-  decks.push({ id: "r:*", label: "Losowa legenda", legend: null });
-  for (const l of RB.legendsWithChampions(pool)) decks.push({ id: "r:" + l.name, label: l.name.replace(/ - Starter$/, " (starter)"), legend: l });
-  const opts = decks.map((d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join("");
-  const uOpts = decks.filter((d) => d.json).map((d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join("");
-  const rOpts = decks.filter((d) => !d.json).map((d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join("");
-  const grouped = (uOpts ? `<optgroup label="Moje talie">${uOpts}</optgroup>` : "") + `<optgroup label="Losowa talia z legendą">${rOpts}</optgroup>`;
+  const legends = RB.legendsWithChampions(pool);
+  const short = (n) => n.replace(/ - Starter$/, " (starter)");
+  decks.push({ id: "r:*", label: "Losowa legenda", legend: null, base: true });
+  for (const l of legends) {
+    const td = tdeckFor(l.name);
+    decks.push({ id: "r:" + l.name, label: short(l.name) + (td ? ` · ${placePL(td.place)}, ${td.event}` : " · losowe karty"), legend: l, base: true, td });
+  }
+  for (const l of legends) decks.push({ id: "x:" + l.name, label: short(l.name), legend: l });
+  const opt = (d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`;
+  const uOpts = decks.filter((d) => d.json).map(opt).join("");
+  const bOpts = decks.filter((d) => d.base).map(opt).join("");
+  const xOpts = decks.filter((d) => d.id.startsWith("x:")).map(opt).join("");
+  const grouped = (uOpts ? `<optgroup label="Moje talie">${uOpts}</optgroup>` : "")
+    + `<optgroup label="Talie bazowe (z turniejów)">${bOpts}</optgroup><optgroup label="Losowe karty z legendą">${xOpts}</optgroup>`;
   for (const sel of ["deckA", "deckB", "myDeck", "botDeck"]) {
     const el = $(sel), prev = el.value || store.get("rb-sel-" + sel);
     el.innerHTML = grouped;
@@ -117,20 +130,38 @@ function buildDeckList() {
   showInfo();
 }
 
+function tournamentDeck(td) {
+  const deck = RB.deckFromJson(td, pool);
+  deck.src = td;
+  // Lists are kept exactly as played; cards banned after the event are reported, not removed.
+  deck.bannedLater = [...new Set([deck.champion, ...deck.main].filter((c) => c.banned).map((c) => c.name))];
+  deck.errors = deck.errors.filter((e) => !/zbanowana$/.test(e));
+  return deck;
+}
+
 function makeDeck(id, rng) {
   const d = decks.find((x) => x.id === id) || decks.find((x) => x.id === "r:*");
   if (d.json) return RB.deckFromJson(d.json, pool);
-  return RB.randomDeck(pool, rng, d.legend || undefined);
+  let legend = d.legend, td = d.td;
+  if (d.id === "r:*") { legend = rng.choice(RB.legendsWithChampions(pool)); td = tdeckFor(legend.name); }
+  if (d.base && td) { try { return tournamentDeck(td); } catch (e) { /* card missing from a custom pool: fall back */ } }
+  return RB.randomDeck(pool, rng, legend || undefined);
 }
 
 function deckInfoHtml(deck) {
   const doms = deck.legend.domains.map((d) => `<span class="dom" style="background:${DOMCOL[d] || "var(--muted)"}">${esc(DOMPL[d] || d)}</span>`).join("");
   const units = deck.main.filter((c) => c.type === "Unit").length;
+  const s = deck.src;
+  const src = s ? `<div class="tsrc">🏆 <b>${esc(placePL(s.place))}</b> · <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.event)}</a>${s.players ? ` (${s.players} graczy)` : ""} · gracz: ${esc(s.player)}</div>`
+    : `<div class="tsrc muted">Losowa talia (karty dobrane automatycznie)</div>`;
   return `<div class="doms">${doms}</div>
     <div>Legenda: <b>${esc(deck.legend.name)}</b></div>
     <div>Bohater: <b>${esc(deck.champion.name)}</b></div>
+    ${src}
     <div>${deck.main.length + 1} kart (${units + 1} jednostek) · pola: ${deck.battlefields.map((b) => esc(b.name)).join(", ")}</div>
-    <div class="legal ${deck.errors.length ? "bad" : "ok"}">${deck.errors.length ? "Nielegalna: " + esc(deck.errors[0]) : "Talia legalna"}</div>`;
+    ${deck.errors.length ? `<div class="legal bad">Nielegalna: ${esc(deck.errors[0])}</div>`
+      : deck.bannedLater && deck.bannedLater.length ? `<div class="legal warn">Legalna w dniu turnieju; później zbanowano: ${esc(deck.bannedLater.join(", "))}</div>`
+      : `<div class="legal ok">Talia legalna</div>`}`;
 }
 
 function showInfo() {

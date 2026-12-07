@@ -1,0 +1,869 @@
+[
+{
+"name": "Akali – Riftbound Showdown Manila (6th)",
+"legend": "Akali - Rogue Assassin",
+"champion": "Akali - Deadly Weapon",
+"main": {
+"Blitzcrank - Impassive": 2,
+"Defy": 3,
+"Discipline": 3,
+"En Garde": 1,
+"Falling Star": 3,
+"Ferrous Forerunner": 3,
+"Guardian Angel": 2,
+"Jhin - Murderous Artist": 3,
+"Kai'Sa - Survivor": 3,
+"Lonely Poro": 3,
+"Long Sword": 3,
+"Not So Fast": 1,
+"Scuttle Crab": 3,
+"Shuriken Flip": 3,
+"Sterak's Gage": 1,
+"Vilemaw": 2
+},
+"runes": {
+"Fury Rune": 7,
+"Calm Rune": 5
+},
+"battlefields": [
+"Targon's Peak",
+"Threshold of the Gray",
+"Void Gate"
+],
+"event": "Riftbound Showdown Manila",
+"date": "2026-11-29",
+"players": 513,
+"place": "6th",
+"player": "lovestorm",
+"url": "https://runesandrift.com/riftbound-showdown-manila-top-8-decklists/"
+},
+{
+"name": "Azir – Riftbound Anniversary Tournament (online) (1st)",
+"legend": "Azir - Emperor of the Sands",
+"champion": "Azir - Sovereign",
+"main": {
+"Defy": 3,
+"Discipline": 3,
+"Hidden Blade": 3,
+"Doran's Shield": 3,
+"Brutalizer": 3,
+"Eye of the Herald": 3,
+"Guards!": 3,
+"B.F. Sword": 3,
+"Arise!": 3,
+"Soul Sword": 3,
+"Hand Hammer": 3,
+"En Garde": 1,
+"Deathgrip": 1,
+"Back Off": 1,
+"Battle Preparations": 1,
+"Vi - Peacekeeper": 1,
+"Kennen - Keeper of Balance": 1
+},
+"runes": {
+"Calm Rune": 7,
+"Order Rune": 5
+},
+"battlefields": [
+"Trifarian War Camp",
+"Hall of Legends",
+"Seat of Power"
+],
+"event": "Riftbound Anniversary Tournament (online)",
+"date": "2026-11-29",
+"players": 171,
+"place": "1st",
+"player": "PvH",
+"url": "https://runesandrift.com/riftbound-anniversary-tournament-top-16-decklists/"
+},
+{
+"name": "Diana – Qingdao Riftbound Regional Open (2nd)",
+"legend": "Diana - Scorn of the Moon",
+"champion": "Diana - Lunari",
+"main": {
+"Hwei - Brooding Painter": 3,
+"Fizz - Trickster": 2,
+"Tideturner": 3,
+"Ravenbloom Student": 3,
+"Hard Bargain": 2,
+"Flash": 2,
+"Stupefy": 3,
+"Acceptable Losses": 2,
+"Ride the Wind": 3,
+"Moonfall": 2,
+"Star-Crossed": 2,
+"Gust": 2,
+"Retreat": 2,
+"Patched Porobot": 3,
+"Vex - Apathetic": 1,
+"The Empyrean": 3,
+"Siren's Song": 1
+},
+"runes": {
+"Mind Rune": 6,
+"Chaos Rune": 6
+},
+"battlefields": [
+"Sandswept Tomb",
+"Ripper's Bay",
+"Abandoned Hall"
+],
+"event": "Qingdao Riftbound Regional Open",
+"date": "2026-12-06",
+"players": 1240,
+"place": "2nd",
+"player": "TK.Gambit.叶",
+"url": "https://runesandrift.com/qingdao-riftbound-regional-top-8-decklists/"
+},
+{
+"name": "Ekko – Runes & Rift Open #25 (online) (6th)",
+"legend": "Ekko - Boy Who Shattered Time",
+"champion": "Ekko - Ingenious",
+"main": {
+"Noxus Hopeful": 3,
+"Stupefy": 3,
+"Inferna": 3,
+"Plundering Poro": 3,
+"Cleave": 2,
+"Brynhir Thundersong": 2,
+"Falling Star": 2,
+"Thousand-Tailed Watcher": 2,
+"Time Warp": 2,
+"Mischievous Marai": 2,
+"Shock Blast": 2,
+"Temporal Breach": 2,
+"Bilgewater Tracker": 2,
+"Kai'Sa - Survivor": 3,
+"Vayne - Hunter": 2,
+"Pyke - Dockside Butcher": 2,
+"Ekko - Revolutionary": 2
+},
+"runes": {
+"Fury Rune": 7,
+"Mind Rune": 5
+},
+"battlefields": [
+"Rockfall Path",
+"Seat of Power",
+"Ripper's Bay"
+],
+"event": "Runes & Rift Open #25 (online)",
+"date": "2026-10-18",
+"players": 22,
+"place": "6th",
+"player": "Yaw",
+"url": "https://runesandrift.com/riftbound-top-8-decklists-rro-25/"
+},
+{
+"name": "Evelynn – Riftbound Showdown Manila (1st)",
+"legend": "Evelynn - Agony's Embrace",
+"champion": "Evelynn - Entrancing",
+"main": {
+"Bedeviling Stranger": 2,
+"Boots of Swiftness": 2,
+"Edge of Night": 2,
+"Ember Monk": 2,
+"Ezreal - Prodigy": 1,
+"Gust": 2,
+"Gutter Guardian": 3,
+"Hold 'Em": 3,
+"K'Sante - Courageous": 2,
+"Momentary Companion": 1,
+"Punch First": 2,
+"Pyke - Returned": 3,
+"Rampage": 2,
+"Rengar - Trophy Hunter": 3,
+"Star-Crossed": 2,
+"Switcheroo": 2,
+"The Good Stuff": 2,
+"Vex - Apathetic": 3
+},
+"runes": {
+"Body Rune": 6,
+"Chaos Rune": 6
+},
+"battlefields": [
+"Bandle Scouts' Academy",
+"Packed Amphitheater",
+"Startipped Peak"
+],
+"event": "Riftbound Showdown Manila",
+"date": "2026-11-29",
+"players": 513,
+"place": "1st",
+"player": "Andre Ryan See",
+"url": "https://runesandrift.com/riftbound-showdown-manila-top-8-decklists/"
+},
+{
+"name": "Ezreal – Runes & Rift Open #26 (online) (2nd)",
+"legend": "Ezreal - Prodigal Explorer",
+"champion": "Ezreal - Prodigy",
+"main": {
+"Stupefy": 3,
+"Thousand-Tailed Watcher": 3,
+"Gust": 3,
+"Pack of Wonders": 3,
+"Wages of Pain": 3,
+"Bellows Breath": 3,
+"Deadly Flourish": 3,
+"Bewitching Spirit": 3,
+"Treasure Trove": 2,
+"Star-Crossed": 2,
+"The List": 2,
+"Singularity": 1,
+"Hard Bargain": 1,
+"An Offer You Can't Refuse": 1,
+"Fizz - Trickster": 3,
+"Vex - Apathetic": 3
+},
+"runes": {
+"Mind Rune": 6,
+"Chaos Rune": 6
+},
+"battlefields": [
+"Sigil of the Storm",
+"Void Gate",
+"Frozen Fortress"
+],
+"event": "Runes & Rift Open #26 (online)",
+"date": "2026-11-14",
+"players": 51,
+"place": "2nd",
+"player": "GK",
+"url": "https://runesandrift.com/runes-rift-open-26-top-8-decklists/"
+},
+{
+"name": "Fiora – Qingdao Riftbound Regional Open (3rd)",
+"legend": "Fiora - Grand Duelist",
+"champion": "Fiora - Victorious",
+"main": {
+"Rengar - Trophy Hunter": 1,
+"Vi - Peacekeeper": 2,
+"Poppy - Paragon": 1,
+"Pit Rookie": 2,
+"Sea Monkey": 3,
+"Shepherd's Heirloom": 3,
+"Pillaged Armory": 3,
+"Portable Portal": 1,
+"Kinkou Initiate": 2,
+"First Mate": 2,
+"Punch First": 3,
+"Call to Glory": 2,
+"Rampage": 2,
+"Hidden Blade": 2,
+"Rift Herald": 3,
+"Harnessed Dragon": 2,
+"Mordekaiser - Dominating": 1,
+"Riposte": 2,
+"Skystrike Squadron": 2
+},
+"runes": {
+"Order Rune": 6,
+"Body Rune": 6
+},
+"battlefields": [
+"Monastery of Hirana",
+"Sunken Temple",
+"Valley of Idols"
+],
+"event": "Qingdao Riftbound Regional Open",
+"date": "2026-12-06",
+"players": 1240,
+"place": "3rd",
+"player": "JHM 豆浆",
+"url": "https://runesandrift.com/qingdao-riftbound-regional-top-8-decklists/"
+},
+{
+"name": "Irelia – Riftbound Showdown Budapest (2nd)",
+"legend": "Irelia - Blade Dancer",
+"champion": "Irelia - Fervent",
+"main": {
+"Battle Preparations": 1,
+"Boots of Swiftness": 3,
+"Charm": 2,
+"Defiant Dance": 3,
+"Defy": 3,
+"Discipline": 3,
+"Edge of Night": 2,
+"Evelynn - Entrancing": 1,
+"Find Your Center": 3,
+"Flash": 1,
+"Guardian Angel": 3,
+"Hunker Down": 2,
+"Orianna - Exquisite": 1,
+"Ride the Wind": 1,
+"Scuttle Crab": 3,
+"The Good Stuff": 2,
+"Tideturner": 2,
+"Twilight Shroud": 1,
+"Vex - Apathetic": 2
+},
+"runes": {
+"Calm Rune": 6,
+"Chaos Rune": 6
+},
+"battlefields": [
+"Abandoned Hall",
+"Sunken Temple",
+"Targon's Peak"
+],
+"event": "Riftbound Showdown Budapest",
+"date": "2026-11-29",
+"players": 545,
+"place": "2nd",
+"player": "HXN Tats",
+"url": "https://runesandrift.com/riftbound-showdown-budapest-top-8-decklists/"
+},
+{
+"name": "Jayce – Riftbound Showdown Orlando (7th)",
+"legend": "Jayce - Defender of Tomorrow",
+"champion": "Jayce - Brilliant Inventor",
+"main": {
+"Garbage Grabber": 3,
+"Flurry of Blades": 3,
+"Mobilize": 3,
+"Catalyst of Aeons": 3,
+"Dazzling Aurora": 3,
+"Bellows Breath": 3,
+"Gutter Palace": 3,
+"Elder Dragon": 3,
+"Dredge Up": 3,
+"Clairvoyance": 3,
+"Platewyrm Egg": 3,
+"Repulse": 2,
+"Progress Day": 1,
+"Sabotage": 1,
+"Temporal Breach": 1,
+"Avalanche": 1
+},
+"runes": {
+"Body Rune": 7,
+"Mind Rune": 5
+},
+"battlefields": [
+"Sigil of the Storm",
+"Forgotten Monument",
+"Dragon Roost"
+],
+"event": "Riftbound Showdown Orlando",
+"date": "2026-11-01",
+"players": 556,
+"place": "7th",
+"player": "Swagyolo420yea",
+"url": "https://runesandrift.com/riftbound-showdown-orlando-top-8-decklists/"
+},
+{
+"name": "Kai'Sa – Riftbound Showdown Budapest (8th)",
+"legend": "Kai'Sa - Daughter of the Void",
+"champion": "Kai'Sa - Survivor",
+"main": {
+"Bellows Breath": 2,
+"Bilgewater Tracker": 2,
+"Falling Star": 3,
+"Ferrous Forerunner": 1,
+"Hextech Ray": 3,
+"Lecturing Yordle": 2,
+"Noxus Hopeful": 3,
+"Plundering Poro": 3,
+"Singularity": 1,
+"Sky Splitter": 3,
+"Smoke Screen": 2,
+"Stupefy": 3,
+"Temporal Breach": 2,
+"The Empyrean": 3,
+"Thousand-Tailed Watcher": 3,
+"Time Warp": 2,
+"Void Seeker": 1
+},
+"runes": {
+"Fury Rune": 6,
+"Mind Rune": 6
+},
+"battlefields": [
+"Frozen Fortress",
+"The Candlelit Sanctum",
+"Void Gate"
+],
+"event": "Riftbound Showdown Budapest",
+"date": "2026-11-29",
+"players": 545,
+"place": "8th",
+"player": "CC Jey",
+"url": "https://runesandrift.com/riftbound-showdown-budapest-top-8-decklists/"
+},
+{
+"name": "Kennen – Qingdao Riftbound Regional Open (1st)",
+"legend": "Kennen - Heart of the Tempest",
+"champion": "Kennen - Storm of Shuriken",
+"main": {
+"Fizz - Trickster": 2,
+"Bedeviling Stranger": 3,
+"Trifarian Captain": 3,
+"Tail-Cloaked Matriarch": 3,
+"Tornado Warrior": 3,
+"Traveling Merchant": 3,
+"Star-Crossed": 2,
+"Switcheroo": 2,
+"Gust": 2,
+"Ride the Wind": 2,
+"Seal of Discord": 3,
+"Lightning Rush": 3,
+"Cemetery Attendant": 1,
+"Edge of Night": 2,
+"An Offer You Can't Refuse": 1,
+"Boots of Swiftness": 2,
+"Vex - Apathetic": 2
+},
+"runes": {
+"Chaos Rune": 9,
+"Order Rune": 3
+},
+"battlefields": [
+"Minefield",
+"Zaun Warrens",
+"Trifarian War Camp"
+],
+"event": "Qingdao Riftbound Regional Open",
+"date": "2026-12-06",
+"players": 1240,
+"place": "1st",
+"player": "沈阳哇谷.山青知",
+"url": "https://runesandrift.com/qingdao-riftbound-regional-top-8-decklists/"
+},
+{
+"name": "Kha'Zix – Runes & Rift Open #26 (online) (3rd)",
+"legend": "Kha'Zix - Voidreaver",
+"champion": "Kha'Zix - Mutating Horror",
+"main": {
+"Traveling Merchant": 3,
+"Punch First": 3,
+"Irresistible Faefolk": 3,
+"Void Assault": 3,
+"Reckless Innovator": 3,
+"Sabotage": 2,
+"Ride the Wind": 2,
+"Star-Crossed": 2,
+"Onslaught": 2,
+"Shadow Order Disciple": 2,
+"Up from the Deep": 2,
+"Tail-Cloaked Matriarch": 2,
+"Rebuke": 1,
+"Hard Bargain": 1,
+"Hold 'Em": 1,
+"Fizz - Trickster": 2,
+"Rengar - Trophy Hunter": 2,
+"Zed - Without a Sound": 2,
+"Vex - Apathetic": 1
+},
+"runes": {
+"Body Rune": 6,
+"Chaos Rune": 6
+},
+"battlefields": [
+"Zaun Warrens",
+"Forbidding Waste",
+"Sandswept Tomb"
+],
+"event": "Runes & Rift Open #26 (online)",
+"date": "2026-11-14",
+"players": 51,
+"place": "3rd",
+"player": "E-Gauge",
+"url": "https://runesandrift.com/runes-rift-open-26-top-8-decklists/"
+},
+{
+"name": "LeBlanc – Radiance Set Release Tournament (online) (6th)",
+"legend": "LeBlanc - Deceiver",
+"champion": "LeBlanc - Fragmented",
+"main": {
+"Soaring Scout": 3,
+"Harnessed Dragon": 3,
+"Baited Hook": 3,
+"Glasc Mixologist": 3,
+"Ruined Rex": 3,
+"Black Rose Dignitary": 3,
+"Sacrifice": 3,
+"Watchful Sentry": 2,
+"Honest Broker": 2,
+"Deathgrip": 2,
+"Rift Herald": 2,
+"Mirror Image": 2,
+"Chakram Dancer": 1,
+"Atakhan": 1,
+"Karthus - Eternal": 3,
+"Vi - Peacekeeper": 3
+},
+"runes": {
+"Order Rune": 8,
+"Mind Rune": 4
+},
+"battlefields": [
+"Windswept Hillock",
+"Dusk Rose Lab",
+"Star Spring"
+],
+"event": "Radiance Set Release Tournament (online)",
+"date": "2026-10-25",
+"players": 105,
+"place": "6th",
+"player": "Sna1L",
+"url": "https://runesandrift.com/radiance-set-release-tournament-top-8-decklists/"
+},
+{
+"name": "Lillia – Radiance Set Release Tournament (online) (1st)",
+"legend": "Lillia - Bashful Bloom",
+"champion": "Lillia - Fae Fawn",
+"main": {
+"Charm": 3,
+"Defy": 3,
+"Discipline": 3,
+"Mask of Foresight": 3,
+"Stupefy": 3,
+"Ravenbloom Student": 3,
+"Sprite Burst": 3,
+"Sprite Fountain": 3,
+"Smoke and Mirrors": 3,
+"En Garde": 2,
+"Brutalizer": 2,
+"Battle Preparations": 2,
+"Riptide Rex": 1,
+"Smoke Screen": 1,
+"Blastcone Fae": 1,
+"Unchecked Power": 1,
+"Lonely Poro": 1,
+"Janna - Savior": 1
+},
+"runes": {
+"Calm Rune": 7,
+"Mind Rune": 5
+},
+"battlefields": [
+"Seat of Power",
+"Abandoned Hall",
+"Dusk Rose Lab"
+],
+"event": "Radiance Set Release Tournament (online)",
+"date": "2026-10-25",
+"players": 105,
+"place": "1st",
+"player": "Lks10",
+"url": "https://runesandrift.com/radiance-set-release-tournament-top-8-decklists/"
+},
+{
+"name": "Master Yi – Riftbound Showdown Budapest (3rd)",
+"legend": "Master Yi - Wuju Bladesman - Starter",
+"champion": "Master Yi - Tempered",
+"main": {
+"Alpha Strike": 1,
+"Charm": 3,
+"Defy": 3,
+"Discipline": 3,
+"Elnuk Herd": 3,
+"En Garde": 2,
+"First Mate": 3,
+"Lonely Poro": 3,
+"Not So Fast": 1,
+"Onslaught": 1,
+"Pit Rookie": 3,
+"Punch First": 3,
+"Rampage": 1,
+"Rengar - Trophy Hunter": 3,
+"Ruin Runner": 2,
+"Scuttle Crab": 3,
+"Sterak's Gage": 1
+},
+"runes": {
+"Body Rune": 7,
+"Calm Rune": 5
+},
+"battlefields": [
+"Grove of the God-Willow",
+"Power Nexus",
+"Seat of Power"
+],
+"event": "Riftbound Showdown Budapest",
+"date": "2026-11-29",
+"players": 545,
+"place": "3rd",
+"player": "Viktor",
+"url": "https://runesandrift.com/riftbound-showdown-budapest-top-8-decklists/"
+},
+{
+"name": "Nasus – Runes & Rift Open #26 (online) (4th)",
+"legend": "Nasus - Curator of the Sands",
+"champion": "Nasus - Ascended",
+"main": {
+"Defy": 3,
+"Discipline": 3,
+"Thousand-Tailed Watcher": 3,
+"Temporal Breach": 3,
+"Charm": 2,
+"Find Your Center": 2,
+"Stupefy": 2,
+"Ravenbloom Student": 2,
+"Bellows Breath": 2,
+"Scuttle Crab": 2,
+"Sprite Queen": 2,
+"Steel Paws": 2,
+"Life from Stone": 2,
+"Strigian Oracle": 2,
+"Piltovan Guidebot": 2,
+"The Empyrean": 2,
+"Whiteflame Protector": 1,
+"Not So Fast": 1,
+"Eclipse": 1
+},
+"runes": {
+"Calm Rune": 6,
+"Mind Rune": 6
+},
+"battlefields": [
+"Forgotten Monument",
+"Rockfall Path",
+"Ruined Monastery"
+],
+"event": "Runes & Rift Open #26 (online)",
+"date": "2026-11-14",
+"players": 51,
+"place": "4th",
+"player": "CasualSam",
+"url": "https://runesandrift.com/runes-rift-open-26-top-8-decklists/"
+},
+{
+"name": "Ornn – Riftbound Showdown Budapest (1st)",
+"legend": "Ornn - Fire Below the Mountain",
+"champion": "Ornn - Blacksmith",
+"main": {
+"Aspiring Engineer": 2,
+"Brutalizer": 3,
+"Charm": 2,
+"Clockwork Keeper": 3,
+"Cloth Armor": 1,
+"Defy": 3,
+"Guardian Angel": 2,
+"Mask of Foresight": 1,
+"Patched Porobot": 3,
+"Pit Crew": 3,
+"Poro Snax": 3,
+"Scuttle Crab": 3,
+"Seal of Focus": 3,
+"Sprite Fountain": 3,
+"Sterak's Gage": 3,
+"Twilight Shroud": 1
+},
+"runes": {
+"Calm Rune": 9,
+"Mind Rune": 3
+},
+"battlefields": [
+"Ornn's Forge",
+"Seat of Power",
+"Veiled Temple"
+],
+"event": "Riftbound Showdown Budapest",
+"date": "2026-11-29",
+"players": 545,
+"place": "1st",
+"player": "PoW Kapi",
+"url": "https://runesandrift.com/riftbound-showdown-budapest-top-8-decklists/"
+},
+{
+"name": "Rengar – Runes & Rift Open #26 (online) (1st)",
+"legend": "Rengar - Pridestalker",
+"champion": "Rengar - Trophy Hunter",
+"main": {
+"Noxus Hopeful": 3,
+"First Mate": 3,
+"Pit Rookie": 3,
+"Punch First": 3,
+"Inferna": 3,
+"Grim Apothecary": 3,
+"Kinkou Initiate": 3,
+"Irresistible Faefolk": 3,
+"Sabotage": 2,
+"Thrill of the Hunt": 2,
+"Rampage": 2,
+"Elnuk Herd": 2,
+"Ferrous Forerunner": 1,
+"Kai'Sa - Survivor": 3,
+"Nidalee - Cat Form": 2,
+"Pyke - Dockside Butcher": 1
+},
+"runes": {
+"Body Rune": 8,
+"Fury Rune": 4
+},
+"battlefields": [
+"Seat of Power",
+"Sunken Temple",
+"Hunters' Circle"
+],
+"event": "Runes & Rift Open #26 (online)",
+"date": "2026-11-14",
+"players": 51,
+"place": "1st",
+"player": "Maxiking1510",
+"url": "https://runesandrift.com/runes-rift-open-26-top-8-decklists/"
+},
+{
+"name": "Riven – Riftbound Showdown Manila (4th)",
+"legend": "Riven - The Exile",
+"champion": "Riven - Deserter",
+"main": {
+"An Offer You Can't Refuse": 1,
+"Astral Heron": 3,
+"Baron Nashor": 1,
+"Bedeviling Stranger": 3,
+"Blade of the Exile": 3,
+"Blitzcrank - Impassive": 2,
+"Defy": 2,
+"Discipline": 3,
+"Gust": 2,
+"Irelia - Fervent": 1,
+"Not So Fast": 1,
+"Rebuke": 1,
+"Reckless Innovator": 3,
+"Switcheroo": 2,
+"The Good Stuff": 3,
+"Tideturner": 2,
+"Traveling Merchant": 2,
+"Twilight Shroud": 1,
+"Vex - Apathetic": 3
+},
+"runes": {
+"Calm Rune": 6,
+"Chaos Rune": 6
+},
+"battlefields": [
+"Forge of the Fluft",
+"Hunters' Circle",
+"Rakelstake"
+],
+"event": "Riftbound Showdown Manila",
+"date": "2026-11-29",
+"players": 513,
+"place": "4th",
+"player": "Andrian Perez",
+"url": "https://runesandrift.com/riftbound-showdown-manila-top-8-decklists/"
+},
+{
+"name": "Sett – Riftbound Anniversary Tournament (online) (8th)",
+"legend": "Sett - The Boss",
+"champion": "Sett - Kingpin",
+"main": {
+"Pit Rookie": 3,
+"Call to Glory": 3,
+"Showstopper": 3,
+"Punch First": 3,
+"Irresistible Faefolk": 3,
+"Pillaged Armory": 3,
+"Trifarian Captain": 3,
+"First Mate": 2,
+"Sabotage": 2,
+"Rampage": 2,
+"Ruin Runner": 1,
+"Repulse": 1,
+"Stalwart Goatherd": 1,
+"Fiora - Victorious": 3,
+"Vi - Peacekeeper": 3,
+"Kayle - Justified": 2,
+"Rengar - Trophy Hunter": 1
+},
+"runes": {
+"Body Rune": 7,
+"Order Rune": 5
+},
+"battlefields": [
+"Monastery of Hirana",
+"Valley of Idols",
+"Hunters' Circle"
+],
+"event": "Riftbound Anniversary Tournament (online)",
+"date": "2026-11-29",
+"players": 171,
+"place": "8th",
+"player": "Mishka",
+"url": "https://runesandrift.com/riftbound-anniversary-tournament-top-16-decklists/"
+},
+{
+"name": "Vex – Riftbound Showdown Manila (5th)",
+"legend": "Vex - Gloomist",
+"champion": "Vex - Apathetic",
+"main": {
+"Abandon": 1,
+"Astral Heron": 3,
+"Back Off": 2,
+"Bedeviling Stranger": 3,
+"Boots of Swiftness": 2,
+"Charm": 1,
+"Defy": 3,
+"Discipline": 3,
+"Evelynn - Entrancing": 1,
+"Guardian Angel": 2,
+"Gust": 1,
+"Irelia - Fervent": 1,
+"Pyke - Returned": 1,
+"Rebuke": 1,
+"Sneaky Deckhand": 3,
+"Steel Paws": 3,
+"Switcheroo": 2,
+"The Good Stuff": 2,
+"Tideturner": 1,
+"Tornado Warrior": 3
+},
+"runes": {
+"Calm Rune": 6,
+"Chaos Rune": 6
+},
+"battlefields": [
+"Bandle Scouts' Academy",
+"Hunters' Circle",
+"Startipped Peak"
+],
+"event": "Riftbound Showdown Manila",
+"date": "2026-11-29",
+"players": 513,
+"place": "5th",
+"player": "Arcturus Gabriel Mendenilla",
+"url": "https://runesandrift.com/riftbound-showdown-manila-top-8-decklists/"
+},
+{
+"name": "Viktor – Riftbound Showdown Sacramento (2nd)",
+"legend": "Viktor - Herald of the Arcane",
+"champion": "Viktor - Leader",
+"main": {
+"B.F. Sword": 1,
+"Bellows Breath": 3,
+"Blood Money": 1,
+"Carrion Dredger": 3,
+"Concert Poster": 3,
+"Cull the Weak": 3,
+"Facebreaker": 1,
+"Hidden Blade": 3,
+"Imperial Decree": 3,
+"Kennen - Keeper of Balance": 1,
+"Salvage": 1,
+"Shadow's Call": 3,
+"Sprite Burst": 3,
+"Sprite Fountain": 3,
+"Stupefy": 3,
+"Thousand-Tailed Watcher": 1,
+"Wages of Pain": 3
+},
+"runes": {
+"Mind Rune": 5,
+"Order Rune": 7
+},
+"battlefields": [
+"Forbidding Waste",
+"Ravenbloom Conservatory",
+"Rockfall Path"
+],
+"event": "Riftbound Showdown Sacramento",
+"date": "2026-10-26",
+"players": 755,
+"place": "2nd",
+"player": "Calvin Jin",
+"url": "https://runesandrift.com/riftbound-showdown-sacramento-top-8-decklists/"
+}
+]
