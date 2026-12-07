@@ -176,6 +176,8 @@ const RB = (() => {
   const normText = (x) => x.replace(/\[(Assault|Shield|Tank|Ganking|Deflect|Backline)(?: (\d+))?\]/gi, (_, k, v) => /\bgive\b/i.test(x) ? `#kw${k.toLowerCase()}${v || ""}` : `[${k}${v ? " " + v : ""}]`)
     .replace(/\([^)]*\)/g, " ").toLowerCase().replace(/[\[\]]/g, " ").replace(/:rb_energy_(\d+):/g, "$1 energy").replace(/\{t\}/g, "exhaust").replace(/ {2,}/g, " ").trim().replace(/[.\s]+$/, "");
   // A sentence of effects; compound ones ("discard 1, then draw 1") must be read in full. Returns null if any part is unknown.
+  // "another" / "other" (e.g. "buff another friendly unit") never chooses the card the ability comes from.
+  const notSelf = (q) => (/\b(?:another|other)\b/.test(q) ? { notSelf: true } : {});
   function readEffects(s, trigger, flags = {}) {
     const here = /\bhere\b/.test(s);
     if (here) s = s.replace(/\s*\bhere\b/, "").trim();
@@ -185,7 +187,7 @@ const RB = (() => {
       const hit = PATTERNS.find(([rx]) => rx.test(q));
       const r = hit && hit[1](q.match(hit[0]));
       if (!r || r[0] === "?") return null;
-      effs.push({ kind: r[0], amount: r[1], trigger, ...r[2], ...(here ? { here: true } : {}), ...flags });
+      effs.push({ kind: r[0], amount: r[1], trigger, ...r[2], ...(here ? { here: true } : {}), ...notSelf(q), ...flags });
     }
     return effs.length ? effs : null;
   }
@@ -379,7 +381,7 @@ const RB = (() => {
           if (!hit) { ok = false; break; }
           const [kind, amount, extra] = hit[1](q.match(hit[0]));
           if (kind === "?") { ok = false; break; }
-          a.effects.push({ kind, amount, trigger: "act", ...extra });
+          a.effects.push({ kind, amount, trigger: "act", ...extra, ...notSelf(q) });
         }
         if (ok && a.effects.length) { p.abilities.push(a); lastAb = a; } else p.unsupported.push(s);
         continue;
@@ -478,7 +480,7 @@ const RB = (() => {
         const hit = PATTERNS.find(([rx]) => rx.test(q));
         const r = hit && hit[1](q.match(hit[0]));
         if (!r || r[0] === "?") { effs.length = 0; break; }
-        effs.push({ kind: r[0], amount: r[1], trigger, ...r[2], ...(here ? { here: true } : {}), ...(legion ? { legion: true } : {}), ...(paid ? { paid: true } : {}), ...(cond ? { cond } : {}) });
+        effs.push({ kind: r[0], amount: r[1], trigger, ...r[2], ...notSelf(q), ...(here ? { here: true } : {}), ...(legion ? { legion: true } : {}), ...(paid ? { paid: true } : {}), ...(cond ? { cond } : {}) });
       }
       const found = effs.length > 0;
       if (found) p.effects.push(...effs);
@@ -1383,7 +1385,7 @@ const RB = (() => {
         if (e.paid && !this._paid) continue;
         if (e.cond && !this.condOk(e.cond, p.idx, source)) continue;
         const harmful = HARMFUL.includes(e.kind);
-        let t = target && this.units.includes(target) && ((target.owner !== p.idx) === harmful) ? target : null;
+        let t = target && this.units.includes(target) && ((target.owner !== p.idx) === harmful) && !(e.notSelf && target === source) ? target : null;
         if (e.kind === "script") { // the script chooses (and asks) for itself
           const tt = target && this.units.includes(target) ? target : null;
           await e.run(this, p, { t: tt, src: source && this.units.includes(source) ? source : source, card: this._card || (source && source.card) || null, trigger, paid: this._paid, shown: this._shown, legion: this._legion, item: this._item, hidden: this._fromHidden });
@@ -1555,6 +1557,7 @@ const RB = (() => {
     }
     // Who an effect chooses when the play did not name a target: the bot's pick, or the person is asked.
     async pickTarget(p, e, source, cands, def) {
+      if (e && e.notSelf && source) { cands = cands.filter((u) => u !== source); if (def === source || (def && !cands.includes(def))) def = cands.length ? maxBy(cands, (u) => u.might * 10 + u.card.energy) : null; }
       if (!cands.length) return null;
       if (!p.agent.human) return def;
       const r = cands.length === 1 ? cands[0] : await p.agent.ui.pickUnit(this, p, cands, e, source, false);
