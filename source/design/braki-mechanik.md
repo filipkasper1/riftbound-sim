@@ -2,7 +2,7 @@
 
 Stan na 2026-12-07. Źródła: oficjalne Core Rules (wersja 2026-07-16, rozdziały 400–832) oraz nowe słowa kluczowe z Radiance (Deploy 830, Disarm 831, Show Off 832, według shonentcg.com). Osobnego oficjalnego dokumentu Q&A nie znalazłem. Rozstrzygnięcia z przykładów w zasadach są wpisane w komentarze w `web/engine.js`.
 
-Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **339 z 956**. Przed pakietem 1 było 223, po kolejnych pakietach: 273, 322, 331.
+Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **353 z 956**. Przed pakietem 1 było 223, po kolejnych pakietach: 273, 322, 331, 339.
 
 ## Pakiet 1 (zrobione)
 
@@ -48,12 +48,20 @@ Wcześniej obsługiwane: Accelerate, Action/Reaction, Assault, Shield, Tank, Gan
 - **„Move a friendly unit (and ready it)”**: wybierasz jednostkę i pole. Ruch z efektu nie wyczerpuje jednostki. Wejście na pole wroga zaczyna walkę, a na puste pole przejmuje je. UPROSZCZENIE: w tej walce nie ma odpowiedzi w starciu, a w samym starciu ten efekt nie działa.
 - **„You may pay X to Y” oraz „You may pay X. If you do, Y”** w trakcie efektu, a także „As you play me, you may pay X as an additional cost. If you do, Y”. Człowiek dostaje okienko z pytaniem, a bot płaci, gdy efekt się opłaca.
 
+## Pakiet 5 (zrobione)
+
+- **Warunki**: „If <warunek>, <efekt>”, „I enter ready if …”, „I have +N Might while …” / „While …, I have +N Might”, „This costs N less if …”. Obsługiwane warunki:
+  - „you control a/another <tag>”, „no other units”, „another unit”;
+  - N jednostek w bazie, N ekwipunku, najwyżej N kart w ręce, N run;
+  - „a (friendly/enemy) unit died this turn”, „it's (not) your turn”;
+  - „I'm buffed”, „I'm at a battlefield”, „there's a stunned enemy unit”, „you control a facedown card”, „an enemy unit is alone”.
+
 ## Braki (kolejne pakiety)
 
 Liczba w nawiasie to liczba kart, którym ten fragment tekstu blokuje pełne pokrycie.
 
 1. **Rzadsze wyzwalacze**: stun, obrażenia, wygrana walka, „become ready/exhausted”, dobieranie, odrzucanie, wydanie XP, Beginning Phase.
-2. **Efekty z warunkiem**: „If you…” (41), „If it's…”, „While I'm…” (14), „if you've…”.
+2. **Rzadsze warunki i „instead”**: „if I'm Empowered, deal 2 instead”, „for each…”, warunki o wydanej energii lub zagranych kartach, nadmiarowe obrażenia.
 3. **Inne „you may … If you do”**: kill/discard/spend a buff jako koszt, „Otherwise”.
 4. **Wybory**: „Choose a/an…” z kilkoma celami, „Choose two”, tryby z nieobsługiwanymi opcjami (np. „Return a friendly unit”), podział obrażeń.
 5. **Ruch na wybrane pole**: „move a friendly unit (to a battlefield)”, ruch wroga na inne pole niż baza. Wymaga obsługi walki w trakcie efektu.
