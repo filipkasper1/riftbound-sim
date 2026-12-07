@@ -1444,9 +1444,11 @@ const RB = (() => {
             // The player chooses; a bot (or a choice that is no longer in hand) discards the cheapest card.
             const pick = (this._discard || []).find((x) => p.hand.includes(x));
             if (pick) this._discard.splice(this._discard.indexOf(pick), 1);
-            const c = pick || [...p.hand].sort((a, b) => (a.energy + a.power) - (b.energy + b.power))[0];
-            p.hand.splice(p.hand.indexOf(c), 1); p.trash.push(c); await this.discarded(p, c); } if (e.amount > 0) await this.afterDiscard(p); break;
-          case "draw": this.draw(p, e.amount); break;
+            const cheap = [...p.hand].sort((a, b) => (a.energy + a.power) - (b.energy + b.power))[0];
+            // A triggered "discard N" (e.g. Traveling Merchant when it moves): the person picks the card.
+            const c = pick || (p.agent.human && p.hand.length > 1 ? ((await this.pickCards(p, [...p.hand], { min: 1, max: 1, title: `${source ? source.card.name + ": d" : "D"}iscard a card`, def: [cheap] }))[0] || cheap) : cheap);
+            p.hand.splice(p.hand.indexOf(c), 1); p.trash.push(c); this.log(`${this.pname(p)} discards ${c.name}${source ? " (" + source.card.name + ")" : ""}`, "play", { p: p.idx }); await this.discarded(p, c); } if (e.amount > 0) await this.afterDiscard(p); break;
+          case "draw": this.draw(p, e.amount); if (e.trigger !== "play" && source) this.log(`${this.pname(p)} draws ${e.amount} (${source.card.name})`, "play", { p: p.idx }); break;
           case "buff": if (t) t.buffed = true; break;
           case "pump": if (t) t.temp += e.amount; break;
           case "channel": { const before = p.runes.length; this.channel(p, e.amount); if (e.exhausted) p.runes.slice(before).forEach((r) => (r.exhausted = true)); break; }

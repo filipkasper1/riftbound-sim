@@ -413,3 +413,15 @@ body.ingame .wrap { padding-bottom: calc(var(--abh, 64px) / var(--uiz, 1) + 10px
 .mcard[aria-disabled="true"]:not(.sel) { opacity: .55; cursor: default; }
 .mull .mcard .tag { bottom: -10px; }
 .mull:has(.tag) { row-gap: 22px; }
+
+/* Units on the board (2026-12-07): the printed card layout cut off above the rules box (no text). */
+.unit { --uw: 74px; width: var(--uw); height: calc(var(--uw) * .889); }
+@media (min-width: 700px) { .unit { --uw: 96px; } .L-panorama .bf .half { min-height: 100px; } }
+@media (max-width: 380px) { .unit { --uw: 66px; } }
+.unit .body.mc { inset: 0; border-radius: calc(var(--uw) * .045); background: #0c0c0d; }
+.unit .mc .cf.rb.mini { --w: var(--uw); position: absolute; left: 0; top: 0; pointer-events: none; cursor: inherit; }
+.cf.rb.mini .fr { box-shadow: none; border-radius: 0; }
+.cf.rb.mini .nb { top: 50.6%; height: 13.1%; font-size: calc(var(--w) * .118); line-height: calc(var(--w) * .183); padding: 0 4% 0 5%; text-overflow: ellipsis; }
+.cf.rb.mini .cost { transform: scale(1.15); transform-origin: top left; }
+.cf.rb.mini .mt { transform: scale(1.25); transform-origin: top right; }
+.cf.rb.mini .mt.up span { color: #7dff9a; } .cf.rb.mini .mt.down span { color: #ff8a7a; }

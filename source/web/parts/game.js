@@ -502,14 +502,19 @@ function unitHtml(u, myMain, tgt) {
     u.damage ? `<i title="Damage" style="background:#7a120a;color:#fff">−${u.damage}</i>` : ""].join("");
   return `<button class="unit o${u.owner} ${u.exhausted ? "ex" : ""} ${sel ? "sel" : movable ? "can" : ""} ${tgt.has(u) ? "tgt" : ""} ${anim}" style="${style}" data-unit="${u.uid}"
     aria-label="${esc(u.card.name)}, Might ${u.might}${u.exhausted ? ", exhausted" : ""}">
-    <span class="body"><span class="art" style="${artBg(u.card)}">${glyph(u.card)}<span class="ini">${ini(u.card)}</span>${scan(u.card, "crop")}</span>
-      <span class="un">${esc(shortName(u.card))}</span>${hit}</span>
-    ${u.exhausted ? '<span class="zz">zZ</span>' : ""}<span class="tags">${tags}</span>${float}
-    <span class="mi ${boosted ? "up" : ""}">${u.might}</span></button>`;
+    <span class="body mc">${miniCard(u.card, u.might, boosted ? "up" : u.might < (u.card.might || 0) ? "down" : "")}${hit}</span>
+    ${u.exhausted ? '<span class="zz">zZ</span>' : ""}<span class="tags">${tags}</span>${float}</button>`;
+}
+// A unit on the board: the printed card layout (art, cost, Might tab, name bar) cut off above the rules box.
+function miniCard(c, might, cls = "") {
+  const d0 = c.domains[0] || "None", d1 = c.domains[1] || d0;
+  return `<span class="cf rb mini t-unit d0-${d0} d1-${d1}"><span class="fr"><span class="inr">
+      <span class="art" style="${artBg(c)}">${glyph(c)}<span class="ini">${ini(c)}</span>${scan(c, "crop")}</span>
+      <span class="nb">${esc(shortName(c))}</span></span></span>
+    <span class="cost">${costGems(c)}</span><span class="mt ${cls}"><i class="ri ri-might"></i><span>${might}</span></span></span>`;
 }
 function ghostHtml(g) {
-  return `<span class="unit o${g.owner} ghost" style="${delay(g.t0)}"><span class="body"><span class="art" style="${artBg(g.card)}">${glyph(g.card)}<span class="ini">${ini(g.card)}</span>${scan(g.card, "crop")}</span>
-    <span class="un">${esc(shortName(g.card))}</span></span><span class="mi">${g.might}</span></span>`;
+  return `<span class="unit o${g.owner} ghost" style="${delay(g.t0)}"><span class="body mc">${miniCard(g.card, g.might)}</span></span>`;
 }
 
 // Runes as small cards: tapped (rotated) when exhausted, like on a real table.
