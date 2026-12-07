@@ -1892,7 +1892,10 @@ const RB = (() => {
       },
       bsum(k) { return this.bonuses.reduce((a, x) => a + (x[k] || 0), 0); },
       bany(k) { return !!this.prof[k] || this.bonuses.some((x) => x[k]); },
-      get might() { return Math.max(0, this.card.might + (this.buffed ? 1 + (this.xbuff || 0) + (this.pl && this.pl.game && this.pl.buffBonus === this.pl.game.turn ? 1 : 0) : 0) + this.temp + this.gear + this.bsum("might")); },
+      get might() { return Math.max(0, this.card.might + (this.buffed ? 1 + (this.xbuff || 0) + (this.pl && this.pl.game && this.pl.buffBonus === this.pl.game.turn ? 1 : 0) : 0) + this.temp + this.gear + this.bsum("might") + this.cmbBonus); },
+      // Assault / Shield are Might (rules 814/815): while this unit is attacking / defending, they count for the damage it deals AND survives.
+      get inCombat() { const g0 = this.pl && this.pl.game; return !!g0 && g0.combatLoc != null && this.loc === g0.combatLoc && g0.attacker != null; },
+      get cmbBonus() { if (!this.inCombat) return 0; return this.owner === this.pl.game.attacker ? this.prof.assault + this.bsum("assault") : this.prof.shield + this.bsum("shield"); },
       get tank() { return this.bany("tank"); },
       get ganking() { return this.bany("ganking"); },
       get deflect() { return this.bany("deflect"); },
@@ -1902,7 +1905,7 @@ const RB = (() => {
         if (this.tk.untargetable || (typeof f === "function" ? (g0 && f(g0, this)) : f)) return true;
         return !!g0 && g0.units.some((s) => s.owner === this.owner && s.prof.shelter && s.prof.shelter(g0, s, this));
       },
-      combat(att) { const nc = this.prof.noCombatDmg, g2 = this.pl && this.pl.game; return this.stunned || (typeof nc === "function" ? g2 && nc(g2, this) : nc) || (g2 && g2.units.some((v) => v.owner !== this.owner && v.loc === this.loc && v.prof.vilemaw && v.might > this.might)) ? 0 : this.might + (att ? this.prof.assault + this.bsum("assault") : this.prof.shield + this.bsum("shield")); },
+      combat(att) { const nc = this.prof.noCombatDmg, g2 = this.pl && this.pl.game; return this.stunned || (typeof nc === "function" ? g2 && nc(g2, this) : nc) || (g2 && g2.units.some((v) => v.owner !== this.owner && v.loc === this.loc && v.prof.vilemaw && v.might > this.might)) ? 0 : this.might + (this.inCombat ? 0 : att ? this.prof.assault + this.bsum("assault") : this.prof.shield + this.bsum("shield")); },
       get lethal() { return Math.max(1, this.might - this.damage); },
       toString() { return `${this.card.name} (${this.might})`; } };
   }
