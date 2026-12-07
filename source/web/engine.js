@@ -177,7 +177,7 @@ const RB = (() => {
     .replace(/\([^)]*\)/g, " ").toLowerCase().replace(/[\[\]]/g, " ").replace(/:rb_energy_(\d+):/g, "$1 energy").replace(/\{t\}/g, "exhaust").replace(/ {2,}/g, " ").trim().replace(/[.\s]+$/, "");
   // A sentence of effects; compound ones ("discard 1, then draw 1") must be read in full. Returns null if any part is unknown.
   // "another" / "other" (e.g. "buff another friendly unit") never chooses the card the ability comes from.
-  const notSelf = (q) => (/\b(?:another|other)\b/.test(q) ? { notSelf: true } : {});
+  const notSelf = (q) => ({ ...(/\b(?:another|other)\b/.test(q) ? { notSelf: true } : {}), ...(/^(?:ready|give|buff|stun|kill|move|recall) it\b/.test(q) ? { it: true } : {}) }); // "it" = the unit the previous effect chose or made
   function readEffects(s, trigger, flags = {}) {
     const here = /\bhere\b/.test(s);
     if (here) s = s.replace(/\s*\bhere\b/, "").trim();
@@ -258,6 +258,7 @@ const RB = (() => {
     const rawAbil = (card.text || "").split(/\s+\/\s+/).filter((x) => /\{T\}\s*:|,\s*\{T\}/.test(x));
     // Rule 827: "[Empower] cost" = "[cost]: Empower this. Play only if not Empowered."
     // Rule 828: "[Empowered][>] text" is only active while this has the Empowered status.
+    if (card.type === "Gear" && !/\(equip\)$/.test(card.name)) for (const raw of (card.text || "").split(/\s+\/\s+/)) { const m = raw.match(/^[+-]?\d+ Might\s+(.+)$/i); if (m) { const f = profile(makeCard({ name: card.name + " (equip)", type: "Unit", might: 0, text: m[1], domains: card.domains || [] })); f._id = card.name; p.eqProf = f; } }
     const segs = [];
     for (let raw of (card.text || "").split(/\s+\/\s+/)) {
       if (/^\[Empower\]/i.test(raw)) {
@@ -617,7 +618,14 @@ const RB = (() => {
         if (this._ex && !v && g1 && (this.prof.noReady || (g1._resolving > 0 && g1.units.some((w) => w.owner !== this.owner && w.prof.warden && w.loc !== BASE)))) return; // "I can't be readied" / Mageseeker Warden
         if (!this._ex && v && g1 && g1.units.includes(this)) (g1._exhQ ||= []).push(this); // "When I / another friendly unit become(s) exhausted"
         if (this._ex && !v && this.pl && this.pl.game && (this.prof.onReady || this.pl.gear.some((c) => profile(c).onUnitReady))) { (this.pl.game._readyQ ||= []).push(this); this._awoke = !!this.pl.game._awaken; } this._ex = v; },
-      get prof() { return profile(this.card); },
+      // Equipment text after "+N Might" ("[Ganking]", "When I conquer, ...") belongs to the unit it is attached to.
+      get prof() { const base = profile(this.card), eq = this.equipment; if (!eq || !eq.length) return base;
+        const ex = eq.map((c) => profile(c).eqProf).filter(Boolean); if (!ex.length) return base;
+        const key = ex.map((x) => x._id).join(","); if (this._mp && this._mpk === key && this._mpb === base) return this._mp;
+        const m = { ...base, effects: [...base.effects, ...ex.flatMap((x) => x.effects)], lvl: [...base.lvl, ...ex.flatMap((x) => x.lvl)], auras: [...base.auras, ...ex.flatMap((x) => x.auras)], condBonus: [...base.condBonus, ...ex.flatMap((x) => x.condBonus)] };
+        for (const x of ex) { m.assault += x.assault; m.shield += x.shield; m.hunt = (m.hunt || 0) + (x.hunt || 0); for (const k of ["tank", "ganking", "deflect", "backline"]) m[k] = m[k] || x[k];
+          for (const [k, v] of Object.entries(x)) if (typeof v === "function" && m[k] == null) m[k] = v; }
+        this._mp = m; this._mpk = key; this._mpb = base; return m; },
       get emp() { return this.empowered ? this.prof.emp : null; },
       // Active status bonuses: Empowered (rule 828) and every [Level N] line the owner has the XP for (rule 728).
       get bonuses() {
@@ -820,7 +828,8 @@ const RB = (() => {
     // played to the showdown's battlefield where you have units (rule 822) can be played.
     timingOk(p, card, timing) {
       const prof = profile(card);
-      if (card.type === "Spell" && p.noSpells === this.turn) return false; // "its controller can't play spells this turn"
+      if (card.type === "Spell" && p.noSpells === this.turn) return false;
+      if (p.noCards === this.turn) return false; // Brynhir Thundersong // "its controller can't play spells this turn"
       if (card.type === "Spell" && this.units.some((u) => u.owner !== p.idx && u.loc !== BASE && u.named === card.name)) return false; // Fallen Feline: a named spell is locked
       if (prof.canPlayFn && !prof.canPlayFn(this, p, card)) return false;
       const ce = prof.effects.find((e) => e.kind === "counter" && e.trigger === "play");
@@ -1112,7 +1121,7 @@ const RB = (() => {
         // Ambush (rule 822): in a showdown it goes to that battlefield, where you have units.
         const amb = prof.ambush && this.showdownLoc != null && this.unitsOf(p.idx, this.showdownLoc).length ? this.showdownLoc : null;
         const at = hb ? hb.idx : amb !== null ? amb : roost !== null ? roost : this.deployLocs(p, card).includes(loc) ? loc : BASE;
-        const ready = accel || prof.enterReady || this.legendsOf(p).some((L) => profile(L).readyPlay && profile(L).readyPlay(this, p, at)) || (at !== BASE && prof.enterReadyBf) || (prof.enterReadyLegion && this._legion)
+        const ready = accel || prof.enterReady || prof.lvl.some((l) => l.enterReady && p.xp >= l.n) || this.legendsOf(p).some((L) => profile(L).readyPlay && profile(L).readyPlay(this, p, at)) || (at !== BASE && prof.enterReadyBf) || (prof.enterReadyLegion && this._legion)
           || prof.lvl.some((l) => l.enterReady && p.xp >= l.n) || (prof.enterReadyIf && this.condOk(prof.enterReadyIf, p.idx, null));
         const u = this.spawn(p.idx, card, at, !ready);
         if (card.type === "Unit" && p.accelNextT === this.turn) p.accelNextT = null; // Firelights' Hideout: only the next unit
@@ -1336,7 +1345,7 @@ const RB = (() => {
     attach(p, card, holder, why) {
       p.gear.splice(p.gear.indexOf(card), 1);
       p.gearExh.set(card, Math.min(p.gearExh.get(card) || 0, p.gear.filter((x) => x === card).length));
-      holder.gear += profile(card).equip; (holder.equipment ||= []).push(card);
+      holder.gear += profile(card).equip; (holder.equipment ||= []).push(card); (holder.attT ||= new Map()).set(card, this.turn);
       if (holder.prof.onAttach) (this._attachQ ||= []).push([holder, card]);
       this.log(`${this.pname(p)} attaches ${card.name} to ${holder.card.name} (${why})`, "play", { card, p: p.idx });
     }
@@ -1384,6 +1393,7 @@ const RB = (() => {
     }
     async resolve0(p, effects, trigger, target = null, source = null) {
       const o = this.opp(p.idx);
+      if ((this._resolving || 0) <= 1) this._itU = null;
       let dmgPicked = false; // "Deal 3 to a unit. / Deal 3 to a unit." (Falling Star): every hit chooses again, the same unit or another
       for (const e of effects) {
         if (e.trigger !== trigger) continue;
@@ -1393,6 +1403,7 @@ const RB = (() => {
         const harmful = HARMFUL.includes(e.kind);
         let t = target && this.units.includes(target) && ((target.owner !== p.idx) === harmful) && !(e.notSelf && target === source) ? target : null;
         if (e.kind === "damage" && dmgPicked) t = null;
+        if (e.it && this._itU && this.units.includes(this._itU)) t = this._itU;
         if (e.kind === "damage") dmgPicked = true;
         if (e.kind === "script") { // the script chooses (and asks) for itself
           const tt = target && this.units.includes(target) ? target : null;
@@ -1413,7 +1424,8 @@ const RB = (() => {
         }
         if (harmful && !t) {
           const noDefl = ["play", "playbf", "act"].includes(trigger) && !this.canPay(p, { energy: 0, power: 1, domains: [] });
-          t = await this.pickTarget(p, e, source, this.unitsOf(o).filter((u) => !(noDefl && u.deflect) && !u.untgt), p.agent.enemyTarget(this, p, e));
+          const cs = this.unitsOf(o).filter((u) => !(noDefl && u.deflect) && !u.untgt && !(["recall", "move_enemy"].includes(e.kind) && u.loc === BASE)); // "to its base": a unit at a battlefield
+          const d0 = p.agent.enemyTarget(this, p, e); t = await this.pickTarget(p, e, source, cs, cs.includes(d0) ? d0 : maxBy(cs, (u) => u.might * 10 + u.card.energy));
         }
         // Deflect (rule 812): an opponent's spell or ability that chooses this unit costs 1 more Power of any domain.
         if (t && harmful && t.owner !== p.idx && t.deflect && !(t.loc !== BASE && profile(this.battlefields[t.loc].card).bfNoDeflect) && ["play", "playbf", "act"].includes(trigger) && !(this._deflected || new Set()).has(t)) {
@@ -1429,6 +1441,7 @@ const RB = (() => {
         if (e.kind === "ready_unit" && !t) { const c = this.unitsOf(p.idx).filter((u) => u.exhausted && u !== source); t = await this.pickTarget(p, e, source, c, [...c].sort((a, b) => b.might - a.might)[0] || null); }
         if (["buff", "pump"].includes(e.kind) && !t) t = await this.pickTarget(p, e, source, this.unitsOf(p.idx), source && e.kind === "buff" && !source.buffed ? source : p.agent.friendlyTarget(this, p, e));
         if (e.kind === "grant" && ["friendly", "other"].includes(e.who) && !(t && t.owner === p.idx)) t = await this.pickTarget(p, e, source, this.unitsOf(p.idx).filter((u) => e.who !== "other" || u !== source), p.agent.friendlyTarget(this, p, { kind: "pump" }));
+        if (t && e.kind !== "token") this._itU = t;
         if (t && t.prof.harmSwap && t.prof.harmSwap(this, t) && ["stun", "debuff", "bounce"].includes(e.kind) && t.owner !== p.idx) { t.temp += 3; this.log(`${t.card.name} gets +3 Might instead of the effect`, "play"); continue; }
         switch (e.kind) {
           case "damage": if (t) this.dmg(t, e.alt && this.condOk(e.alt.cond, p.idx, source) ? e.alt.amount : e.amount); break;
@@ -1458,6 +1471,7 @@ const RB = (() => {
             for (let i = 0; i < (e.count || 1); i++) {
               const tu = this.spawn(p.idx, makeCard({ name: nm, type: "Unit", might: e.amount, supertype: "Token", tags: e.tname ? [nm] : [], text: e.tkw === "temporary" ? "[Temporary]" : "" }), at, !e.ready);
               if (e.tkw && e.tkw !== "temporary") tu.tokenKw = { [e.tkw]: e.tkwn || (["assault", "shield"].includes(e.tkw) ? 1 : true) };
+              this._itU = tu;
             }
             break;
           }
@@ -1642,6 +1656,7 @@ const RB = (() => {
       let any = false;
       for (const u of this.units.filter((x) => x.damage >= Math.max(1, x.might))) {
         if (u.prof.wouldDie && await u.prof.wouldDie(this, u)) continue;
+        { const ow = this.players[u.owner], z = ow.gear.find((c) => profile(c).zhonya); if (z && !u.card.isToken) { ow.gear.splice(ow.gear.indexOf(z), 1); ow.trash.push(z); u.damage = 0; u.exhausted = true; u.loc = BASE; this.log(`Zhonya's Hourglass dies instead of ${u.card.name}; it returns to base exhausted`, "death", { p: u.owner }); continue; } } // Zhonya's Hourglass
         { let saved = false; for (const L of this.legendsOf(owner0(this, u))) if (profile(L).legSave && await profile(L).legSave(this, owner0(this, u), L, u)) { saved = true; break; } if (saved) continue; } // Sett - The Boss
         if (u.wdHook && u.wdHook.turn === this.turn) { const h = u.wdHook; u.wdHook = null; if (await h.fn(this, u)) continue; } // Unlicensed Armory
         { const gd = this.unitsOf(u.owner, u.loc).find((s) => s !== u && s.prof.guardian && s.damage < Math.max(1, s.might) && u.might < s.might); if (gd) { u.damage = 0; u.exhausted = true; u.loc = BASE; this.log(`${gd.card.name} saves ${u.card.name}: it returns to base`, "move"); continue; } } // Soraka - Wanderer // "if I would die ... instead"

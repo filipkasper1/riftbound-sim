@@ -1580,4 +1580,42 @@
   SB("Void Gate", { prof: { bfBonusDmg: 1 } });
   SB("Windswept Hillock", { prof: { bfAura: () => ({ ganking: true }) } });
   SB("Zaun Warrens", { conquer: async (g, p) => { await discard(g, p, 1); g.draw(p, 1); } });
+
+  // ------------------------------------------------------------------ found by tests/verify_cards.js (2026-12-07): cards whose text did nothing
+  // Equipment text after "+N Might" is read as the equipped unit's own text (profile(gear).eqProf); these parts need a script, keyed "<gear> (equip)".
+  const holderOf = (g, c) => g.units.find((u) => (u.equipment || []).includes(c));
+  const detach = (g, u, name) => { const i = (u.equipment || []).findIndex((c) => c.name === name); if (i < 0) return null; const c = u.equipment.splice(i, 1)[0]; u.gear -= RB.profile(c).equip; g.players[u.owner].gear.push(c); g.log(`${name} is unattached from ${u.card.name}`, "play", { p: u.owner }); return c; };
+  S("Blighted Battleaxe (equip)", { full: true, conquer: async (g, p, x) => { if (x.src) x.src._baxT = g.turn; },
+    endturn: async (g, p, x) => { const me = x.src; if (!me || me._baxT === g.turn) return; if (detach(g, me, "Blighted Battleaxe")) { g.dmg(me, 4); await g.cleanup(); } } });
+  S("Brutalizer (equip)", { full: true, prof: { dyn: (g, u) => ((u.attT && [...u.attT].some(([c, t]) => c.name === "Brutalizer" && t === g.turn)) ? { might: 2 } : null) } });
+  S("Guardian Angel (equip)", { full: true, prof: { wouldDie: async (g, u) => { const c = (u.equipment || []).find((k) => k.name === "Guardian Angel"); if (!c) return false;
+    u.equipment.splice(u.equipment.indexOf(c), 1); u.gear -= RB.profile(c).equip; g.players[u.owner].trash.push(c); u.damage = 0; u.exhausted = true; u.loc = BASE; g.log(`Guardian Angel dies instead of ${u.card.name}; it returns to base`, "death", { p: u.owner }); return true; } } });
+  S("Hand Hammer (equip)", { full: true, prof: { dyn: (g, u) => (u.loc !== BASE && g.unitsOf(u.owner, u.loc).length === 2 ? { might: 2 } : null) } });
+  S("Soul Sword (equip)", { full: true, prof: { dyn: (g, u) => (g.players[u.owner].xp >= 3 ? { might: 1 } : null) } });
+  S("Rabadon's Deathcrown (equip)", { full: true, prof: { bonusDmg: () => 3 } });
+  const lastRites = async (g, p) => { const us = p.trash.filter((c) => c.type === "Unit" && g.canPay(p, c)); if (!us.length) return;
+    const [c] = await g.pickCards(p, us, { min: 0, max: 1, title: "Last Rites: play a unit from your trash", def: [maxBy(us, (k) => k.might)] }); if (!c) return;
+    g.pay(p, c); p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, BASE); };
+  S("Last Rites (equip)", { full: true, conquer: lastRites, hold: lastRites });
+  const skyfall = (other) => async (g, p, x) => { const me = x.src; if (!me || me._skyf) return; const effs = me.prof.effects.filter((e) => e.trigger === other); if (!effs.length) return; me._skyf = true; try { await g.resolve(p, effs, other, null, me); } finally { me._skyf = false; } };
+  S("Skyfall of Areion (equip)", { full: true, conquer: skyfall("hold"), hold: skyfall("conquer") });
+  S("Shurelya's Requiem", { play: async (g, p) => { for (const u of g.mine(p)) u.exhausted = false; g.log(`${g.pname(p)} readies their units (Shurelya's Requiem)`, "play", { p: p.idx }); } });
+  S("Ekko - Recurrent", { deathknell: async (g, p, x) => { const c = x.card || (x.src && x.src.card); const i = c ? p.trash.lastIndexOf(c) : -1; if (i >= 0) { p.trash.splice(i, 1); p.library.unshift(c); }
+    p.runes.forEach((r) => (r.exhausted = false)); g.log(`${g.pname(p)} recycles Ekko and readies their runes`, "play", { p: p.idx }); } });
+  S("Rhasa the Sunderer", { full: true, cost: (g, p) => p.trash.length });
+  S("Brynhir Thundersong", { full: true, play: async (g, p) => { opp(g, p).noCards = g.turn; g.log(`${g.pname(opp(g, p))} can't play cards this turn (Brynhir Thundersong)`, "play", { p: p.idx }); } });
+  S("Stacked Deck", { full: true, val: 1, play: async (g, p) => { const top = g.top(p, 3); if (!top.length) return;
+    const [c] = await g.pickCards(p, top, { min: 1, max: 1, title: "Stacked Deck: put 1 into your hand", def: [maxBy(top, (k) => k.energy + k.power * 2)] });
+    if (c) { g.takeFromDeck(p, c); p.hand.push(c); g.log(`${g.pname(p)} puts a card into their hand (Stacked Deck)`, "play", { p: p.idx }); } g.recycleCards(p, top.filter((k) => k !== c)); } });
+  S("Dazzling Aurora", { full: true, endturn: async (g, p) => { const seen = []; let u = null;
+    while (p.library.length) { const c = p.library.pop(); if (c.type === "Unit") { u = c; break; } seen.push(c); }
+    g.log(`${g.pname(p)} reveals ${seen.length + (u ? 1 : 0)} card(s) (Dazzling Aurora)${u ? ": " + u.name : ""}`, "play", { p: p.idx });
+    p.library.unshift(...seen); if (u) await g.playFree(p, u, BASE); } });
+  S("Baited Hook", { full: true, abilities: [{ energy: 1, power: 1, domains: ["Order"], exhaust: true, text: ":rb_energy_1:{Order}, {T}: Kill a friendly unit. Look at the top 5, you may banish a unit with Might up to 1 more and play it free.", val: 0.3,
+    canUse: (g, p) => g.mine(p).length > 0,
+    run: async (g, p) => { const k = await g.choose(p, g.mine(p), { score: (u) => -val(u), label: "kill" }); if (!k) return; const m = k.might; g.killU(k); await g.cleanup();
+      const top = g.top(p, 5), ok = top.filter((c) => c.type === "Unit" && (c.might || 0) <= m + 1);
+      const [c] = ok.length ? await g.pickCards(p, ok, { min: 0, max: 1, title: "Baited Hook: play a unit", def: [maxBy(ok, (x) => x.might)] }) : [];
+      if (c) { g.takeFromDeck(p, c); await g.playFree(p, c, BASE); } g.recycleCards(p, top.filter((x) => x !== c)); } }] });
+  S("Zhonya's Hourglass", { prof: { zhonya: true } });
 })(typeof module !== "undefined" ? require("./engine.js") : RB);
