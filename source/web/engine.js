@@ -158,8 +158,16 @@ const RB = (() => {
     for (let s of t.split(/[.\n;\/]/)) {
       s = s.trim().replace(/^[ ,:\-—]+|[ ,:\-—]+$/g, "");
       if (!s) continue;
+      // Activated abilities ("[cost], {T}: effect") are not play effects; they are not modelled yet.
+      if (/\bexhaust\s*:/.test(s)) { p.unsupported.push(s); continue; }
       let trigger = "play";
+      // "When/If you play me to a battlefield": only when played to a battlefield (not the base).
+      const bf = s.match(/^(?:when|if) you play me to a battlefield,?\s*/);
+      if (bf) { trigger = "playbf"; s = s.slice(bf[0].length); }
       s = s.replace(/^when you play me,?\s*/, "");
+      // "... here": only units at the same location as this unit.
+      const here = /\bhere\b/.test(s);
+      if (here) s = s.replace(/\s*\bhere\b/, "").trim();
       for (const [tr, rx] of [["deathknell", /^deathknell/], ["conquer", /^when i conquer,?/], ["hold", /^when i hold,?/],
         ["fight", /^when i attack or defend,?/], ["attack", /^when i attack,?/], ["defend", /^when i defend,?/]]) {
         const mm = s.match(rx);
@@ -168,10 +176,13 @@ const RB = (() => {
       let found = false;
       for (const [rx, build] of PATTERNS) {
         const mm = s.match(rx);
-        if (mm) { const [kind, amount, extra] = build(mm); p.effects.push({ kind, amount, trigger, ...extra }); found = true; break; }
+        if (mm) { const [kind, amount, extra] = build(mm); p.effects.push({ kind, amount, trigger, ...extra, ...(here ? { here: true } : {}) }); found = true; break; }
       }
       if (!found && s.length > 2 && !["me", "when you play me", "equip", "unit", "might"].includes(s)) p.unsupported.push(s);
-      if (found && p.effects[p.effects.length - 1].kind === "ready") { p.enterReady = true; p.effects.pop(); }
+      if (found && p.effects[p.effects.length - 1].kind === "ready") {
+        if (p.effects[p.effects.length - 1].trigger === "playbf") p.enterReadyBf = true; else p.enterReady = true;
+        p.effects.pop();
+      }
     }
     profCache.set(key, p);
     return p;
@@ -406,9 +417,10 @@ const RB = (() => {
       const prof = profile(card);
       if (card.type === "Unit") {
         const at = this.deployLocs(p).includes(loc) ? loc : BASE;
-        const u = this.spawn(p.idx, card, at, !accel && !prof.enterReady);
+        const u = this.spawn(p.idx, card, at, !accel && !prof.enterReady && !(at !== BASE && prof.enterReadyBf));
         this.log(`${this.pname(p)} zagrywa ${card.name} (${u.might})${at !== BASE ? " na " + this.battlefields[at].card.name : ""}${accel ? ", przyspieszona" : ""}`, "play", { card, p: p.idx, loc: at });
         this.resolve(p, prof.effects, "play", target, u);
+        if (at !== BASE) this.resolve(p, prof.effects, "playbf", null, u); // "when you play me to a battlefield"
       } else if (card.type === "Gear") {
         // Rule 149: gear enters the base ready. Equipment is attached later with its Equip ability (rule 818).
         p.gear.push(card);
@@ -462,6 +474,16 @@ const RB = (() => {
         if (e.trigger !== trigger) continue;
         const harmful = ["damage", "kill", "stun", "bounce", "recall", "debuff"].includes(e.kind);
         let t = target && this.units.includes(target) && ((target.owner !== p.idx) === harmful) ? target : null;
+        if (e.here) {
+          // Restricted to units at this unit's location.
+          const near = source ? this.unitsOf(harmful ? o : p.idx, source.loc).filter((u) => u !== source) : [];
+          if (!near.includes(t)) t = null;
+          if (!t && near.length) {
+            const k = e.kind === "damage" ? near.filter((u) => u.lethal <= e.amount) : [];
+            t = maxBy(k.length ? k : near, (u) => u.might * 10 + u.card.energy);
+          }
+          if (!t) continue;
+        }
         if (harmful && !t) t = p.agent.enemyTarget(this, p, e);
         if (e.kind === "ready_unit" && !t) t = this.unitsOf(p.idx).filter((u) => u.exhausted && u !== source).sort((a, b) => b.might - a.might)[0] || null;
         if (["buff", "pump"].includes(e.kind) && !t) t = source && e.kind === "buff" && !source.buffed ? source : p.agent.friendlyTarget(this, p, e);
