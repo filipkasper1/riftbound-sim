@@ -35,6 +35,18 @@ function applyUiScale() {
   else z = +s || 1;
   uiz = Math.round(z * 100) / 100;
   document.documentElement.style.setProperty("--uiz", uiz);
+  fitUi();
+}
+// "auto": shrink the zoom until the whole table plus the bottom bar fits in the window, so the bar never covers the
+// hand or the HUD. Grows back only with a margin, so the table doesn't jump each time a card enters or leaves.
+function fitUi() {
+  if ((store.get("rb-uiscale") || "auto") !== "auto" || !document.body.classList.contains("ingame")) return;
+  const w = innerWidth, h = innerHeight, wrap = document.querySelector(".wrap"), bar = $("actionbar");
+  if (!wrap || !bar || w < 1100 || h < 600) return;
+  const r = wrap.getBoundingClientRect(), natural = (r.height + Math.max(0, r.top + scrollY)) / uiz; // .wrap already reserves room for the bar (padding-bottom)
+  if (!natural) return;
+  const want = Math.max(0.7, Math.min(2.8, w / DESIGN.w, (h - 4) / natural));
+  if (want < uiz - 0.005 || want > uiz + 0.06) { uiz = Math.floor(want * 100) / 100; document.documentElement.style.setProperty("--uiz", uiz); document.body.style.setProperty("--abh", bar.offsetHeight + "px"); }
 }
 const FS = {
   ok: () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled),

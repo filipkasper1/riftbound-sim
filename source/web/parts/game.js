@@ -659,6 +659,7 @@ function render() {
     cs.forEach((c, i) => { const k = n > 1 ? i / (n - 1) - 0.5 : 0; c.style.setProperty("--r", (k * Math.min(24, n * 4)) + "deg"); c.style.setProperty("--y", (Math.abs(k) * Math.min(18, n * 3)) + "px"); });
   }
   document.body.style.setProperty("--abh", $("actionbar").offsetHeight + "px");
+  fitUi();
   if (ui.mode === "mulligan") openMulligan();
   if (G.phase === "over" && !$("sheetBg").dataset.viewing) openOver();
 
