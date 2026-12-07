@@ -10,12 +10,12 @@ title_end = page.index("</title>") + len("</title>")
 head = page[:title_end].replace("<meta charset=\"utf-8\">\n", "")
 rest = page[title_end:]
 doc = f"""<!doctype html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 {head}
-<meta name="description" content="Fanowski symulator gry karcianej Riftbound: graj z botem prawdziwymi kartami.">
+<meta name="description" content="Fan-made Riftbound card game simulator: play real cards against a bot.">
 <meta name="theme-color" content="#14161f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -34,9 +34,9 @@ doc = f"""<!doctype html>
 (site / "index.html").write_text(doc)
 (site / ".nojekyll").write_text("")
 (site / "manifest.webmanifest").write_text(json.dumps({
-    "name": "Symulator Riftbound", "short_name": "Riftbound", "description": "Fanowski symulator gry karcianej Riftbound",
+    "name": "Riftbound Simulator", "short_name": "Riftbound", "description": "Fan-made Riftbound card game simulator",
     "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any",
-    "background_color": "#14161f", "theme_color": "#14161f", "lang": "pl",
+    "background_color": "#14161f", "theme_color": "#14161f", "lang": "en",
     "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
               {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
               {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}, indent=2))

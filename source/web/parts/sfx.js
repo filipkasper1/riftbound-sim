@@ -1,16 +1,31 @@
 
 // ------------------------------------------------------------------ sound effects
-// Every sound is synthesised live with the Web Audio API (oscillators + filtered noise): no audio files, no music, nothing to license.
+// Recorded sound effects generated with ElevenLabs (data/sfx, embedded as data: URLs) play through the Web Audio API.
+// The older synthesised sounds (oscillators + filtered noise) stay as a fallback and as the "Synthesized" style in Settings.
 const SFX = (() => {
   let ctx = null, master = null, noiseBuf = null;
   const last = new Map();
-  const S = { on: store.get("rb-sfx") !== "0", vol: +(store.get("rb-vol") || 0.6) };
+  const S = { on: store.get("rb-sfx") !== "0", vol: +(store.get("rb-vol") || 0.6), style: store.get("rb-sfxstyle") || "rec" };
+  const DATA = __SFXDATA__;
+  // game event -> recorded files (one picked at random), relative gain, playback rate
+  const REC = { click: [["click"], 0.35], select: [["select"], 0.5], card: [["card", "card-2"], 0.8], botcard: [["botcard"], 0.7], spell: [["spell"], 0.75],
+    gear: [["gear"], 0.7], draw: [["draw"], 0.55], move: [["move"], 0.6], hit: [["hit", "hit-2"], 0.7], death: [["death"], 0.75], clash: [["clash"], 0.8],
+    score: [["score"], 0.85], scoreBot: [["point"], 0.8], turnMe: [["turn"], 0.7], turnBot: [["turn"], 0.55, 0.82], rune: [["rune"], 0.45], buff: [["buff"], 0.65],
+    stun: [["stun"], 0.7], win: [["win"], 0.9], lose: [["lose"], 0.9], error: [["error"], 0.6] };
+  const bufs = {};
+  const loadRec = () => { for (const [k, url] of Object.entries(DATA)) { if (bufs[k]) continue; bufs[k] = "loading";
+    try { const bin = atob(url.slice(url.indexOf(",") + 1)), arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      ctx.decodeAudioData(arr.buffer, (b) => (bufs[k] = b), () => (bufs[k] = null)); } catch (e) { bufs[k] = null; } } };
+  const playRec = (name) => { const r = REC[name]; if (!r || S.style !== "rec") return false; const ks = r[0].filter((k) => bufs[k] && bufs[k] !== "loading"); if (!ks.length) return false;
+    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = bufs[ks[Math.floor(Math.random() * ks.length)]]; src.playbackRate.value = r[2] || 1; g.gain.value = r[1];
+    src.connect(g); g.connect(master); src.start(); return true; };
   const init = () => {
     if (ctx) { if (ctx.state === "suspended") ctx.resume(); return true; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
     try { ctx = new AC(); } catch (e) { return false; }
     master = ctx.createGain(); master.gain.value = S.vol; master.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    loadRec();
     return true;
   };
   ["pointerdown", "keydown"].forEach((ev) => window.addEventListener(ev, init, { capture: true, passive: true })); // browsers only start audio after a gesture
@@ -56,14 +71,16 @@ const SFX = (() => {
   const play = (name, delay = 0) => {
     if (!S.on || !SOUNDS[name] || !init() || ctx.state !== "running") return;
     const t = performance.now(); if (t - (last.get(name) || 0) < 70) return; last.set(name, t);
-    if (delay) setTimeout(() => { try { SOUNDS[name](); } catch (e) {} }, delay); else try { SOUNDS[name](); } catch (e) {}
+    const go = () => { try { if (!playRec(name)) SOUNDS[name](); } catch (e) {} };
+    if (delay) setTimeout(go, delay); else go();
   };
   // A burst of game events: play the distinct sounds a little apart, the most important first.
   const ORDER = ["win", "lose", "turnMe", "turnBot", "score", "scoreBot", "clash", "death", "hit", "spell", "gear", "card", "botcard", "stun", "buff", "move", "draw", "rune", "point"];
   const burst = (names) => { [...new Set(names)].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)).slice(0, 4).forEach((n, i) => play(n, i * 90)); };
   const setOn = (v) => { S.on = v; store.set("rb-sfx", v ? "1" : "0"); if (v) play("click"); };
   const setVol = (v) => { S.vol = v; store.set("rb-vol", String(v)); if (master) master.gain.value = v; };
-  return { play, burst, setOn, setVol, S, names: Object.keys(SOUNDS) };
+  const setStyle = (v) => { S.style = v; store.set("rb-sfxstyle", v); };
+  return { play, burst, setOn, setVol, setStyle, S, names: Object.keys(SOUNDS), rec: Object.keys(DATA) };
 })();
 // Quiet click on every button press (game events have their own sounds).
 document.addEventListener("click", (e) => { if (e.target.closest("button, [role=button], .mtile, select, input[type=checkbox]")) SFX.play("click"); }, true);

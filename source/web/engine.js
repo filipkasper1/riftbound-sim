@@ -1893,6 +1893,10 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       this._beginPh = p.idx;
       this.unitsOf(p.idx).filter((u) => (u.prof.temporary || u.temporary) && !(u.loc !== BASE && this.unitsOf(p.idx, u.loc).some((s) => s.prof.noTemp))).forEach((u) => (u.damage = 1e4)); // LeBlanc: Temporary effects at her battlefield don't trigger
       p.turnsTaken = (p.turnsTaken || 0) + 1;
+      { // [Temporary] gear (printed keyword): base gear, attached equipment and Deploy gear die at the start of the controller's Beginning Phase
+        const tg = [...p.gear, ...this.unitsOf(p.idx).flatMap((u) => u.equipment || []), ...this.battlefields.flatMap((b) => b.gear.filter((d) => d.owner === p.idx).map((d) => d.card))].filter((c) => profile(c).temporary);
+        for (const c of tg) await this.killGear(c);
+      }
       for (const tg of (this.tempGear || []).filter((x) => x.owner === p.idx)) { await this.killGear(tg.card); this.tempGear.splice(this.tempGear.indexOf(tg), 1); }
       await this.cleanup();
       for (const [b, f] of this.bfHooks("bfBegin")) { await f(this, b, p); await this.cleanup(); } // "At the start of each player's Beginning Phase"

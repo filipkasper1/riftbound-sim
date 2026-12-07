@@ -17,7 +17,7 @@ art = root / "data" / "art"
 art_css = ":root:not(#_){" + "".join(
     f"--img-{f.stem}:url(data:image/webp;base64,{base64.b64encode(f.read_bytes()).decode()});" for f in sorted(art.glob("*.webp"))) + "}"
 head = f"""<meta charset="utf-8">
-<title>Symulator Riftbound</title>
+<title>Riftbound Simulator</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="{fonts}">
@@ -27,6 +27,10 @@ head = f"""<meta charset="utf-8">
 js = read("app.js") + read("sfx.js") + read("game.js") + read("builder.js") + read("data.js")
 tdecks = json.loads((root / "data" / "tournament_decks.json").read_text())  # data/tournament_decks.txt -> convert_tournament.py
 js = js.replace("__TDECKS__", json.dumps(tdecks, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
+import base64
+sfx_dir = root / "data" / "sfx"  # ElevenLabs sound effects (data/sfx_raw -> trimmed + peak-normalised mono MP3)
+sfx = {p.stem: "data:audio/mpeg;base64," + base64.b64encode(p.read_bytes()).decode() for p in sorted(sfx_dir.glob("*.mp3"))} if sfx_dir.exists() else {}
+js = js.replace("__SFXDATA__", json.dumps(sfx, separators=(",", ":")))
 js = js.replace("__POOL__", json.dumps(pool, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
 html = head + read("body.html") + "\n<script>\n" + (here / "engine.js").read_text() + "\n</script>\n<script>\n" + (here / "scripts.js").read_text() + "\n</script>\n" + js
 (here / "riftbound.html").write_text(html)

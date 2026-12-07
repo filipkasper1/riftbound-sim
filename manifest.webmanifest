@@ -1,14 +1,14 @@
 {
-  "name": "Symulator Riftbound",
+  "name": "Riftbound Simulator",
   "short_name": "Riftbound",
-  "description": "Fanowski symulator gry karcianej Riftbound",
+  "description": "Fan-made Riftbound card game simulator",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#14161f",
   "theme_color": "#14161f",
-  "lang": "pl",
+  "lang": "en",
   "icons": [
     {
       "src": "icon-192.png",
