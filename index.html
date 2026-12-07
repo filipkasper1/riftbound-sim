@@ -1795,7 +1795,10 @@ const RB = (() => {
     return { card, owner, loc, damage: 0, buffed: false, temp: 0, gear: 0, stunned: false, empowered: false, uid, pl, tk: {}, moves: 0,
       _ex: exhausted,
       get exhausted() { return this._ex; },
-      set exhausted(v) { if (this._ex && !v && this.prof.onReady && this.pl && this.pl.game) (this.pl.game._readyQ ||= []).push(this); this._ex = v; },
+      set exhausted(v) {
+        const g1 = this.pl && this.pl.game;
+        if (this._ex && !v && g1 && (this.prof.noReady || (g1._resolving > 0 && g1.units.some((w) => w.owner !== this.owner && w.prof.warden && w.loc !== BASE)))) return; // "I can't be readied" / Mageseeker Warden
+        if (this._ex && !v && this.prof.onReady && this.pl && this.pl.game) (this.pl.game._readyQ ||= []).push(this); this._ex = v; },
       get prof() { return profile(this.card); },
       get emp() { return this.empowered ? this.prof.emp : null; },
       // Active status bonuses: Empowered (rule 828) and every [Level N] line the owner has the XP for (rule 728).
@@ -1803,6 +1806,7 @@ const RB = (() => {
         const b = this.prof.lvl.filter((l) => this.pl && this.pl.xp >= l.n); if (this.emp) b.push(this.emp); b.push(this.tk); if (this.tokenKw) b.push(this.tokenKw);
         const g0 = this.pl && this.pl.game;
         if (g0 && this.prof.dyn) { const d = this.prof.dyn(g0, this); if (d) b.push(d); } // scripted "I have +N Might / [Assault] equal to ..."
+        if (g0) for (const src of g0.units) if (src.owner !== this.owner && src.prof.foeAura) { const d = src.prof.foeAura(g0, src, this); if (d) b.push(d); } // auras on enemy units
         if (g0) for (const src of g0.units) if (src.owner === this.owner && src.prof.auraFn) { const d = src.prof.auraFn(g0, src, this); if (d) b.push(d); } // scripted auras
         const g = this.pl && this.pl.game;
         if (g) for (const cb of this.prof.condBonus) if (g.condOk(cb.cond, this.owner, this)) b.push({ might: cb.might });
@@ -1817,7 +1821,7 @@ const RB = (() => {
       },
       bsum(k) { return this.bonuses.reduce((a, x) => a + (x[k] || 0), 0); },
       bany(k) { return !!this.prof[k] || this.bonuses.some((x) => x[k]); },
-      get might() { return Math.max(0, this.card.might + (this.buffed ? 1 + (this.pl && this.pl.game && this.pl.buffBonus === this.pl.game.turn ? 1 : 0) : 0) + this.temp + this.gear + this.bsum("might")); },
+      get might() { return Math.max(0, this.card.might + (this.buffed ? 1 + (this.xbuff || 0) + (this.pl && this.pl.game && this.pl.buffBonus === this.pl.game.turn ? 1 : 0) : 0) + this.temp + this.gear + this.bsum("might")); },
       get tank() { return this.bany("tank"); },
       get ganking() { return this.bany("ganking"); },
       get deflect() { return this.bany("deflect"); },
@@ -1827,7 +1831,7 @@ const RB = (() => {
         if (this.tk.untargetable || (typeof f === "function" ? (g0 && f(g0, this)) : f)) return true;
         return !!g0 && g0.units.some((s) => s.owner === this.owner && s.prof.shelter && s.prof.shelter(g0, s, this));
       },
-      combat(att) { return this.stunned || this.prof.noCombatDmg ? 0 : this.might + (att ? this.prof.assault + this.bsum("assault") : this.prof.shield + this.bsum("shield")); },
+      combat(att) { const nc = this.prof.noCombatDmg; return this.stunned || (typeof nc === "function" ? this.pl && nc(this.pl.game, this) : nc) ? 0 : this.might + (att ? this.prof.assault + this.bsum("assault") : this.prof.shield + this.bsum("shield")); },
       get lethal() { return Math.max(1, this.might - this.damage); },
       toString() { return `${this.card.name} (${this.might})`; } };
   }
@@ -1899,7 +1903,7 @@ const RB = (() => {
       const e = Math.max(0, card.energy - (cl && p && (!cl.legion || p.played > 0) && (!cl.cond || this.condOk(cl.cond, p.idx, null)) ? cl.energy : 0) - cfe);
       let e2 = e, pw2 = Math.max(0, card.power - cfp);
       const okl = card.type && p ? profile(card).optKill : null; // "you may kill friendly units as an additional cost ... less"
-      if (okl) { const kn = this._killCut && this._killCut.card === card ? this._killCut.n : Math.min(okl.max || 99, this.unitsOf(p.idx).length); e2 = Math.max(0, e2 - kn * (okl.energy || 0)); pw2 = Math.max(0, pw2 - kn * (okl.power || 0)); }
+      if (okl) { const kn = this._killCut && this._killCut.card === card ? this._killCut.n : Math.min(okl.max || 99, this.unitsOf(p.idx).filter((u) => !okl.buff || u.buffed).length); e2 = Math.max(0, e2 - kn * (okl.energy || 0)); pw2 = Math.max(0, pw2 - kn * (okl.power || 0)); }
       if (p && card.type) for (const u of this.unitsOf(p.idx)) if (u.prof.discount) { const d = u.prof.discount(this, p, card, u); if (d) { e2 = Math.max(d.minE ?? 0, e2 - (d.energy || 0)); pw2 = Math.max(0, pw2 - (d.power || 0)); } }
       return accel ? [e2 + 1, pw2 + 1] : [e2, pw2]; // rule 805: Accelerate = additional [1][C]
     }
@@ -2038,7 +2042,7 @@ const RB = (() => {
       this.log(`${this.pname(p)} używa zdolności ${a.card.name}: ${ab.text}${target ? " → " + target : ""}`, "play", { card: a.card, p: p.idx });
       this._deflected = new Set();
       if (!ab.effects.every((e) => e.kind === "add")) { // [Add] abilities resolve at once; others wait for responses
-        const item = { kind: "ability", card: a.card, p: p.idx, target };
+        const item = { kind: "ability", card: a.card, p: p.idx, target, uncounterable: this.unitsOf(p.idx).some((u) => u.empowered && u.prof.melUncounter) };
         await this.respondWindow(p, item);
         if (item.countered) { await this.cleanup(); return true; }
       }
@@ -2116,7 +2120,7 @@ const RB = (() => {
     }
     hiddenPlayable(p) {
       return this.battlefields.filter((b) => b.hidden && b.hidden.owner === p.idx && b.controller === p.idx && b.hidden.turn < this.turn
-        && this.addCostOk(p, b.hidden.card) && this.hiddenTargetsOk(p, b));
+        && this.addCostOk(p, b.hidden.card) && this.hiddenTargetsOk(p, b) && !this.unitsAt(b.idx).some((u) => u.owner !== p.idx && u.prof.noReveal));
     }
     async playHidden(p, bfIdx, target = null, opts = {}) {
       const b = this.battlefields[bfIdx];
@@ -2143,8 +2147,10 @@ const RB = (() => {
       if (p.anyBfTurn === this.turn && card && card.type === "Unit") return [BASE, ...this.battlefields.map((b) => b.idx)];
       const lone = card && card.type === "Unit" && (profile(card).playLone || this.unitsOf(p.idx).some((u) => u.prof.allyLone));
       if (lone) return [BASE, ...this.battlefields.filter((b) => b.controller === p.idx || this.unitsAt(b.idx).filter((u) => u.owner !== p.idx).length === 1 || (pr0(card).playOpen && b.controller === null && !this.unitsAt(b.idx).length)).map((b) => b.idx)];
+      if (card && card.type === "Unit" && this.units.some((w) => w.owner !== p.idx && w.prof.warden && w.loc !== BASE)) return [BASE]; // Mageseeker Warden
+      const openAll = card && card.type === "Unit" && this.unitsOf(p.idx).some((u) => u.prof.openAll);
       return [BASE, ...this.battlefields.filter((b) => b.controller === p.idx
-        || (pr.playOpen && b.controller === null && !this.unitsAt(b.idx).length)
+        || ((pr.playOpen || openAll) && b.controller === null && !this.unitsAt(b.idx).length)
         || (pr.playEnemy && b.controller !== p.idx && this.unitsAt(b.idx).some((u) => u.owner !== p.idx))).map((b) => b.idx)];
     }
     async playCard(p, card, target = null, accel = false, loc = BASE, opts = {}) {
@@ -2170,15 +2176,15 @@ const RB = (() => {
         let killed = [];
         if (card.type === "Spell" && this.cost(card, accel, p)[0] >= 4) p.bigSpellT = this.turn; // "if you've spent 4 or more to play a spell this turn"
         if (profile(card).optKill) { // pick friendly units to kill (as few as needed for the bot; the player chooses)
-          const ok = profile(card).optKill, cands = this.unitsOf(p.idx), max = Math.min(ok.max || 99, cands.length);
+          const ok = profile(card).optKill, cands = this.unitsOf(p.idx).filter((u) => !ok.buff || u.buffed), max = Math.min(ok.max || 99, cands.length);
           let need = 0; for (; need <= max; need++) { this._killCut = { card, n: need }; if (this.canPay(p, card, accel)) break; }
           const useful = Math.min(max, Math.ceil((ok.power ? card.power / ok.power : card.energy / ok.energy) || 0));
           if (Array.isArray(opts.kill)) killed = opts.kill.filter((u) => cands.includes(u)).slice(0, max);
-          else if (p.agent.human) { const pool = [...cands]; while (killed.length < useful && pool.length) { const u = await this.choose(p, pool, { optional: killed.length >= need, label: `zabij (dodatkowy koszt, ${killed.length}/${useful})` }); if (!u) break; killed.push(u); pool.splice(pool.indexOf(u), 1); } }
+          else if (p.agent.human) { const pool = [...cands]; while (killed.length < useful && pool.length) { const u = await this.choose(p, pool, { optional: killed.length >= need, label: `${ok.buff ? "zużyj buff" : "zabij"} (dodatkowy koszt, ${killed.length}/${useful})` }); if (!u) break; killed.push(u); pool.splice(pool.indexOf(u), 1); } }
           else killed = [...cands].sort((a, b) => (a.might * 10 + (a.card.energy || 0)) - (b.might * 10 + (b.card.energy || 0))).slice(0, need);
           if (killed.length < need) killed = [...cands].slice(0, need);
           this._killCut = { card, n: killed.length };
-          for (const u of killed) { this.killU(u); this.log(`${this.pname(p)} zabija ${u.card.name} (dodatkowy koszt ${card.name})`, "play", { p: p.idx }); }
+          for (const u of killed) { if (ok.buff) await this.spendBuff(u); else this.killU(u); this.log(`${this.pname(p)} ${ok.buff ? "zużywa buff" : "zabija"} ${u.card.name} (dodatkowy koszt ${card.name})`, "play", { p: p.idx }); }
         }
         this._pendTgt = target || null; this.pay(p, card, accel); this._killCut = null; this._pendTgt = undefined;
         if (killed.length) await this.killDead();
@@ -2251,7 +2257,7 @@ const RB = (() => {
           effs = [...effs, ...prof.modes[mi].effects];
         }
         // The spell goes on the chain; the opponent may respond (and counter it) before it resolves.
-        const item = { kind: "spell", card, p: p.idx, target, uncounterable: !!prof.uncounterable };
+        const item = { kind: "spell", card, p: p.idx, target, uncounterable: !!prof.uncounterable || this.unitsOf(p.idx).some((u) => u.empowered && u.prof.melUncounter) };
         await this.respondWindow(p, item);
         if (item.countered) {
           (item.toHand ? p.hand : flow ? p.banished : p.trash).push(card);
@@ -2316,6 +2322,7 @@ const RB = (() => {
       if (!combat && this.noSpellDmg === this.turn) return; // Unyielding Spirit
       if (!combat && u.prof.noSpellDmg && u.prof.noSpellDmg(this, u)) return; // "can't be dealt damage unless I'm in combat"
       if (!combat && this._actor != null) for (const s of this.unitsOf(this._actor)) if (s.prof.bonusDmg) k += s.prof.bonusDmg(this, s) || 0; // "Your spells and abilities deal 1 Bonus Damage"
+      if (u.prof.noDmg && u.prof.noDmg(this, u)) return; // "I don't take damage"
       if (u.dmgMul) k *= u.dmgMul;
       if (u.prevent) { u.prevent = false; return; }
       if (u.preventN) { const x = Math.min(u.preventN, k); u.preventN -= x; k -= x; }
@@ -2325,7 +2332,7 @@ const RB = (() => {
       if (u.killOnDmg || this.deathOnDamage === this.turn) u.damage += 1e4;
     }
     async spendBuff(u) { // "When you spend a buff" hooks
-      if (!u || !u.buffed) return false; u.buffed = false;
+      if (!u || !u.buffed) return false; if (u.xbuff) u.xbuff--; else u.buffed = false;
       for (const s of this.unitsOf(u.owner)) if (s.prof.onSpendBuff) await s.prof.onSpendBuff(this, s, u);
       return true;
     }
@@ -2348,6 +2355,7 @@ const RB = (() => {
       const nm = name || "Żeton";
       const u = this.spawn(p.idx, makeCard({ name: nm, type: "Unit", might, supertype: "Token", tags: name ? [nm] : [] }), loc, !ready);
       if (kw) u.tokenKw = kw;
+      for (const s of this.unitsOf(p.idx)) if (s.prof.onToken && s !== u) s.prof.onToken(this, s, u); // "When you play a token unit"
       return u;
     }
     // Play a card without paying its cost (units to loc, gear to base, spells resolve now).
@@ -2425,11 +2433,12 @@ const RB = (() => {
     }
     // Empower (rules 441, 827): pay the cost, the unit gets the Empowered status (kept until it leaves the board).
     // SIMPLIFIED: used like Equip, in your own main phase; non-resource costs other than {T} are not modelled.
-    empowerCost(u) { const e = u.prof.empower; return e ? { name: u.card.name, energy: Math.max(0, e.energy - (u.prof.empowerCut ? u.prof.empowerCut(this, this.players[u.owner], u) : 0)), power: e.power, domains: e.domains } : null; }
+    empowerCost(u) { const e = u.prof.empower, alt = u.prof.empowerAlt; if (e && alt && !this.canPay(this.players[u.owner], { name: u.card.name, energy: e.energy, power: e.power, domains: e.domains })) return { name: u.card.name, ...alt }; return e ? { name: u.card.name, energy: Math.max(0, e.energy - (u.prof.empowerCut ? u.prof.empowerCut(this, this.players[u.owner], u) : 0)), power: e.power, domains: e.domains } : null; }
     canEmpower(p, u) {
       const e = u && u.prof.empower;
       if (!e || (u.empowered && (u.empN || 1) >= (u.prof.empMax || 1)) || u.owner !== p.idx || !this.units.includes(u) || (e.exhaust && u.exhausted)) return false;
       if (e.killCost && !this.unitsOf(p.idx).some((x) => x !== u)) return false;
+      if (e.discardSpell && !p.hand.some((c) => c.type === "Spell")) return false;
       return this.canPay(p, this.empowerCost(u));
     }
     async empower(p, u) {
@@ -2437,16 +2446,17 @@ const RB = (() => {
       this.pay(p, this.empowerCost(u));
       if (u.prof.empower.exhaust) u.exhausted = true;
       if (u.prof.empower.killCost) this.killU(await this.choose(p, this.unitsOf(p.idx).filter((x) => x !== u), { score: (x) => -(x.might * 10 + x.card.energy), label: "Empower: zabij swoją jednostkę" }));
+      if (u.prof.empower.discardSpell) { const sp = p.hand.filter((c) => c.type === "Spell"); const [c] = await this.pickCards(p, sp, { min: 1, max: 1, title: "Empower: odrzuć zaklęcie", def: [[...sp].sort((a, b) => a.energy - b.energy)[0]] }); if (c) { p.hand.splice(p.hand.indexOf(c), 1); p.trash.push(c); await this.discarded(p, c); await this.afterDiscard(p); } }
       u.empowered = true; u.empN = (u.empN || 0) + 1;
       this.log(`${this.pname(p)} wzmacnia ${u.card.name} (Empower) → ${u.might}`, "play", { card: u.card, p: p.idx });
       await this.resolve(p, u.prof.effects, "empowered", null, u);
       await this.cleanup();
       return true;
     }
-    spawn(owner, card, loc, exhausted = true) { if (this.players[owner].readyTurn === this.turn || this.units.some((x) => x.prof.othersReady)) exhausted = false; const u = mkUnit(card, owner, loc, exhausted, ++this.uid, this.players[owner]); u.playedTurn = this.turn; this.units.push(u); return u; }
+    spawn(owner, card, loc, exhausted = true) { if (this.players[owner].readyTurn === this.turn || this.units.some((x) => x.prof.othersReady || (x.prof.othersReadyMine && x.owner === owner))) exhausted = false; const u = mkUnit(card, owner, loc, exhausted, ++this.uid, this.players[owner]); u.playedTurn = this.turn; this.units.push(u); return u; }
     async resolve(p, effects, trigger, target = null, source = null) {
-      const actor0 = this._actor; this._actor = p.idx;
-      try { await this.resolve0(p, effects, trigger, target, source); } finally { this._actor = actor0; }
+      const actor0 = this._actor; this._actor = p.idx; this._resolving = (this._resolving || 0) + 1;
+      try { await this.resolve0(p, effects, trigger, target, source); } finally { this._actor = actor0; this._resolving--; }
     }
     async resolve0(p, effects, trigger, target = null, source = null) {
       const o = this.opp(p.idx);
@@ -2686,6 +2696,7 @@ const RB = (() => {
     async killDead(inCombat = false) {
       let any = false;
       for (const u of this.units.filter((x) => x.damage >= Math.max(1, x.might))) {
+        if (u.prof.wouldDie && await u.prof.wouldDie(this, u)) continue; // "if I would die ... instead"
         if (u.saveOnce) { u.saveOnce = false; u.damage = 0; u.loc = BASE; u.exhausted = true; this.log(`${u.card.name} wraca do bazy zamiast zginąć`, "move"); continue; }
         this.units.splice(this.units.indexOf(u), 1);
         const owner = this.players[u.owner];
@@ -2704,6 +2715,7 @@ const RB = (() => {
     // -Might from a player's spell / ability / Disarm: "When you reduce the Might of an enemy unit here" hooks.
     async reduceMight(u, k, by) {
       if (!u || k <= 0) return;
+      if (by != null && u.owner !== by && this.unitsOf(by).some((s) => s.empowered && s.prof.melUncounter)) k += 1; // Mel - Newly Awakened
       u.temp -= k;
       for (const s of this.unitsOf(by)) if (s.prof.onReduce && u.owner !== by) await s.prof.onReduce(this, s, u, k);
     }
@@ -2742,6 +2754,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
         }
       }
       p.points++;
+      if (how === "hold") p.holdPts = (p.holdPtsT === this.turn ? p.holdPts || 0 : 0) + 1, p.holdPtsT = this.turn;
       this.stats[how === "conquer" ? "conquers" : "holds"][p.idx]++;
       if (how === "conquer") for (const c of [...p.trash]) { const f = profile(c).onConquerTrash; if (f) await f(this, p, c); }
       this.log(`${this.pname(p)} ${how === "conquer" ? "zdobywa (Conquer)" : "utrzymuje (Hold)"} ${bf.card.name} → ${p.points} pkt`, "score", { p: p.idx, loc: bf.idx });
@@ -2763,7 +2776,12 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
     async move(p, units, dest) {
       units = units.filter((u) => !u.noMove);
       if (!units.length) return;
-      units = units.filter((u) => !(dest === BASE && u.prof.noBase)); // "I can't move to base"
+      units = units.filter((u) => !(dest === BASE && (u.prof.noBase || this.units.some((m) => m.prof.noBaseAll)))); // "I can't move to base" / Minotaur Reckoner
+      if (dest !== BASE && units.length > 1 && this.unitsOf(this.opp(p.idx), dest).some((m) => m.prof.moveTax)) { // Mageseeker Investigator
+        let n = 1; while (n < units.length && this.canPay(p, { energy: 0, power: n, domains: [], use: "other" })) n++;
+        if (n > 1) { this.pay(p, { energy: 0, power: n - 1, domains: [], use: "other" }); this.log(`${this.pname(p)} płaci ${n - 1} Mocy za ruch kilku jednostek`, "move"); }
+        units = units.slice(0, n);
+      }
       if (!units.length) return;
       units.forEach((u) => { u.exhausted = true; u.loc = dest; });
       await this.onMove(p, units, dest);
@@ -2810,12 +2828,15 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       this.attacker = att;
       this.showdownLoc = loc;
       this.combatLoc = loc;
+      for (const u of this.unitsOf(def).filter((x) => x.prof.joinDefense && x.loc !== loc && !x.noMove)) if (await this.yes(this.players[def], `${u.card.name}: dołączyć do obrony?`, true)) { u.loc = loc; this.log(`${u.card.name} dołącza do obrony`, "move"); } // Loyal Pup
       await this.combatTriggers(att, loc);
       await this.pause();
       this.showdownLoc = null;
       await this.showdown(att, def, loc);
+      const inC = this.unitsAt(loc);
       await this.fight(att, loc);
       this.combatLoc = null;
+      for (const u of inC) if (u.prof.afterCombat && this.units.includes(u)) await u.prof.afterCombat(this, u); // "When a combat that I was in ends"
     }
     async fight(att, loc) {
       const def = this.opp(att), bf = this.battlefields[loc];
@@ -2899,7 +2920,8 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       this.log(`— Tura ${this.turn}: ${this.pname(p)} (${this.players[0].points}:${this.players[1].points}) —`, "turn");
       p.runes.forEach((r) => (r.exhausted = false));
       if (!this.units.some((u) => u.prof.noAwaken)) this.unitsOf(p.idx).forEach((u) => (u.exhausted = false)); // "Units don't ready during the Awaken Phase"
-      this.unitsOf(p.idx).filter((u) => u.prof.temporary || u.temporary).forEach((u) => (u.damage = 1e4));
+      this.unitsOf(p.idx).filter((u) => (u.prof.temporary || u.temporary) && !(u.loc !== BASE && this.unitsOf(p.idx, u.loc).some((s) => s.prof.noTemp))).forEach((u) => (u.damage = 1e4)); // LeBlanc: Temporary effects at her battlefield don't trigger
+      p.turnsTaken = (p.turnsTaken || 0) + 1;
       for (const tg of (this.tempGear || []).filter((x) => x.owner === p.idx)) { await this.killGear(tg.card); this.tempGear.splice(this.tempGear.indexOf(tg), 1); }
       await this.cleanup();
       for (const bf of this.battlefields) if (bf.controller === p.idx) await this.score(p, bf, "hold");
@@ -4223,6 +4245,76 @@ if (typeof module !== "undefined") { module.exports = RB; require("./scripts.js"
   S("Katarina - Reckless", { full: true, prof: { onHide: true }, cast_hidden: async (g, p) => { const u = await g.choose(p, enemyAt(g, p), { score: bestKill(2), label: "2 obrażenia" }); const sv = g._actor; g._actor = p.idx; g.dmg(u, 2); g._actor = sv; } });
   S("Kato the Arm", { moveto: async (g, p, x) => { const me = x.src; if (!me) return; const u = await g.choose(p, g.mine(p).filter((v) => v !== me), { score: (v) => v.might + (atBf(v) ? 5 : 0), label: "przekaż słowa kluczowe i Might" }); if (!u) return; tempM(u, me.might); for (const k of ["deflect", "ganking", "tank", "backline"]) if (me[k]) u.tk[k] = true; const a = me.prof.assault + me.bsum("assault"), s2 = me.prof.shield + me.bsum("shield"); if (a) u.tk.assault = (u.tk.assault || 0) + a; if (s2) u.tk.shield = (u.tk.shield || 0) + s2; } });
   S("Kayle - Justified", { full: true, prof: { empMax: 3, emp: { ...EMP0 }, dyn: (g, u) => ({ might: 2 * (u.empN || 0), ...((u.empN || 0) >= 3 ? { deflect: 3, ganking: true } : {}) }) } });
+  // ------------------------------------------------------------------ units K–O
+  const wardenBlocks = (g, pi) => g.units.some((w) => w.owner !== pi && w.prof.warden && atBf(w));
+  const pay2stun = async (g, p) => { if (!await payIf(g, p, { energy: 2 }, "Kennen: zapłacić 2, żeby ogłuszyć jednostkę?", g.foes(p).some((u) => !u.stunned))) return; const u = await g.choose(p, anyAt(g, p), { score: (v) => (v.owner !== p.idx ? 100 : 0) + v.might, label: "ogłusz" }); if (u) u.stunned = true; };
+  S("Kayn - Unleashed", { prof: { noDmg: (g, u) => u.moves >= 2 } });
+  S("Keeper of Law", { full: true, cost: (g, p) => (g.battlefields.some((b) => b.controller === p.idx && g.unitsAt(b.idx).length === 2) ? { energy: 2, power: 1 } : 0) });
+  S("Keeper of Masks", { play: async (g, p, x) => { const me = x.src; if (!me) return; for (let i = 0; i < 2; i++) { const c = RB.makeCard({ name: me.card.name, type: "Unit", might: me.card.might, supertype: "Token", tags: me.card.tags, domains: me.card.domains, text: me.card.text }); g.spawn(p.idx, c, me.loc, true); } g.log(`${g.pname(p)} tworzy dwa odbicia ${me.card.name}`, "play", { p: p.idx }); } });
+  S("Kennen - Keeper of Balance", { full: true, play: pay2stun, attack: pay2stun, prof: { dyn: (g, u) => (atBf(u) && g.unitsAt(u.loc).some((v) => v.owner !== u.owner && v.stunned) ? { might: 2 } : null) } });
+  S("Kennen - Storm of Shuriken", { full: true, play: async (g, p) => { g.burn((await p.agent.burnWho(g, p, 2)) ? opp(g, p) : p, 2); }, conquer: async (g, p) => {
+    const cs = p.trash.filter((c) => c.type === "Spell"); const [c] = cs.length ? await g.pickCards(p, cs, { min: 0, max: 1, title: "Daj zaklęciu Flow w tej turze", def: [maxBy(cs, (k) => k.energy)] }) : []; if (!c) return;
+    (g.extraFlow ||= new Map()).set(c, { energy: c.energy, power: c.power, domains: c.domains }); (g.endFns ||= []).push((g2) => { if (g2.extraFlow) g2.extraFlow.delete(c); });
+  } });
+  S("Kha'Zix - Evolving Hunter", { attack: async (g, p, x) => { const me = x.src; if (!me || p.xp < 3) return; const cs = enemyAt(g, p, (u) => u.loc === me.loc); if (!cs.length || !await g.yes(p, "Kha'Zix: wydać 3 XP na obrażenia równe Might?", true)) return; p.xp -= 3; const u = await g.choose(p, cs, { score: bestKill(me.might), label: "obrażenia" }); const sv = g._actor; g._actor = p.idx; g.dmg(u, me.might); g._actor = sv; } });
+  S("Kharox", { full: true, empowered: async (g, p) => {
+    const o = opp(g, p); g.burn(o, 3); const us = o.trash.filter((c) => c.type === "Unit");
+    const [c] = us.length ? await g.pickCards(p, us, { min: 0, max: 1, title: "Zagraj jednostkę z cmentarza przeciwnika za darmo", def: [maxBy(us, (k) => k.might)] }) : [];
+    if (c) { o.trash.splice(o.trash.indexOf(c), 1); await g.playFree(p, c, BASE); }
+  } });
+  S("Kinkou Monk", { full: true, play: async (g, p, x) => { const cs = g.mine(p).filter((u) => u !== x.src && !u.buffed); for (const c of await g.pickCards(p, cs.map((u) => u.card), { min: 0, max: 2, title: "Buff do 2 jednostek", def: cs.slice(0, 2).map((u) => u.card) })) { const v = cs.find((w) => w.card === c && !w.buffed); if (v) v.buffed = true; } } });
+  S("Kraken Hunter", { prof: { optKill: { power: 1, max: 2, buff: true } } });
+  S("LeBlanc - Everywhere at Once", { prof: { noTemp: true } });
+  S("Lee Sin - Ascetic", { full: true, abilities: [{ exhaust: true, text: "{T}: Buff me (any number of buffs).", val: 1, run: async (g, p, x) => { const me = x.src; if (!me) return; if (me.buffed) me.xbuff = (me.xbuff || 0) + 1; else me.buffed = true; } }] });
+  S("Lee Sin - Centered", { full: true, prof: { auraFn: (g, src, u) => (u !== src && u.buffed && u.loc === src.loc ? { might: 2 } : null) } });
+  S("Legion Marauder", { prof: { empower: { energy: 1, power: 0, domains: [], exhaust: false }, empowerAlt: { energy: 0, power: 1, domains: ["Body"] }, emp: { ...EMP0, might: 1 } } });
+  S("Leona - Zealot", { full: true, prof: { enterReadyIf: { k: "script", f: (g, pi) => g.players[g.opp(pi)].points >= RB.VICTORY_SCORE - 3 },
+    foeAura: (g, src, u) => { if (!u.stunned || u.loc !== src.loc || !atBf(src)) return null; const raw = u.card.might + (u.buffed ? 1 : 0) + u.temp + u.gear; return { might: -Math.max(0, Math.min(8, raw - 1)) }; } } });
+  S("Lillia - Protector of Dreams", { full: true, prof: { onToken: (g, me) => tempM(me, 1), auraFn: (g, src, u) => (u.card.isToken ? { tank: true } : null) } });
+  S("Loyal Pup", { full: true, prof: { joinDefense: true } });
+  S("Lucian - Gunslinger", { attack: async (g, p, x) => { const me = x.src; if (!me) return; const a = me.prof.assault + me.bsum("assault"); const u = await g.choose(p, enemyAt(g, p, (v) => v.loc === me.loc), { score: bestKill(a), label: "obrażenia" }); const sv = g._actor; g._actor = p.idx; g.dmg(u, a); g._actor = sv; } });
+  S("Lulu - Whimsical", { full: true, move: async (g, p, x) => { const cs = g.units.filter((u) => u !== x.src && (u.owner === p.idx || !u.untgt)); const u = await g.choose(p, cs, { optional: true, def: maxBy(cs, (v) => (v.owner === p.idx ? 4 - v.card.might : v.card.might - 4)), label: "bazowa Might = 4" }); if (u) u.temp += 4 - u.card.might; } });
+  S("Lux - Illuminated", { full: true, cast_spell: async (g, p, x) => { if (x.card && x.card.energy >= 5) for (const u of g.mine(p).filter((v) => v.card.name === "Lux - Illuminated")) tempM(u, 3); } });
+  S("Maduli the Gatekeeper", { full: true, prof: { noReady: true }, abilities: [{ power: 1, domains: ["Chaos"], text: "{Chaos}: Move me to an occupied enemy battlefield if my Might is greater than the total Might of enemy units there.", val: 1,
+    canUse: (g, p, a) => g.battlefields.some((b) => b.controller !== p.idx && g.foes(p, b.idx).length && a.unit.might > g.foes(p, b.idx).reduce((s, u) => s + u.might, 0)),
+    run: async (g, p, x) => { const me = x.src; if (!me) return; const ok = g.battlefields.filter((b) => b.controller !== p.idx && g.foes(p, b.idx).length && me.might > g.foes(p, b.idx).reduce((s, u) => s + u.might, 0)); const b = await battlefieldOpt(g, p, "Dokąd?", ok); if (b) await g.moveBy(p, me, b.idx); } }] });
+  S("Mageseeker Investigator", { full: true, prof: { moveTax: true } });
+  S("Mageseeker Warden", { full: true, prof: { warden: true } });
+  S("Magma Wurm", { full: true, prof: { othersReadyMine: true } });
+  S("Malzahar - Fanatic", { full: true, abilities: [{ exhaust: true, timing: "action", text: "Kill a friendly unit or gear, {T}: [Action] — [Add] {Rainbow}{Rainbow}.", val: 0.2, canUse: (g, p, a) => g.mine(p).some((u) => u !== a.unit) || g.allGear(p.idx).length > 0,
+    run: async (g, p, x) => { const us = g.mine(p).filter((u) => u !== x.src), gs = g.allGear(p.idx); const i = us.length && gs.length ? await g.option(p, "Co zabić?", ["Jednostkę", "Ekwipunek"], gs.some((c) => c.isToken) ? 1 : 0) : us.length ? 0 : 1;
+      if (i === 0) g.killU(await g.choose(p, us, { score: (u) => -val(u), label: "zabij" })); else { const [c] = await g.pickCards(p, gs, { min: 1, max: 1, title: "Zniszcz ekwipunek", def: [[...gs].sort((a, b) => a.energy - b.energy)[0]] }); if (c) await g.killGear(c); }
+      await g.cleanup(); p.pool.push({ dom: null }, { dom: null }); g.log(`${g.pname(p)} dodaje 2 Mocy dowolnej domeny`, "play", { p: p.idx }); } }] });
+  S("Master Yi - Unstoppable", { full: true, cost: (g, p) => (p.xp >= 11 ? { energy: 6, power: 3 } : p.xp >= 6 ? { energy: 4, power: 2 } : p.xp >= 3 ? { energy: 2, power: 1 } : 0), prof: { untargetable: (g, u) => g.players[u.owner].xp >= 16 } });
+  S("Megatusk", { full: true, abilities: [{ xp: 3, text: "Spend 3 XP: Give your units here [Ganking] this turn.", val: 0.5, cond: { k: "atbf" }, run: async (g, p, x) => { if (x.src) for (const u of g.mine(p).filter((v) => v.loc === x.src.loc)) u.tk.ganking = true; } }] });
+  S("Mel - Defiant Soul", { full: true, prof: { empower: { energy: 0, power: 0, domains: [], exhaust: false, discardSpell: true } }, empowered: async (g, p) => { const u = await g.choose(p, enemyAt(g, p, (v) => atBf(v) && v.might <= 3), { score: val, label: "wygnaj" }); g.banishU(u); } });
+  S("Mel - Newly Awakened", { prof: { melUncounter: true } });
+  S("Meticulous Restorationist", { full: true, prof: { trashPlay: { when: (g, p, c) => c.energy >= 7, cost: { energy: 0, power: 1, domains: ["Order"] } } } });
+  S("Minah Swiftfoot", { full: true, moveto: async (g, p) => { const i = await g.option(p, "Minah: wybierz", ["Każdy gracz odrzuca 1", "Każdy gracz dobiera 1"], opp(g, p).hand.length > p.hand.length ? 0 : 1); for (const q of [p, opp(g, p)]) if (i === 0) await discard(g, q, 1); else g.draw(q, 1); } });
+  S("Mindsplitter", { full: true, play: async (g, p) => { const o = opp(g, p); g.log(`${g.pname(o)} pokazuje rękę: ${o.hand.map((c) => c.name).join(", ") || "pusta"}`, "play", { p: o.idx }); if (!o.hand.length) return; const [c] = await g.pickCards(p, [...o.hand], { min: 1, max: 1, title: "Przeciwnik odrzuca tę kartę", def: [maxBy(o.hand, (k) => k.energy + k.power)] }); if (c) { o.hand.splice(o.hand.indexOf(c), 1); o.trash.push(c); await g.discarded(o, c); await g.afterDiscard(o); } } });
+  S("Minotaur Reckoner", { full: true, prof: { noBaseAll: true } });
+  S("Miss Fortune - Buccaneer", { full: true, prof: { playOpen: true, openAll: true } });
+  S("Miss Fortune - Captain", { firstmove: async (g, p, x) => readySomething(g, p, x.src) });
+  S("Momentary Companion", { full: true, play: async (g, p, x) => { if (x.src && g.active !== p.idx) x.src.temporary = true; } });
+  S("Monch", { full: true, cost: (g, p) => (g.foes(p).some((u) => u.stunned) ? 2 : 0), prof: { enterReadyIf: { k: "script", f: (g, pi) => g.unitsOf(g.opp(pi)).some((u) => u.stunned) } } });
+  S("Mordekaiser - Twice Slain", { full: true, prof: { wouldDie: async (g, u) => {
+    const p = g.players[u.owner], cs = g.unitsOf(u.owner).filter((v) => v !== u && v.damage < Math.max(1, v.might));
+    if (u._mkT === g.turn || !cs.length || !await g.yes(p, "Mordekaiser: zabić swoją jednostkę, żeby go uratować?", true)) return false;
+    u._mkT = g.turn; g.killU(await g.choose(p, cs, { score: (v) => -val(v), label: "zabij zamiast Mordekaisera" })); u.damage = 0; u.exhausted = true; u.loc = BASE; g.log("Mordekaiser wraca do bazy zamiast zginąć", "move"); return true;
+  } } });
+  S("Morgana - Vindictive", { play: async (g, p) => { const cs = anyAt(g, p, (u) => u.damage > 0); const u = await g.choose(p, cs, { score: (v) => (v.owner !== p.idx ? 1000 : -1000) + (v.damage * 2 >= v.might ? 100 : 0) + val(v), label: "obrażenia = zaznaczone" }); if (u) g.dmg(u, u.damage); } });
+  S("Mournful Witness", { full: true, prof: { afterCombat: async (g, u) => { if (!u.empowered) { u.empowered = true; u.empN = 1; g.log(`${u.card.name} zostaje wzmocniona`, "play"); } }, emp: { ...EMP0, might: 2 } } });
+  S("Nami - Headstrong", { full: true, prof: { optCost: { energy: 0, power: 1, domains: ["Calm"] } }, play: async (g, p, x) => { if (!x.paid) return; const u = await g.choose(p, enemyAt(g, p), { score: val, label: "ogłusz" }); if (u) u.stunned = true; },
+    hold: async (g, p) => { let done = false; (g.playHooks ||= []).push({ p: p.idx, turn: g.turn, fn: async (g2, c, self) => { if (done || c.type !== "Unit" || !self) return; done = true; self.exhausted = false; self.buffed = true; } }); } });
+  S("Nasus - Ascended", { conquer: async (g, p, x) => { if (x.src && x.src.empowered) await g.fx(p, "point", 1); } });
+  S("Needlessly Large Yordle", { cost: (g, p) => { const k = p.holdPtsT === g.turn ? p.holdPts || 0 : 0; return { energy: 2 * k, power: k }; } });
+  S("Noxian Demolitionist", { full: true, conquer: async (g, p, x) => { const me = x.src; if (!me) return; const gs = g.allGear().filter((c) => c.energy <= me.might && (g.gearOwner(c) !== p.idx || c.isToken)); const [c] = gs.length ? await g.pickCards(p, gs, { min: 0, max: 1, title: "Zniszcz ekwipunek", def: gs.filter((c) => g.gearOwner(c) !== p.idx).slice(0, 1) }) : []; if (c) await g.killGear(c); } });
+  S("Noxian Emissary", { deathknell: async (g, p, x) => { if (x.src && x.src.empowered) { g.token(p, 1, "Recruit"); g.token(p, 1, "Recruit"); } } });
+  S("Noxus Saboteur", { full: true, prof: { noReveal: true } });
+  S("Oasis Raider", { full: true, beginning: async (g, p, x) => { if (x.src && p.runes.length < opp(g, p).runes.length) { tempM(x.src, 2); x.src.tk.ganking = true; } } });
+  S("Ocean Drake", { full: true, prof: { playOpen: true }, play: async (g, p, x) => { const cs = anyAt(g, p, (u) => !tag(u.card, "Dragon") && u !== x.src); const u = await g.choose(p, cs, { optional: true, def: maxBy(cs.filter((v) => v.owner !== p.idx), val), label: "na rękę" }); g.bounceU(u); } });
+  S("Ol' Poro", { full: true, canPlay: (g, p) => (p.turnsTaken || 0) > 3 });
+  S("Orianna - Exquisite", { prof: { noCombatDmg: (g, u) => !(atBf(u) && (g.battlefields[u.loc].gear.some((d) => d.owner === u.owner) || g.unitsOf(u.owner, u.loc).some((v) => (v.equipment || []).length))) } });
 })(typeof module !== "undefined" ? require("./engine.js") : RB);
 
 </script>
