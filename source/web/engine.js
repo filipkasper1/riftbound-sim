@@ -728,7 +728,7 @@ const RB = (() => {
     cost(card, accel, p = null) {
       const cl = card.type ? profile(card).costLess : null;
       const cf = card.type && p ? profile(card).costFn : null;
-      if (this._costCut && this._costCut.card === card) return accel ? [Math.max(0, card.energy - this._costCut.energy) + 1, card.power + 1] : [Math.max(0, card.energy - this._costCut.energy), card.power];
+      if (this._costCut && this._costCut.card === card) return accel ? [Math.max(0, card.energy + 1 - this._costCut.energy), card.power + 1] : [Math.max(0, card.energy - this._costCut.energy), card.power];
       const cfv = cf ? cf(this, p, card) || 0 : 0, cfe = typeof cfv === "number" ? cfv : cfv.energy || 0, cfp = typeof cfv === "number" ? 0 : cfv.power || 0;
       const e = Math.max(0, card.energy - (cl && p && (!cl.legion || p.played > 0) && (!cl.cond || this.condOk(cl.cond, p.idx, null)) ? cl.energy : 0) - cfe);
       let e2 = e, pw2 = Math.max(0, card.power - cfp);
@@ -737,6 +737,8 @@ const RB = (() => {
       }
       if (p && card.type === "Spell") for (const c of new Set(this.players[this.opp(p.idx)].gear)) { const f = profile(c).spellTax; if (f) { const t = f(this, c); e2 += t.energy || 0; pw2 += t.power || 0; } }
       if (p && card.type === "Spell" && p.nextSpellCutT === this.turn) e2 = Math.max(0, e2 - p.nextSpellCut); // Raging Firebrand
+      // Rule 805: Accelerate is an additional cost [1][C]; cost reductions (Ekko, discounts, ...) apply to the total, additional costs included.
+      if (accel) { e2 += 1; pw2 += 1; }
       const xc = card.type && p ? profile(card).xpCut : null; // "You may spend N XP as an additional cost. If you do, I cost ... less"
       if (xc && (this._xpCut && this._xpCut.card === card ? this._xpCut.use : p.xp >= xc.xp)) e2 = Math.max(0, e2 - (xc.energy || 0));
       const okl = card.type && p ? profile(card).optKill : null; // "you may kill friendly units as an additional cost ... less"
@@ -744,7 +746,7 @@ const RB = (() => {
       if (p && card.type && this.legendsOf) for (const L of this.legendsOf(p)) if (profile(L).legDiscount) { const d = profile(L).legDiscount(this, p, card, L); if (d) { e2 = Math.max(d.minE ?? 0, e2 - (d.energy || 0)); pw2 = Math.max(0, pw2 - (d.power || 0)); } }
       if (p && card.type) for (const u of this.unitsOf(p.idx)) if (u.prof.discount) { const d = u.prof.discount(this, p, card, u); if (d) { e2 = Math.max(d.minE ?? 0, e2 - (d.energy || 0)); pw2 = Math.max(0, pw2 - (d.power || 0)); } }
       if (p && card.type) for (const [b, f] of this.bfHooks("bfCost")) { const d = f(this, b, p, card); if (d) { e2 = Math.max(0, e2 + (d.energy || 0)); pw2 = Math.max(0, pw2 + (d.power || 0)); } } // battlefield taxes / discounts
-      return accel ? [e2 + 1, pw2 + 1] : [e2, pw2]; // rule 805: Accelerate = additional [1][C]
+      return [e2, pw2];
     }
     domsFor(p, card) { return card.domains.length ? new Set(card.domains) : new Set(p.runes.map((r) => r.card.domains[0])); }
     // Rune pool: Energy and Power from [Add] are spent first. Free "{T}: [Add]" abilities (no other cost) are used
@@ -1379,6 +1381,7 @@ const RB = (() => {
     }
     async resolve0(p, effects, trigger, target = null, source = null) {
       const o = this.opp(p.idx);
+      let dmgPicked = false; // "Deal 3 to a unit. / Deal 3 to a unit." (Falling Star): every hit chooses again, the same unit or another
       for (const e of effects) {
         if (e.trigger !== trigger) continue;
         if (e.legion && !this._legion) continue;
@@ -1386,6 +1389,8 @@ const RB = (() => {
         if (e.cond && !this.condOk(e.cond, p.idx, source)) continue;
         const harmful = HARMFUL.includes(e.kind);
         let t = target && this.units.includes(target) && ((target.owner !== p.idx) === harmful) && !(e.notSelf && target === source) ? target : null;
+        if (e.kind === "damage" && dmgPicked) t = null;
+        if (e.kind === "damage") dmgPicked = true;
         if (e.kind === "script") { // the script chooses (and asks) for itself
           const tt = target && this.units.includes(target) ? target : null;
           await e.run(this, p, { t: tt, src: source && this.units.includes(source) ? source : source, card: this._card || (source && source.card) || null, trigger, paid: this._paid, shown: this._shown, legion: this._legion, item: this._item, hidden: this._fromHidden });
@@ -1965,8 +1970,9 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
     enemyTarget(g, p, e) {
       const en = g.unitsOf(g.opp(p.idx));
       if (!en.length) return null;
-      if (e.kind === "damage") { const k = en.filter((u) => u.lethal <= e.amount); if (k.length) return maxBy(k, (u) => u.might * 10 + u.card.energy); }
-      return maxBy(en, (u) => u.might * 10 + u.card.energy);
+      const live = en.filter((u) => u.damage < u.might), pool = live.length ? live : en; // a unit already dealt lethal damage is not worth another hit
+      if (e.kind === "damage") { const k = pool.filter((u) => u.lethal <= e.amount); if (k.length) return maxBy(k, (u) => u.might * 10 + u.card.energy); }
+      return maxBy(pool, (u) => u.might * 10 + u.card.energy);
     }
     friendlyTarget(g, p, e) {
       let mine = g.unitsOf(p.idx);
