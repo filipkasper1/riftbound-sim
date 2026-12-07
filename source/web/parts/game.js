@@ -704,7 +704,7 @@ function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}
       const where = (l) => locs.length < 2 && l === RB.BASE ? "" : l === RB.BASE ? " to base" : ` to ${esc(G.battlefields[l].card.name)}`;
       for (const l of locs) {
         actions += `<button class="${l === RB.BASE ? "primary" : ""}" data-play="0" data-loc="${l}">Play${where(l)}</button>`;
-        if (!sd && card.type === "Unit" && prof.accelerate && G.canPay(me, card, true)) actions += `<button data-play="1" data-loc="${l}">Play${where(l)} accelerated</button>`;
+        if (!sd && G.hasAccel(me, card) && G.canPay(me, card, true)) actions += `<button data-play="1" data-loc="${l}">Play${where(l)} accelerated</button>`;
       }
     } else if (sd) info = "In a showdown you can only play Action or Reaction cards you have runes for.";
     else if (!myMain) info = "You play cards in your main phase.";
@@ -807,7 +807,7 @@ document.addEventListener("click", (e) => {
   if (d.trash !== undefined) { trashSheet(+d.trash); return; }
   if (d.flow !== undefined) { const c = G.players[ME].trash[+d.flow]; if (c) beginPlay(c, false, RB.BASE, { flow: true }); return; }
   if (d.legend !== undefined) { cardSheet(G.players[+d.legend].deck.legend, { mineKind: +d.legend === ME ? "legend" : null }); return; }
-  if (d.bfcard !== undefined) { cardSheet(G.battlefields[+d.bfcard].card); return; }
+  if (d.bfcard !== undefined) { cardSheet(G.battlefields[+d.bfcard].card, { mineKind: "bf" }); return; }
   if (d.send !== undefined) {
     const dest = +d.send, units = [...ui.sel].map(unitById).filter((u) => u && canMoveTo(u, dest));
     ui.sel.clear();
@@ -979,7 +979,7 @@ function ctxItemsFor(target) {
     for (const l of locs) {
       const where = locs.length < 2 && l === RB.BASE ? "" : l === RB.BASE ? " to base" : ` to ${esc(G.battlefields[l].card.name)}`;
       items.push({ label: `Play${where}`, disabled: !ok, sub: ok ? "" : sd ? "in a showdown only Action/Reaction" : !myMain ? "not your phase" : "not enough runes", fn: () => beginPlay(card, false, l) });
-      if (!sd && card.type === "Unit" && RB.profile(card).accelerate && ok && G.canPay(me, card, true)) items.push({ label: `Play${where} accelerated`, fn: () => beginPlay(card, true, l) });
+      if (!sd && G.hasAccel(me, card) && ok && G.canPay(me, card, true)) items.push({ label: `Play${where} accelerated`, fn: () => beginPlay(card, true, l) });
     }
     if (RB.profile(card).hidden) {
       const can = myMain && G.canHide(me, card), spots = G.hideSpots(me);
@@ -1022,7 +1022,8 @@ function ctxItemsFor(target) {
       const ok = hiddenOk(b);
       items.push({ label: `Play from Hidden: ${esc(b.hidden.card.name)}`, disabled: !ok, sub: ok ? "for 0, targets only at this battlefield" : hiddenWhy(b), fn: () => playFromHidden(b.idx) });
     }
-    items.push({ label: "Show battlefield", fn: () => cardSheet(b.card) });
+    items.push(...abilityItems((a) => a.kind === "bf" && a.loc === b.idx));
+    items.push({ label: "Show battlefield", fn: () => cardSheet(b.card, { mineKind: "bf" }) });
     return [esc(b.card.name), items];
   }
   if (leg) {

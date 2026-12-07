@@ -1989,6 +1989,7 @@ const RB = (() => {
       if (okl) { const kn = this._killCut && this._killCut.card === card ? this._killCut.n : Math.min(okl.max || 99, okl.gear ? p.gear.length : this.unitsOf(p.idx).filter((u) => !okl.buff || u.buffed).length); e2 = Math.max(0, e2 - kn * (okl.energy || 0)); pw2 = Math.max(0, pw2 - kn * (okl.power || 0)); }
       if (p && card.type && this.legendsOf) for (const L of this.legendsOf(p)) if (profile(L).legDiscount) { const d = profile(L).legDiscount(this, p, card, L); if (d) { e2 = Math.max(d.minE ?? 0, e2 - (d.energy || 0)); pw2 = Math.max(0, pw2 - (d.power || 0)); } }
       if (p && card.type) for (const u of this.unitsOf(p.idx)) if (u.prof.discount) { const d = u.prof.discount(this, p, card, u); if (d) { e2 = Math.max(d.minE ?? 0, e2 - (d.energy || 0)); pw2 = Math.max(0, pw2 - (d.power || 0)); } }
+      if (p && card.type) for (const [b, f] of this.bfHooks("bfCost")) { const d = f(this, b, p, card); if (d) { e2 = Math.max(0, e2 + (d.energy || 0)); pw2 = Math.max(0, pw2 + (d.power || 0)); } } // battlefield taxes / discounts
       return accel ? [e2 + 1, pw2 + 1] : [e2, pw2]; // rule 805: Accelerate = additional [1][C]
     }
     domsFor(p, card) { return card.domains.length ? new Set(card.domains) : new Set(p.runes.map((r) => r.card.domains[0])); }
@@ -2085,7 +2086,8 @@ const RB = (() => {
       return !!o && this.canPay(p, { type: card.type, energy: card.energy + o.energy, power: card.power + o.power, domains: [...new Set([...card.domains, ...o.domains])] });
     }
     // Repeat (rule 820): optional extra cost; can it be paid together with the card's own cost?
-    repeatOf(p, card) { // Syndra - Transcendent: "While I'm in a showdown, your spells have [Repeat] 2{Chaos}"
+    repeatOf(p, card) { const r = this.repeatOf0(p, card); if (!r) return r; const cut = this.bfHooks("bfRepeatCut").reduce((a, [b, f]) => a + (f(this, b, p) || 0), 0); return cut ? { ...r, energy: Math.max(0, r.energy - cut) } : r; } // Marai Spire
+    repeatOf0(p, card) { // Syndra - Transcendent: "While I'm in a showdown, your spells have [Repeat] 2{Chaos}"
       const r = profile(card).repeat; if (r || card.type !== "Spell") return r;
       if (p.nextRepeatT === this.turn) return { energy: card.energy, power: card.power, domains: card.domains };
       return this.showdownLoc != null && this.unitsOf(p.idx, this.showdownLoc).some((u) => u.prof.syndra) ? { energy: 2, power: 1, domains: ["Chaos"] } : null;
@@ -2104,12 +2106,14 @@ const RB = (() => {
       if (L) profile(L).abilities.forEach((ab, i) => out.push({ key: `l.${i}`, kind: "legend", card: L, ab }));
       if (L) this.unitsOf(p.idx).filter((u) => u.prof.legendAbil).forEach((u, j) => u.prof.legendAbil.forEach((ab, i) => out.push({ key: `L${j}.${i}`, kind: "legend", card: L, ab })));
       for (const X of this.unitsOf(p.idx).filter((u) => u.neekoLeg).map((u) => u.neekoLeg)) profile(X).abilities.forEach((ab, i) => out.push({ key: `x${X.name}.${i}`, kind: "xlegend", card: X, ab }));
+      for (const [b, f] of this.bfHooks("bfAbilities")) f(this, b, p).forEach((x, i) => out.push({ key: `b${b.idx}.${i}`, loc: b.idx, ...x, card: x.card || b.card }));
       for (const h of this.unitsOf(p.idx).filter((u) => u.prof.copyTap)) // Heimerdinger: "I have all {T} abilities of friendly legends, units, and gear"
         out.filter((a) => a.ab.exhaust && a.unit !== h && a.kind !== "copy").forEach((a, i) => out.push({ key: `h${h.uid}.${i}`, kind: "unit", unit: h, card: h.card, ab: { ...a.ab, sacrifice: false } }));
       return out;
     }
     readyGear(p, c) { return p.gear.filter((x) => x === c).length + this.battlefields.reduce((a, b) => a + b.gear.filter((d) => d.card === c && d.owner === p.idx).length, 0) - (p.gearExh.get(c) || 0); }
-    abilityCost(a) { return { name: a.card.name, energy: a.ab.costFn ? a.ab.costFn(this, this.players.find((q) => this.abilitiesOf(q).some((x) => x.key === a.key)) || this.players[this.active], a) : a.ab.energy, power: a.ab.power, domains: a.ab.domains, use: a.kind + "ab" }; }
+    abilityCost(a) { const c = this.abilityCost0(a); if (a.kind === "gear") for (const [b, f] of this.bfHooks("bfGearAbCut")) { const d = f(this, b, a); if (d) c.energy = Math.max(0, (c.energy || 0) - d); } return c; }
+    abilityCost0(a) { return { name: a.card.name, energy: a.ab.costFn ? a.ab.costFn(this, this.players.find((q) => this.abilitiesOf(q).some((x) => x.key === a.key)) || this.players[this.active], a) : a.ab.energy, power: a.ab.power, domains: a.ab.domains, use: a.kind + "ab" }; }
     canActivate(p, a, timing = "main") {
       const ab = a.ab;
       if (timing === "main" ? this.active !== p.idx : timing === "reaction" ? ab.timing !== "reaction" : ab.timing === "normal") return false;
@@ -2127,7 +2131,7 @@ const RB = (() => {
       const a = this.abilitiesOf(p).find((x) => x.key === key);
       if (!a || !this.canActivate(p, a, timing)) return false;
       const ab = a.ab;
-      this.pay(p, this.abilityCost(a));
+      this.pay(p, this.abilityCost(a)); if (a.kind === "gear") p.gearAbT = this.turn; // Piltovan Forge: "the first ... each turn"
       if (ab.exhaust) { if (a.kind === "unit") a.unit.exhausted = true; else if (a.kind === "gear") p.gearExh.set(a.card, (p.gearExh.get(a.card) || 0) + 1); else if (a.kind === "xlegend") (p.xLegExh ||= new Set()).add(a.card); else p.legendExh = true; }
       p.xp -= ab.xp;
       if (ab.sacrifice) {
@@ -2196,7 +2200,7 @@ const RB = (() => {
       return c;
     }
     trapAt(b, pi) { return b.gear.some((d) => profile(d.card).extraHide) && b.controller === pi; } // Bushwhack Trap: one more hidden card here
-    hideSpots(p) { return this.battlefields.filter((b) => b.controller === p.idx && (!b.hidden || (this.trapAt(b, p.idx) && !b.hidden2))); }
+    hideSpots(p) { return this.battlefields.filter((b) => b.controller === p.idx && (!b.hidden || ((this.trapAt(b, p.idx) || profile(b.card).bfHide2) && !b.hidden2))); }
     canHide(p, card) {
       return !!card && profile(card).hidden && this.active === p.idx && (p.hand.includes(card) || p.championZone === card)
         && this.hideSpots(p).length > 0 && this.canPay(p, this.hideCost(p));
@@ -2209,6 +2213,7 @@ const RB = (() => {
       if (b.hidden) b.hidden2 = { card, owner: p.idx, turn: this.turn }; else b.hidden = { card, owner: p.idx, turn: this.turn };
       this.log(`${this.pname(p)} hides a face-down card at ${b.card.name} (Hidden)`, "play", { p: p.idx, loc: b.idx });
       for (const u of this.unitsOf(p.idx)) if (u.prof.onHide) u.exhausted = false; // Katarina - Reckless: "When you hide a card, ready me"
+      if (profile(b.card).bfOnHide) profile(b.card).bfOnHide(this, b, p);
       return true;
     }
     hiddenTargetsOk(p, b) {
@@ -2246,7 +2251,8 @@ const RB = (() => {
       if (ac.act === "kill") await this.killDead();
     }
     // Where a unit may be played: your base, or a battlefield you control.
-    deployLocs(p, card = null) {
+    deployLocs(p, card = null) { const l = this.deployLocs0(p, card); return card && card.type === "Unit" ? l.filter((x) => x === BASE || !profile(this.battlefields[x].card).bfNoPlay) : l; }
+    deployLocs0(p, card = null) {
       const pr = card && card.type === "Unit" ? profile(card) : {};
       if (pr.playAtCost) return [BASE, ...new Set([...this.addCostCands(p, card).map((u) => u.loc), ...(this._addCostLoc != null ? [this._addCostLoc] : []), ...this.battlefields.filter((b) => b.controller === p.idx).map((b) => b.idx)].filter((x) => x !== BASE))];
       if (pr.onlyConq) return this.battlefields.filter((b) => p.conqT === this.turn && (p.conqSet || new Set()).has(b.idx)).map((b) => b.idx); // Perched Grimwyrm
@@ -2310,13 +2316,15 @@ const RB = (() => {
           this._killCut = { card, n: killed.length };
           for (const u of killed) { if (ok.gear) { p.gear.splice(p.gear.indexOf(u), 1); p.hand.push(u); this.log(`${this.pname(p)} returns ${u.name} to hand (additional cost)`, "play", { p: p.idx }); continue; } if (ok.buff) await this.spendBuff(u); else this.killU(u); this.log(`${this.pname(p)} ${ok.buff ? "spends the buff of" : "kills"} ${u.card.name} (additional cost of ${card.name})`, "play", { p: p.idx }); }
         }
-        this._pendTgt = target || null; this.pay(p, card, accel); this._killCut = null; this._pendTgt = undefined; this._xpCut = null;
+        this._pendTgt = target || null; this._playLoc = loc; this.pay(p, card, accel); this._killCut = null; this._pendTgt = undefined; this._playLoc = undefined; this._xpCut = null;
+        if (card.type === "Gear" && !card.isToken) p.gearPlayT = this.turn; if (loc !== BASE && (card.type === "Unit" || card.type === "Gear")) (p.playHereT ||= {})[loc] = this.turn; // Ornn's Forge / Hunters' Circle
         for (const u of this.unitsOf(p.idx)) if (u.prof.discountUsed && u.prof.discount(this, p, card, u)) u.prof.discountUsed(this, u); // once-per-turn discounts
         if (card.type === "Spell" && p.nextSpellCutT === this.turn) p.nextSpellCutT = null;
         if (killed.length && !profile(card).optKill.gear) await this.killDead();
         if (card === p.championZone) p.championZone = null; else p.hand.splice(p.hand.indexOf(card), 1);
       }
       if (target && target.uid != null) await this.chosen(p, target);
+      if (card.type === "Spell") for (const [b, f] of this.bfHooks("bfOnSpell")) await f(this, b, p, card, target);
       const prof = profile(card);
       this._paid = !!this._xpUsed; this._xpUsed = false;
       this._card = card;
@@ -2330,6 +2338,9 @@ const RB = (() => {
         const oc = this.optCut(p, { type: card.type, energy: prof.optCost.energy, power: prof.optCost.power, domains: prof.optCost.domains.length ? prof.optCost.domains : card.domains });
         if (this.canPay(p, oc)) { this.pay(p, oc); this._paid = true; this.log(`${this.pname(p)} pays the additional cost of ${card.name}`, "play", { card, p: p.idx }); }
       }
+      let roost = null; // Dragon Roost: "Any player may pay {Rainbow}{Rainbow} as an additional cost to play a Dragon. If they do, they play it to this battlefield."
+      if (card.type === "Unit" && !hb && (card.tags || []).some((t) => t.toLowerCase() === "dragon")) { const R = this.battlefields.find((b) => profile(b.card).bfRoost), rc = { energy: 0, power: 2, domains: [], use: "other" };
+        if (R && this.canPay(p, rc) && (opts.roost != null ? opts.roost : await this.yes(p, `Dragon Roost: pay 2 Power to play ${card.name} to ${R.card.name}?`, R.controller === p.idx || !this.unitsAt(R.idx).length))) { this.pay(p, rc); roost = R.idx; } }
       let reps = 1;
       const rep0 = this.repeatOf(p, card);
       const rc = rep0 && this.optCut(p, { type: card.type, energy: rep0.energy, power: rep0.power, domains: rep0.domains.length ? rep0.domains : card.domains });
@@ -2341,10 +2352,11 @@ const RB = (() => {
       if (card.type === "Unit") {
         // Ambush (rule 822): in a showdown it goes to that battlefield, where you have units.
         const amb = prof.ambush && this.showdownLoc != null && this.unitsOf(p.idx, this.showdownLoc).length ? this.showdownLoc : null;
-        const at = hb ? hb.idx : amb !== null ? amb : this.deployLocs(p, card).includes(loc) ? loc : BASE;
+        const at = hb ? hb.idx : amb !== null ? amb : roost !== null ? roost : this.deployLocs(p, card).includes(loc) ? loc : BASE;
         const ready = accel || prof.enterReady || this.legendsOf(p).some((L) => profile(L).readyPlay && profile(L).readyPlay(this, p, at)) || (at !== BASE && prof.enterReadyBf) || (prof.enterReadyLegion && this._legion)
           || prof.lvl.some((l) => l.enterReady && p.xp >= l.n) || (prof.enterReadyIf && this.condOk(prof.enterReadyIf, p.idx, null));
         const u = this.spawn(p.idx, card, at, !ready);
+        if (card.type === "Unit" && p.accelNextT === this.turn) p.accelNextT = null; // Firelights' Hideout: only the next unit
         this.log(`${this.pname(p)} plays ${card.name} (${u.might})${at !== BASE ? " to " + this.battlefields[at].card.name : ""}${accel ? ", accelerated" : ""}${amb !== null ? " (Ambush)" : ""}`, "play", { card, p: p.idx, loc: at });
         if (prof.weaponmaster) this.weaponmaster(p, u, opts.weapon);
         this._dest = opts.dest != null ? opts.dest : null;
@@ -2353,6 +2365,7 @@ const RB = (() => {
         await this.resolve(p, ue, "play", target, u);
         this._dest = null;
         if (at !== BASE) await this.resolve(p, prof.effects, "playbf", null, u); // "when you play me to a battlefield"
+        if (at !== BASE && profile(this.battlefields[at].card).bfOnPlay && this.units.includes(u)) await profile(this.battlefields[at].card).bfOnPlay(this, this.battlefields[at], p, card, u);
         // Played to an open or enemy battlefield: a showdown / combat follows, like a move there.
         if (at !== BASE && !hb && amb === null && this.battlefields[at].controller !== p.idx && this.units.includes(u)) await this.contest(p, at);
       } else if (card.type === "Gear") {
@@ -2364,6 +2377,7 @@ const RB = (() => {
           this.log(`${this.pname(p)} deploys ${card.name} to ${b.card.name} (Deploy)`, "play", { card, p: p.idx, loc: b.idx });
           await this.resolve(p, prof.effects, "play", target);
           this._restrictLoc = null;
+          if (profile(b.card).bfOnPlay) await profile(b.card).bfOnPlay(this, b, p, card, null);
         } else {
         p.gear.push(card);
         if (prof.entersExhausted) p.gearExh.set(card, (p.gearExh.get(card) || 0) + 1);
@@ -2453,6 +2467,7 @@ const RB = (() => {
       if (!u || !this.units.includes(u) || k <= 0) return;
       if (!combat && this.noSpellDmg === this.turn) return; // Unyielding Spirit
       if (!combat && u.prof.noSpellDmg && u.prof.noSpellDmg(this, u)) return; // "can't be dealt damage unless I'm in combat"
+      if (!combat && k > 0 && u.loc !== BASE && profile(this.battlefields[u.loc].card).bfBonusDmg) k += profile(this.battlefields[u.loc].card).bfBonusDmg;
       if (!combat && this._actor != null) for (const s of this.unitsOf(this._actor)) if (s.prof.bonusDmg) k += s.prof.bonusDmg(this, s) || 0; // "Your spells and abilities deal 1 Bonus Damage"
       if (u.prof.noDmg && u.prof.noDmg(this, u)) return; // "I don't take damage"
       if (!combat && this._spellBonus) k += this._spellBonus; // Ravenborn Tome
@@ -2470,7 +2485,7 @@ const RB = (() => {
       return true;
     }
     killU(u) { if (u && this.units.includes(u)) u.damage += 1e4; }
-    bounceU(u) { if (!u || !this.units.includes(u)) return; this.units.splice(this.units.indexOf(u), 1); const o = this.players[u.owner]; if (u.equipment) o.gear.push(...u.equipment); if (!u.card.isToken) o.hand.push(u.card); }
+    bounceU(u) { if (!u || !this.units.includes(u)) return; if (u.loc !== BASE && profile(this.battlefields[u.loc].card).bfBounce) (this._bounceQ ||= []).push([this.battlefields[u.loc], u.owner]); this.units.splice(this.units.indexOf(u), 1); const o = this.players[u.owner]; if (u.equipment) o.gear.push(...u.equipment); if (!u.card.isToken) o.hand.push(u.card); }
     banishU(u) { if (!u || !this.units.includes(u)) return; this.units.splice(this.units.indexOf(u), 1); const o = this.players[u.owner]; if (u.equipment) o.gear.push(...u.equipment); if (!u.card.isToken) o.banished.push(u.card); }
     removeGear(c) { for (const q of this.players) { const i = q.gear.indexOf(c); if (i >= 0) { q.gear.splice(i, 1); return q; } } for (const u of this.units) if ((u.equipment || []).includes(c)) { u.equipment.splice(u.equipment.indexOf(c), 1); u.gear -= profile(c).equip || 0; return this.players[u.owner]; } for (const b of this.battlefields) { const i = b.gear.findIndex((x) => x.card === c); if (i >= 0) { const q = this.players[b.gear[i].owner]; b.gear.splice(i, 1); return q; } } return null; }
     async killGear(c) {
@@ -2578,7 +2593,8 @@ const RB = (() => {
     }
     // Empower (rules 441, 827): pay the cost, the unit gets the Empowered status (kept until it leaves the board).
     // SIMPLIFIED: used like Equip, in your own main phase; non-resource costs other than {T} are not modelled.
-    empowerCost(u) { const e = u.prof.empower, alt = u.prof.empowerAlt; if (e && alt && !this.canPay(this.players[u.owner], { name: u.card.name, energy: e.energy, power: e.power, domains: e.domains })) return { name: u.card.name, ...alt }; return e ? { name: u.card.name, energy: Math.max(0, e.energy - (u.prof.empowerCut ? u.prof.empowerCut(this, this.players[u.owner], u) : 0)), power: e.power, domains: e.domains } : null; }
+    empowerCost(u) { const c = this.empowerCost0(u); if (!c || u.loc === BASE) return c; const f = profile(this.battlefields[u.loc].card).bfEmpCut; return f ? f(this, this.battlefields[u.loc], u, c) : c; }
+    empowerCost0(u) { const e = u.prof.empower, alt = u.prof.empowerAlt; if (e && alt && !this.canPay(this.players[u.owner], { name: u.card.name, energy: e.energy, power: e.power, domains: e.domains })) return { name: u.card.name, ...alt }; return e ? { name: u.card.name, energy: Math.max(0, e.energy - (u.prof.empowerCut ? u.prof.empowerCut(this, this.players[u.owner], u) : 0)), power: e.power, domains: e.domains } : null; }
     canEmpower(p, u) {
       const e = u && u.prof.empower;
       if (!e || (u.empowered && (u.empN || 1) >= (u.prof.empMax || 1)) || u.owner !== p.idx || !this.units.includes(u) || (e.exhaust && u.exhausted)) return false;
@@ -2637,7 +2653,7 @@ const RB = (() => {
           t = await this.pickTarget(p, e, source, this.unitsOf(o).filter((u) => !(noDefl && u.deflect) && !u.untgt), p.agent.enemyTarget(this, p, e));
         }
         // Deflect (rule 812): an opponent's spell or ability that chooses this unit costs 1 more Power of any domain.
-        if (t && harmful && t.owner !== p.idx && t.deflect && ["play", "playbf", "act"].includes(trigger) && !(this._deflected || new Set()).has(t)) {
+        if (t && harmful && t.owner !== p.idx && t.deflect && !(t.loc !== BASE && profile(this.battlefields[t.loc].card).bfNoDeflect) && ["play", "playbf", "act"].includes(trigger) && !(this._deflected || new Set()).has(t)) {
           const extra = { name: "Deflect", energy: 0, power: 1, domains: [] };
           if (this.canPay(p, extra)) { this.pay(p, extra); (this._deflected ||= new Set()).add(t); this.log(`${this.pname(p)} pays 1 Power for Deflect (${t.card.name})`, "play", { p: p.idx }); }
           else {
@@ -2863,9 +2879,11 @@ const RB = (() => {
         { let saved = false; for (const L of this.legendsOf(owner0(this, u))) if (profile(L).legSave && await profile(L).legSave(this, owner0(this, u), L, u)) { saved = true; break; } if (saved) continue; } // Sett - The Boss
         if (u.wdHook && u.wdHook.turn === this.turn) { const h = u.wdHook; u.wdHook = null; if (await h.fn(this, u)) continue; } // Unlicensed Armory
         { const gd = this.unitsOf(u.owner, u.loc).find((s) => s !== u && s.prof.guardian && s.damage < Math.max(1, s.might) && u.might < s.might); if (gd) { u.damage = 0; u.exhausted = true; u.loc = BASE; this.log(`${gd.card.name} saves ${u.card.name}: it returns to base`, "move"); continue; } } // Soraka - Wanderer // "if I would die ... instead"
+        if (inCombat && u.loc !== BASE && profile(this.battlefields[u.loc].card).bfSave && await profile(this.battlefields[u.loc].card).bfSave(this, this.battlefields[u.loc], u)) continue;
         if (u.saveOnce) { u.saveOnce = false; u.damage = 0; u.loc = BASE; u.exhausted = true; this.log(`${u.card.name} returns to base instead of dying`, "move"); continue; }
         this.units.splice(this.units.indexOf(u), 1);
         const owner = this.players[u.owner];
+        if (u.loc !== BASE && profile(this.battlefields[u.loc].card).bfDeath) (this._bfDeathQ ||= []).push([this.battlefields[u.loc], u]);
         if (!u.card.isToken) (u.banishOnDie === this.turn ? owner.banished : owner.trash).push(u.card);
         if (u.equipment) owner.gear.push(...u.equipment); // its equipment stays on the board, unattached, in the base
         this.log(`${u.card.name} dies${inCombat ? " in combat" : ""}`, "death", { p: u.owner });
@@ -2877,6 +2895,7 @@ const RB = (() => {
         if (u.prof.onDeath) await u.prof.onDeath(this, u, inCombat);
         for (let k = 0; k < (this.unitsOf(u.owner).some((s) => s.prof.dkTwice) || (u.loc !== BASE && this.battlefields[u.loc].gear.some((d) => d.owner === u.owner && profile(d.card).dkHere)) ? 2 : 1); k++) await this.resolve(owner, u.prof.effects, "deathknell", null, u);
         await this.fire(owner, "allydies");
+        while ((this._bfDeathQ || []).length) { const [b, du] = this._bfDeathQ.shift(); await profile(b.card).bfDeath(this, b, du); }
         any = true;
       }
       return any;
@@ -2901,6 +2920,7 @@ const RB = (() => {
       for (const u of this.units) if (u.prof.empAt && !u.empowered && u.might >= u.prof.empAt) { u.empowered = true; u.empN = 1; this.log(`${u.card.name} is buffed`, "play"); } // "When my Might becomes 10 or more, empower me"
       while ((this._readyQ || []).length) { const u = this._readyQ.shift(); if (!this.units.includes(u)) continue; if (u.prof.onReady) await u.prof.onReady(this, u); if (!u._awoke) for (const c of new Set(this.players[u.owner].gear)) if (profile(c).onUnitReady) await profile(c).onUnitReady(this, c, u); u._awoke = false; } // "When I become ready"
 for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)) await h.prof.onAttach(this, h, c);
+      while ((this._bounceQ || []).length) { const [b, pi] = this._bounceQ.shift(); await profile(b.card).bfBounce(this, b, this.players[pi]); }
       while (await this.killDead()) { /* repeat for deathknell chains */ }
       for (const bf of this.battlefields) if (bf.controller !== null && !this.unitsAt(bf.idx).length) bf.controller = null;
       for (const bf of this.battlefields) if (bf.hidden2 && (bf.controller !== bf.hidden2.owner || !this.trapAt(bf, bf.hidden2.owner))) { this.players[bf.hidden2.owner].trash.push(bf.hidden2.card); bf.hidden2 = null; }
@@ -2913,18 +2933,23 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
     }
     checkWin() {
       const [a, b] = this.players;
-      for (const [p, o] of [[a, b], [b, a]]) if (p.points >= VICTORY_SCORE && p.points > o.points) this.end(p.idx, "Victory points");
+      for (const [p, o] of [[a, b], [b, a]]) if (p.points >= this.winPts() && p.points > o.points) this.end(p.idx, "Victory points");
     }
     end(w, reason) { this.winner = w; this.endReason = reason; throw new GameOver(); }
 
+    // ---- battlefield hooks (profile(bf.card).bf*: scripted in scripts.js "battlefields" section)
+    bfHooks(name) { return this.battlefields.filter((b) => profile(b.card)[name]).map((b) => [b, profile(b.card)[name]]); }
+    winPts() { return VICTORY_SCORE + this.bfHooks("bfWinPlus").reduce((a, [b, f]) => a + f, 0); } // Aspirant's Climb
+    hasAccel(p, card) { return card.type === "Unit" && (profile(card).accelerate || (p && p.accelNextT === this.turn)); } // Firelights' Hideout
     canScore(p) { return !this.units.some((u) => u.owner !== p.idx && u.prof.noFoeScore && u.loc !== BASE); } // Tianna Crownguard
     async score(p, bf, how) {
       if (p.scored.has(bf.idx)) return;
       if (!this.canScore(p)) { p.scored.add(bf.idx); this.log(`${this.pname(p)} cannot score points (Tianna)`, "score"); if (how === "conquer") { p.conqTurn = (p.conqTurn || 0) + 1; } return; }
+      if (profile(bf.card).bfNoScore && profile(bf.card).bfNoScore(this, bf, p)) { p.scored.add(bf.idx); this.log(`${this.pname(p)} can't score at ${bf.card.name} yet`, "score", { p: p.idx }); if (how === "conquer") p.conqTurn = (p.conqTurn || 0) + 1; return; }
       p.scored.add(bf.idx);
       const hunt = this.unitsOf(p.idx, bf.idx).reduce((a, u) => a + u.prof.hunt, 0); // Hunt X: gain X XP when I conquer or hold
       if (hunt) { p.xp += hunt; this.log(`${this.pname(p)} gains ${hunt} XP (Hunt, total ${p.xp})`, "score", { p: p.idx }); }
-      if (how === "conquer" && p.points + 1 >= VICTORY_SCORE) {
+      if (how === "conquer" && p.points + 1 >= this.winPts()) {
         const allOthers = this.battlefields.every((b) => b.idx === bf.idx || p.scored.has(b.idx));
         if (!allOthers) {
           this.stats.blocked[p.idx]++;
@@ -2942,7 +2967,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       const reps = (how === "hold" && this.unitsOf(p.idx, bf.idx).some((u) => u.prof.doubleHold)) || (how === "conquer" && this.unitsOf(p.idx, bf.idx).some((u) => u.prof.doubleConquer)) ? 2 : 1; // "Your hold effects for holding here trigger an additional time"
       await this.fireLG(p, how, { loc: bf.idx });
       for (let r = 0; r < reps; r++) {
-      { const sb = this._scoreBf; this._scoreBf = bf; try { await this.resolve(p, profile(bf.card).effects, how); } finally { this._scoreBf = sb; } }
+      { const sb = this._scoreBf, sr = this._restrictLoc; this._scoreBf = bf; this._restrictLoc = bf.idx; try { await this.resolve(p, profile(bf.card).effects, how); } finally { this._scoreBf = sb; this._restrictLoc = sr; } }
       for (const u of this.unitsOf(p.idx, bf.idx)) await this.resolve(p, u.prof.effects.map((e) => e.trigger === "conqhold" ? { ...e, trigger: how } : e), how, null, u);
       for (const u of this.unitsOf(p.idx, bf.idx)) if (u.tkHooks && u.tkHooks[how]) await u.tkHooks[how](this, u);
       }
@@ -2957,6 +2982,8 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       units = units.filter((u) => !u.noMove);
       if (!units.length) return;
       units = units.filter((u) => !(dest === BASE && (u.prof.noBase || this.units.some((m) => m.prof.noBaseAll)))); // "I can't move to base" / Minotaur Reckoner
+      units = units.filter((u) => !(dest === BASE && u.loc !== BASE && profile(this.battlefields[u.loc].card).bfNoBase)); // Vilemaw's Lair
+      const from = units.map((u) => u.loc);
       if (dest !== BASE && this.battlefields[dest].gear.some((d) => d.owner !== p.idx && profile(d.card).moveToll)) { // Gravity Field
         const k = { energy: 1, power: 1, domains: [], use: "other" }; if (!this.canPay(p, k)) return; this.pay(p, k); this.log(`${this.pname(p)} pays 1 + 1 Power to move to ${this.battlefields[dest].card.name} (Gravity Field)`, "move");
       }
@@ -2967,6 +2994,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       }
       if (!units.length) return;
       units.forEach((u) => { u.exhausted = true; u.loc = dest; });
+      for (let i = 0; i < units.length; i++) if (from[i] !== BASE && from[i] !== dest && profile(this.battlefields[from[i]].card).bfMovedFrom) await profile(this.battlefields[from[i]].card).bfMovedFrom(this, this.battlefields[from[i]], units[i]);
       await this.onMove(p, units, dest);
       if (dest === BASE) { this.log(`${this.pname(p)} recalls ${units.join(", ")} to base`, "move"); await this.cleanup(); return; }
       const bf = this.battlefields[dest];
@@ -3016,12 +3044,14 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       for (const q of this.players) for (const c of new Set(q.gear)) if (profile(c).onCombat) await profile(c).onCombat(this, q, c, loc, att);
       for (const d of [...this.battlefields[loc].gear]) if (profile(d.card).onCombat) await profile(d.card).onCombat(this, this.players[d.owner], d.card, loc, att);
       await this.combatTriggers(att, loc);
+      { const f = profile(this.battlefields[loc].card).bfCombat; if (f) { await f(this, this.battlefields[loc], this.players[att], this.players[def]); await this.cleanup(); } }
       await this.pause();
       this.showdownLoc = null;
       await this.showdown(att, def, loc);
       const inC = this.unitsAt(loc);
       await this.fight(att, loc);
       this.combatLoc = null;
+      for (const u of this.units) if (u.ctk) { for (const k of Object.keys(u.ctk)) delete u.tk[k]; u.ctk = null; } // "... this combat"
       for (const u of inC) if (u.prof.afterCombat && this.units.includes(u)) await u.prof.afterCombat(this, u); // "When a combat that I was in ends"
     }
     async fight(att, loc) {
@@ -3113,9 +3143,10 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       p.turnsTaken = (p.turnsTaken || 0) + 1;
       for (const tg of (this.tempGear || []).filter((x) => x.owner === p.idx)) { await this.killGear(tg.card); this.tempGear.splice(this.tempGear.indexOf(tg), 1); }
       await this.cleanup();
-      for (const bf of this.battlefields) if (bf.controller === p.idx) await this.score(p, bf, "hold");
-      await this.cleanup();
+      for (const [b, f] of this.bfHooks("bfBegin")) { await f(this, b, p); await this.cleanup(); } // "At the start of each player's Beginning Phase"
       await this.fire(p, "beginning"); // "At the start of your Beginning Phase"
+      await this.cleanup();
+      for (const bf of this.battlefields) if (bf.controller === p.idx) await this.score(p, bf, "hold");
       await this.cleanup();
       this._beginPh = null;
       this.channel(p, CHANNEL_PER_TURN + (this.turn === 2 ? 1 : 0));
@@ -3267,7 +3298,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
         if (c.type === "Spell" && v >= 1 && g.canRepeat(p, c, !!extra.flow)) extra.repeat = true;
         if (!extra.flow && g.canOptCost(p, c) && profile(c).effects.some((e) => e.paid)) extra.optCost = true;
         const where = c.type === "Unit" ? this.deployAt(g, p, c) : profile(c).deploy ? this.gearSpot(g, p) : BASE;
-        if (!await g.playCard(p, c, t, c.type === "Unit" && profile(c).accelerate && g.canPay(p, c, true), where, extra)) break;
+        if (!await g.playCard(p, c, t, g.hasAccel(p, c) && g.canPay(p, c, true), where, extra)) break;
         yield null;
       }
       for (const gc of [...p.gear]) if (g.canEquip(p, gc)) { await g.equip(p, gc); yield null; }
@@ -4958,6 +4989,130 @@ if (typeof module !== "undefined") { module.exports = RB; require("./scripts.js"
     LA("[Action] Disempower me, {T}: Discard 1, then draw 1.", async (g, p, x) => { g.setLegEmp(p, LG(x, p), false); await discard(g, p, 1); g.draw(p, 1); }, { timing: "action", val: 0.5, canUse: (g, p, a) => g.legEmp(p, a.card) && p.hand.length > 0 }) ] });
   S("Ziggs - Hexplosives Expert", { full: true, abilities: [LA(":rb_energy_1:{Rainbow}, {T}: Play a Bomb gear token to a battlefield.", async (g, p) => { const b = await battlefieldOpt(g, p, "Bomb: which battlefield?", g.battlefields, g.battlefields.findIndex((bb) => g.foes(p, bb.idx).length > 0) >= 0 ? g.battlefields.findIndex((bb) => g.foes(p, bb.idx).length > 0) : 0); if (b) bomb(g, p, b.idx); },
     { energy: 1, power: 1, val: 1.5 }) ] });
+
+  // ------------------------------------------------------------------ battlefields
+  // Battlefield texts. conquer/hold/beginning keys run for the player who scores / controls it (engine: score, fire).
+  // prof.bf* hooks are called by the engine for every battlefield in play (see Game.bfHooks).
+  const BFX = (g, b) => g.unitsAt(b.idx);
+  const myHere = (g, p, b) => g.unitsOf(p.idx, b.idx);
+  const bfAb = (text, run, o = {}) => ({ energy: 0, power: 0, domains: [], exhaust: false, sacrifice: false, xp: 0, timing: "normal", text, val: 1, ...o,
+    effects: [{ kind: "script", amount: 0, trigger: "act", run, tgt: o.tgt || null, val: o.val || 1 }] });
+  const SB = (name, spec) => S(name, { full: true, ...spec });
+
+  SB("Abandoned Hall", { prof: { bfOnSpell: async (g, b, p) => { const us = myHere(g, p, b); if (!us.length) return;
+    const u = await g.choose(p, us, { optional: true, score: (u) => u.might, label: "Abandoned Hall: +1 Might this turn (optional)" }); if (u) { u.temp += 1; g.log(`${u.card.name} gets +1 Might (Abandoned Hall)`, "play", { p: p.idx }); } } } });
+  SB("Altar of Blood", { prof: { bfSave: async (g, b, u) => { const q = g.players[u.owner], c = { energy: 0, power: 3, domains: [], use: "other" };
+    if (!g.canPay(q, c) || !await g.yes(q, `Altar of Blood: pay 3 Power to save ${u.card.name}?`, u.might >= 4)) return false;
+    g.pay(q, c); u.damage = 0; u.exhausted = true; u.loc = BASE; g.log(`${u.card.name} is healed and recalled instead of dying (Altar of Blood)`, "move", { p: q.idx }); return true; } } });
+  SB("Altar to Unity", { hold: async (g, p) => { g.token(p, 1, "Recruit"); g.log(`${g.pname(p)} plays a 1 Might Recruit (Altar to Unity)`, "play", { p: p.idx }); } });
+  SB("Amateur Recital", { hold: async (g, p) => { const cs = g.units.filter((u) => u.loc !== BASE && (u.owner === p.idx || !u.untgt)); if (!cs.length) return;
+    const u = await g.choose(p, cs, { optional: true, score: (u) => (u.owner !== p.idx ? 100 + u.might : -1), label: "Amateur Recital: move a unit to its base (optional)" });
+    if (u && (u.owner !== p.idx || p.agent.human)) { u.loc = BASE; g.log(`${u.card.name} moves to base (Amateur Recital)`, "move", { p: p.idx }); } } });
+  SB("Aspirant's Climb", { prof: { bfWinPlus: 1 } });
+  SB("Back-Alley Bar", { prof: { bfMovedFrom: async (g, b, u) => { u.temp += 1; g.log(`${u.card.name} gets +1 Might this turn (Back-Alley Bar)`, "move", { p: u.owner }); } } });
+  SB("Bandle Scouts' Academy", { prof: { bfOnHide: (g, b, p) => { g.gainGold(p, false); g.log(`${g.pname(p)} plays a Gold token exhausted (Bandle Scouts' Academy)`, "play", { p: p.idx }); } } });
+  SB("Bandle Tree", { prof: { bfHide2: true } });
+  SB("Black Flame Altar", { prof: { bfAura: (g, b, u) => (u.prof.temporary || u.temporary ? { shield: 1 } : null) } });
+  SB("Black Market", { prof: { bfAbilities: (g, b, p) => [{ kind: "bf", ab: bfAb("{Rainbow}{Rainbow}: Draw 1. Each player may use this ability once on their turn.",
+    async (gg, pp) => { pp.bmT = gg.turn; gg.draw(pp, 1); }, { power: 2, val: 1.8, canUse: (gg, pp) => pp.bmT !== gg.turn && gg.active === pp.idx }) }] } });
+  SB("Black Rose Sanctum", { prof: { bfDeath: async (g, b, u) => { const q = g.players[u.owner]; if (u.card.isToken || (q.brsT || {})[b.idx] === g.turn) return;
+    (q.brsT ||= {})[b.idx] = g.turn; g.token(q, 1, "Recruit"); g.log(`${g.pname(q)} plays a 1 Might Recruit to base (Black Rose Sanctum)`, "play", { p: q.idx }); } } });
+  SB("Cosmic Vista", { hold: async (g, p) => { if (p.runeDeck.length || !g.canScore(p)) return; p.points++; g.log(`${g.pname(p)} scores 1 point (Cosmic Vista, empty Rune Deck) → ${p.points}`, "score", { p: p.idx }); g.checkWin(); } });
+  SB("Dragon Roost", { prof: { bfRoost: true } }); // the engine's play step asks Dragon units to pay 2 Power to be played here
+  SB("Durand Memorial", { prof: { bfCombat: async (g, b, att, def) => { const us = myHere(g, def, b); if (!us.length) return;
+    const u = await g.choose(def, us, { score: (u) => u.might + (u.tank ? -5 : 0), label: "Durand Memorial: give Tank this combat" }); if (!u) return;
+    if (!u.tk.tank) { u.tk.tank = true; (u.ctk ||= {}).tank = true; } g.log(`${u.card.name} gets Tank this combat (Durand Memorial)`, "combat", { p: def.idx }); } } });
+  SB("Dusk Rose Lab", { beginning: async (g, p) => { const b = g.battlefields.find((x) => x.card.name === "Dusk Rose Lab" && x.controller === p.idx); if (!b) return;
+    const us = myHere(g, p, b); if (us.length < 2 && !p.agent.human) return;
+    const u = await g.choose(p, us, { optional: true, score: (u) => -u.might, label: "Dusk Rose Lab: kill one of your units here to draw 1 (optional)" });
+    if (u) { g.killU(u); await g.killDead(); g.draw(p, 1); g.log(`${g.pname(p)} kills ${u.card.name} and draws 1 (Dusk Rose Lab)`, "play", { p: p.idx }); } } });
+  SB("Emperor's Dais", { conquer: async (g, p) => { const b = g._scoreBf; if (!b) return; const us = myHere(g, p, b); if (!us.length) return;
+    if (!await payIf(g, p, { energy: 1 }, "Emperor's Dais: pay 1 and return a unit here to hand to play a 2 Might Sand Soldier here?", us.some((u) => u.might <= 2))) return;
+    const u = await g.choose(p, us, { score: (u) => -u.might, label: "Return to hand (Emperor's Dais)" }); if (u) g.bounceU(u);
+    g.token(p, 2, "Sand Soldier", b.idx); g.log(`${g.pname(p)} plays a 2 Might Sand Soldier at ${b.card.name} (Emperor's Dais)`, "play", { p: p.idx }); } });
+  SB("Firelights' Hideout", { conquer: async (g, p) => { p.accelNextT = g.turn; g.log(`${g.pname(p)}'s next unit this turn has Accelerate (Firelights' Hideout)`, "play", { p: p.idx }); } });
+  SB("Forbidding Waste", { prof: { bfAura: (g, b, u) => (g.combatLoc === b.idx && u.owner !== g.attacker && g.unitsOf(u.owner, b.idx).length === 1 ? { might: -2 } : null) } });
+  SB("Forge of the Fluft", { prof: { bfAbilities: (g, b, p) => b.controller !== p.idx ? [] : [{ kind: "legend", card: p.deck.legend, ab: bfAb("{T}: Attach an Equipment you control to a unit you control. (Forge of the Fluft)",
+    async (gg, pp) => { const eq = pp.gear.filter((c) => RB.profile(c).equip); const us = gg.mine(pp); if (!eq.length || !us.length) return;
+      const [c] = await gg.pickCards(pp, eq, { min: 1, max: 1, title: "Equipment to attach" }); const u = await gg.choose(pp, us, { score: (u) => u.might, label: "Attach to" }); if (c && u) gg.attach(pp, c, u, "Forge of the Fluft"); },
+    { exhaust: true, val: 1.2, canUse: (gg, pp) => pp.gear.some((c) => RB.profile(c).equip) && gg.mine(pp).length > 0 }) }] } });
+  SB("Forgotten Library", { prof: { bfOnSpell: async (g, b, p, card) => { if (b.controller === p.idx && (p.lastSpellE || 0) >= 4) { g.log(`${g.pname(p)} predicts (Forgotten Library)`, "play", { p: p.idx }); await g.fx(p, "predict", 1); } } } });
+  SB("Forgotten Monument", { prof: { bfNoScore: (g, b, p) => (p.turnsTaken || 0) < 3 } });
+  SB("Fortified Position", { prof: { bfCombat: async (g, b, att, def) => { const us = myHere(g, def, b); if (!us.length) return;
+    const u = await g.choose(def, us, { score: (u) => u.might, label: "Fortified Position: Shield 2 this combat" }); if (!u) return;
+    u.tk.shield = (u.tk.shield || 0) + 2; (u.ctk ||= {}).shield = true; g.log(`${u.card.name} gains Shield 2 this combat (Fortified Position)`, "combat", { p: def.idx }); } } });
+  SB("Frozen Fortress", { prof: { bfBegin: async (g, b) => { const us = BFX(g, b); if (!us.length) return; for (const u of us) g.dmg(u, 1); g.log(`Frozen Fortress deals 1 to each unit there`, "combat", { loc: b.idx }); await g.killDead(); } } });
+  SB("Gardens of Becoming", { prof: { bfAbilities: (g, b, p) => myHere(g, p, b).map((u) => ({ kind: "unit", unit: u, card: u.card, ab: bfAb("{T}: Gain 1 XP. (Gardens of Becoming)",
+    async (gg, pp) => { pp.xp += 1; gg.log(`${gg.pname(pp)} gains 1 XP (Gardens of Becoming, total ${pp.xp})`, "play", { p: pp.idx }); }, { exhaust: true, val: 0.7 }) })) } });
+  SB("Grove of the God-Willow", { hold: async (g, p) => g.draw(p, 1) });
+  SB("Hall of Legends", { conquer: async (g, p) => { if (!p.legendExh) return; if (await payIf(g, p, { energy: 1 }, "Hall of Legends: pay 1 to ready your legend?")) { p.legendExh = false; g.log(`${g.pname(p)} readies the legend (Hall of Legends)`, "play", { p: p.idx }); } } });
+  SB("Hallowed Tomb", { hold: async (g, p) => { const ch = p.deck.champion; if (!ch || p.championZone || !p.trash.includes(ch)) return;
+    if (!await g.yes(p, `Hallowed Tomb: return ${ch.name} to your Champion Zone?`, true)) return; p.trash.splice(p.trash.indexOf(ch), 1); p.championZone = ch; g.log(`${ch.name} returns to the Champion Zone (Hallowed Tomb)`, "play", { p: p.idx }); } });
+  SB("Heisho - Shell of the World", { prof: { bfNoDeflect: true } });
+  SB("Hunters' Circle", { prof: { bfCost: (g, b, p, card) => ((card.type === "Unit" || card.type === "Gear") && g._playLoc === b.idx && g.active === p.idx && (p.playHereT || {})[b.idx] !== g.turn ? { energy: -1 } : null) } });
+  SB("Kinkou Temple", { prof: { bfAura: (g, b, u) => (u.prof.tank || u.tk.tank || (u.tokenKw && u.tokenKw.tank) || (u.emp && u.emp.tank) ? { might: 1 } : null) } });
+  SB("Marai Spire", { prof: { bfRepeatCut: (g, b, p) => (b.controller === p.idx ? 1 : 0) } });
+  SB("Minefield", { conquer: async (g, p) => { const top = g.top(p, 2); for (const c of top) { g.takeFromDeck(p, c); p.trash.push(c); } if (top.length) g.log(`${g.pname(p)} puts ${top.map((c) => c.name).join(", ")} into the trash (Minefield)`, "play", { p: p.idx }); } });
+  SB("Monastery of Hirana", { conquer: async (g, p) => { const bs = g.mine(p).filter((u) => u.buffed); if (!bs.length) return;
+    const u = await g.choose(p, bs, { optional: true, score: (u) => -u.might, label: "Monastery of Hirana: spend a buff to draw 1 (optional)" }); if (u && await g.spendBuff(u)) { g.draw(p, 1); g.log(`${g.pname(p)} spends a buff and draws 1 (Monastery of Hirana)`, "play", { p: p.idx }); } } });
+  SB("Mystic Vortex", { prof: { bfCost: (g, b, p, card) => (g.showdownLoc === b.idx && RB.profile(card).timing === "reaction" ? { power: 1 } : null) } });
+  SB("Navori Fighting Pit", { hold: async (g, p) => { const b = g._scoreBf; const us = b ? myHere(g, p, b).filter((u) => !u.buffed) : []; if (!us.length) return;
+    const u = await g.choose(p, us, { score: (u) => u.might, label: "Navori Fighting Pit: buff a unit here" }); if (u) { u.buffed = true; g.log(`${u.card.name} is buffed (Navori Fighting Pit)`, "play", { p: p.idx }); } } });
+  SB("Obelisk of Power", { prof: { bfBegin: async (g, b, p) => { if ((p.turnsTaken || 0) === 1) { g.channel(p, 1); g.log(`${g.pname(p)} channels 1 rune (Obelisk of Power)`, "play", { p: p.idx }); } } } });
+  SB("Ornn's Forge", { prof: { bfCost: (g, b, p, card) => (card.type === "Gear" && !card.isToken && b.controller === p.idx && p.gearPlayT !== g.turn ? { energy: -1 } : null) } });
+  SB("Packed Amphitheater", { prof: { bfAura: (g, b, u) => (u.card.isChampion || (u.card.supertype || "").toLowerCase().includes("champion") ? { might: 1 } : null) } });
+  SB("Piltovan Forge", { prof: { bfGearAbCut: (g, b, a) => { const p = g.players[g.active]; return b.controller != null && g.players[b.controller].gear.concat(g.battlefields.flatMap((x) => x.gear.filter((d) => d.owner === b.controller).map((d) => d.card))).includes(a.card) && g.players[b.controller].gearAbT !== g.turn ? 1 : 0; } } });
+  SB("Power Nexus", { hold: async (g, p) => { if (!g.canScore(p)) return; if (await payIf(g, p, { power: 4 }, "Power Nexus: pay 4 Power to score 1 point?")) { p.points++; g.log(`${g.pname(p)} scores 1 point (Power Nexus) → ${p.points}`, "score", { p: p.idx }); g.checkWin(); } } });
+  SB("Protective Sands", { conquer: async (g, p) => { if (p.runes.length > 4) return; if (await payIf(g, p, { energy: 1 }, "Protective Sands: pay 1 to draw 1?")) g.draw(p, 1); } });
+  SB("Rakelstake", { prof: { bfOnPlay: async (g, b, p) => { if ((p.rakeT || {})[b.idx] === g.turn) return; (p.rakeT ||= {})[b.idx] = g.turn; g.log(`${g.pname(p)} predicts (Rakelstake)`, "play", { p: p.idx }); await g.fx(p, "predict", 1); } } });
+  SB("Ravenbloom Conservatory", { prof: { bfCombat: async (g, b, att, def) => { const [c] = g.top(def, 1); if (!c) return; g.takeFromDeck(def, c);
+    if (c.type === "Spell") { def.hand.push(c); g.log(`${g.pname(def)} reveals ${c.name}: a spell, put into hand (Ravenbloom Conservatory)`, "play", { p: def.idx }); }
+    else { g.recycleCards(def, [c]); g.log(`${g.pname(def)} reveals ${c.name} and recycles it (Ravenbloom Conservatory)`, "play", { p: def.idx }); } } } });
+  SB("Reaver's Row", { prof: { bfCombat: async (g, b, att, def) => { const us = myHere(g, def, b); if (!us.length) return;
+    const foe = g.unitsOf(att.idx, b.idx).reduce((a, u) => a + u.might, 0), mine = us.reduce((a, u) => a + u.might, 0);
+    if (!def.agent.human && foe <= mine * 2) return;
+    const u = await g.choose(def, us, { optional: true, score: (u) => u.might, label: "Reaver's Row: move a unit here to base (optional)" });
+    if (u) { u.loc = BASE; g.log(`${u.card.name} retreats to base (Reaver's Row)`, "move", { p: def.idx }); } } } });
+  SB("Reckoner's Arena", { hold: async (g, p) => { const b = g._scoreBf; if (!b) return; for (const u of myHere(g, p, b)) await g.resolve(p, u.prof.effects.map((e) => (e.trigger === "conqhold" ? { ...e, trigger: "conquer" } : e)), "conquer", null, u); } });
+  SB("Ripper's Bay", { prof: { bfBounce: async (g, b, q) => { if (await payIf(g, q, { energy: 1 }, "Ripper's Bay: pay 1 to channel 1 rune exhausted?")) { chanEx(g, q, 1); g.log(`${g.pname(q)} channels 1 rune exhausted (Ripper's Bay)`, "play", { p: q.idx }); } } } });
+  SB("Risen Altar", { prof: { bfEmpCut: (g, b, u, c) => (u.owner == null ? c : (c.energy || 0) > 0 ? { ...c, energy: c.energy - 1 } : (c.power || 0) > 0 ? { ...c, power: c.power - 1 } : c) } });
+  SB("Rockfall Path", { prof: { bfNoPlay: true } });
+  SB("Ruined Monastery", { conquer: async (g, p) => { if (!p.hand.length || !p.runeDeck.length) return; if (!await g.yes(p, "Ruined Monastery: discard 1 to channel 1 rune exhausted?", p.hand.length > 2)) return; await discard(g, p, 1); chanEx(g, p, 1); } });
+  SB("Sandswept Tomb", { prof: { bfCost: (g, b, p, card) => (card.type === "Spell" && g._pendTgt && g._pendTgt.uid != null && g._pendTgt.owner === p.idx && g._pendTgt.loc === b.idx ? { power: -1 } : null) } });
+  SB("Seat of Power", { conquer: async (g, p) => { const b = g._scoreBf; const n = g.battlefields.filter((x) => x !== b && x.controller === p.idx).length; if (n) { g.draw(p, n); g.log(`${g.pname(p)} draws ${n} (Seat of Power)`, "play", { p: p.idx }); } } });
+  SB("Shadow Temple", { hold: async (g, p) => g.burn(p, 3) });
+  SB("Sigil of the Storm", { conquer: async (g, p) => { if (!p.runes.length) return; const ex = p.runes.filter((r) => r.exhausted); const r = (ex.length ? ex : p.runes)[0];
+    p.runes.splice(p.runes.indexOf(r), 1); p.runeDeck.push(r.card); g.log(`${g.pname(p)} recycles a rune (Sigil of the Storm)`, "play", { p: p.idx }); (g._runeRecQ ||= new Set()).add(p.idx); } });
+  SB("Star Spring", { prof: { bfOnPlay: async (g, b, p, card, nu) => { if (!nu || card.isToken || (p.starT || {})[b.idx] === g.turn) return; (p.starT ||= {})[b.idx] = g.turn;
+    const us = myHere(g, p, b).filter((u) => u !== nu); if (!us.length || !p.agent.human) return;
+    const u = await g.choose(p, us, { optional: true, score: (u) => -u.might, label: "Star Spring: move another unit here to base (optional)" }); if (u) { u.loc = BASE; g.log(`${u.card.name} moves to base (Star Spring)`, "move", { p: p.idx }); } } } });
+  SB("Startipped Peak", { hold: async (g, p) => { if (p.runeDeck.length && await g.yes(p, "Startipped Peak: channel 1 rune exhausted?", true)) chanEx(g, p, 1); } });
+  SB("Sunken Temple", { conquer: async (g, p) => { const b = g._scoreBf; if (!b || !myHere(g, p, b).some((u) => u.might >= 5)) return; if (await payIf(g, p, { energy: 1 }, "Sunken Temple: pay 1 to draw 1?")) g.draw(p, 1); } });
+  SB("Targon's Peak", { conquer: async (g, p) => { const t = g.turn; (g.endFns ||= []).push(async (gg) => { if (gg.turn !== t) return; let k = 2; for (const r of p.runes) if (k > 0 && r.exhausted) { r.exhausted = false; k--; } gg.log(`${gg.pname(p)} readies ${2 - k} runes (Targon's Peak)`, "play", { p: p.idx }); }); } });
+  SB("The Academy", { hold: async (g, p) => { p.nextRepeatT = g.turn; g.log(`${g.pname(p)}'s next spell this turn has Repeat (The Academy)`, "play", { p: p.idx }); } });
+  SB("The Arena's Greatest", { prof: { bfBegin: async (g, b, p) => { if ((p.turnsTaken || 0) === 1) { p.points++; g.log(`${g.pname(p)} gains 1 point (The Arena's Greatest) → ${p.points}`, "score", { p: p.idx }); g.checkWin(); } } } });
+  SB("The Candlelit Sanctum", { conquer: async (g, p) => { const top = g.top(p, 2); if (!top.length) return;
+    const rec = await g.pickCards(p, top, { min: 0, max: top.length, title: "The Candlelit Sanctum: recycle which cards? (the rest stay on top)", def: top.filter((c) => c.type !== "Unit" && c.energy >= 5) });
+    for (const c of rec) g.takeFromDeck(p, c); if (rec.length) g.recycleCards(p, rec); g.log(`${g.pname(p)} looks at the top 2 and recycles ${rec.length} (The Candlelit Sanctum)`, "play", { p: p.idx }); } });
+  SB("The Dreaming Tree", { prof: { bfOnSpell: async (g, b, p, card, t) => { if (!t || t.uid == null || t.owner !== p.idx || t.loc !== b.idx || (p.dreamT || {})[b.idx] === g.turn) return;
+    (p.dreamT ||= {})[b.idx] = g.turn; g.draw(p, 1); g.log(`${g.pname(p)} draws 1 (The Dreaming Tree)`, "play", { p: p.idx }); } } });
+  SB("The Grand Plaza", { hold: async (g, p) => { const b = g._scoreBf; if (b && myHere(g, p, b).length >= 7) { g.log(`${g.pname(p)} holds The Grand Plaza with 7+ units and wins!`, "score", { p: p.idx }); g.end(p.idx, "The Grand Plaza"); } } });
+  SB("The Papertree", { hold: async (g, p) => { for (const q of g.players) chanEx(g, q, 1); g.log(`Each player channels 1 rune exhausted (The Papertree)`, "play", { p: p.idx }); } });
+  SB("Threshold of the Gray", { prof: { bfCombat: async (g, b, att, def) => { for (const q of [att, def]) q.pool.push({ e: true }); g.log(`Attacker and defender each add 1 Energy (Threshold of the Gray)`, "combat", { loc: b.idx }); } } });
+  SB("Trapping Grounds", { conquer: async (g, p) => { const le = g.lastExcess; if (le && le.turn === g.turn && le.att === p.idx && le.n >= 3) { g.token(p, 1, "Bird", BASE, false, { deflect: true }); g.log(`${g.pname(p)} plays a 1 Might Bird with Deflect (Trapping Grounds)`, "play", { p: p.idx }); } } });
+  SB("Treasure Hoard", { conquer: async (g, p) => { if (await payIf(g, p, { energy: 1 }, "Treasure Hoard: pay 1 for a Gold token?")) g.gainGold(p, false); } });
+  SB("Trifarian War Camp", { prof: { bfAura: () => ({ might: 1 }) } });
+  SB("Valley of Idols", { prof: { bfOnPlay: async (g, b, p, card, u) => { if (!u || u.buffed) return;
+    if (await payIf(g, p, { energy: 1 }, `Valley of Idols: pay 1 to buff ${u.card.name}?`)) { u.buffed = true; g.log(`${u.card.name} is buffed (Valley of Idols)`, "play", { p: p.idx }); } } } });
+  SB("Vaults of Helia", { hold: async (g, p) => { p.heliaT = g.turn; g.log(`${g.pname(p)}'s non-token units cost 1 more this turn (Vaults of Helia)`, "play", { p: p.idx }); },
+    prof: { bfCost: (g, b, p, card) => (card.type === "Unit" && !card.isToken && p.heliaT === g.turn && b.card.name === "Vaults of Helia" && g.battlefields.find((x) => x.card.name === "Vaults of Helia") === b ? { energy: 1 } : null) } });
+  SB("Veiled Temple", { conquer: async (g, p) => { const ex = [...p.gearExh.keys()].filter((c) => (p.gearExh.get(c) || 0) > 0); const eq = g.mine(p).filter((u) => (u.equipment || []).length);
+    if (ex.length) { const [c] = await g.pickCards(p, ex, { min: 0, max: 1, title: "Veiled Temple: ready a gear", def: [ex[0]] }); if (c) { p.gearExh.set(c, p.gearExh.get(c) - 1); g.log(`${c.name} is readied (Veiled Temple)`, "play", { p: p.idx }); } }
+    else if (eq.length && p.agent.human) { const u = await g.choose(p, eq, { optional: true, label: "Veiled Temple: detach an Equipment (optional)" }); if (u) { const c = u.equipment[0]; g.removeGear(c); p.gear.push(c); g.log(`${c.name} is detached (Veiled Temple)`, "play", { p: p.idx }); } } } });
+  SB("Vilemaw's Lair", { prof: { bfNoBase: true } });
+  SB("Void Gate", { prof: { bfBonusDmg: 1 } });
+  SB("Windswept Hillock", { prof: { bfAura: () => ({ ganking: true }) } });
+  SB("Zaun Warrens", { conquer: async (g, p) => { await discard(g, p, 1); g.draw(p, 1); } });
 })(typeof module !== "undefined" ? require("./engine.js") : RB);
 
 </script>
@@ -6031,7 +6186,7 @@ function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}
       const where = (l) => locs.length < 2 && l === RB.BASE ? "" : l === RB.BASE ? " to base" : ` to ${esc(G.battlefields[l].card.name)}`;
       for (const l of locs) {
         actions += `<button class="${l === RB.BASE ? "primary" : ""}" data-play="0" data-loc="${l}">Play${where(l)}</button>`;
-        if (!sd && card.type === "Unit" && prof.accelerate && G.canPay(me, card, true)) actions += `<button data-play="1" data-loc="${l}">Play${where(l)} accelerated</button>`;
+        if (!sd && G.hasAccel(me, card) && G.canPay(me, card, true)) actions += `<button data-play="1" data-loc="${l}">Play${where(l)} accelerated</button>`;
       }
     } else if (sd) info = "In a showdown you can only play Action or Reaction cards you have runes for.";
     else if (!myMain) info = "You play cards in your main phase.";
@@ -6134,7 +6289,7 @@ document.addEventListener("click", (e) => {
   if (d.trash !== undefined) { trashSheet(+d.trash); return; }
   if (d.flow !== undefined) { const c = G.players[ME].trash[+d.flow]; if (c) beginPlay(c, false, RB.BASE, { flow: true }); return; }
   if (d.legend !== undefined) { cardSheet(G.players[+d.legend].deck.legend, { mineKind: +d.legend === ME ? "legend" : null }); return; }
-  if (d.bfcard !== undefined) { cardSheet(G.battlefields[+d.bfcard].card); return; }
+  if (d.bfcard !== undefined) { cardSheet(G.battlefields[+d.bfcard].card, { mineKind: "bf" }); return; }
   if (d.send !== undefined) {
     const dest = +d.send, units = [...ui.sel].map(unitById).filter((u) => u && canMoveTo(u, dest));
     ui.sel.clear();
@@ -6306,7 +6461,7 @@ function ctxItemsFor(target) {
     for (const l of locs) {
       const where = locs.length < 2 && l === RB.BASE ? "" : l === RB.BASE ? " to base" : ` to ${esc(G.battlefields[l].card.name)}`;
       items.push({ label: `Play${where}`, disabled: !ok, sub: ok ? "" : sd ? "in a showdown only Action/Reaction" : !myMain ? "not your phase" : "not enough runes", fn: () => beginPlay(card, false, l) });
-      if (!sd && card.type === "Unit" && RB.profile(card).accelerate && ok && G.canPay(me, card, true)) items.push({ label: `Play${where} accelerated`, fn: () => beginPlay(card, true, l) });
+      if (!sd && G.hasAccel(me, card) && ok && G.canPay(me, card, true)) items.push({ label: `Play${where} accelerated`, fn: () => beginPlay(card, true, l) });
     }
     if (RB.profile(card).hidden) {
       const can = myMain && G.canHide(me, card), spots = G.hideSpots(me);
@@ -6349,7 +6504,8 @@ function ctxItemsFor(target) {
       const ok = hiddenOk(b);
       items.push({ label: `Play from Hidden: ${esc(b.hidden.card.name)}`, disabled: !ok, sub: ok ? "for 0, targets only at this battlefield" : hiddenWhy(b), fn: () => playFromHidden(b.idx) });
     }
-    items.push({ label: "Show battlefield", fn: () => cardSheet(b.card) });
+    items.push(...abilityItems((a) => a.kind === "bf" && a.loc === b.idx));
+    items.push({ label: "Show battlefield", fn: () => cardSheet(b.card, { mineKind: "bf" }) });
     return [esc(b.card.name), items];
   }
   if (leg) {

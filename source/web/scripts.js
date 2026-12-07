@@ -1456,4 +1456,128 @@
     LA("[Action] Disempower me, {T}: Discard 1, then draw 1.", async (g, p, x) => { g.setLegEmp(p, LG(x, p), false); await discard(g, p, 1); g.draw(p, 1); }, { timing: "action", val: 0.5, canUse: (g, p, a) => g.legEmp(p, a.card) && p.hand.length > 0 }) ] });
   S("Ziggs - Hexplosives Expert", { full: true, abilities: [LA(":rb_energy_1:{Rainbow}, {T}: Play a Bomb gear token to a battlefield.", async (g, p) => { const b = await battlefieldOpt(g, p, "Bomb: which battlefield?", g.battlefields, g.battlefields.findIndex((bb) => g.foes(p, bb.idx).length > 0) >= 0 ? g.battlefields.findIndex((bb) => g.foes(p, bb.idx).length > 0) : 0); if (b) bomb(g, p, b.idx); },
     { energy: 1, power: 1, val: 1.5 }) ] });
+
+  // ------------------------------------------------------------------ battlefields
+  // Battlefield texts. conquer/hold/beginning keys run for the player who scores / controls it (engine: score, fire).
+  // prof.bf* hooks are called by the engine for every battlefield in play (see Game.bfHooks).
+  const BFX = (g, b) => g.unitsAt(b.idx);
+  const myHere = (g, p, b) => g.unitsOf(p.idx, b.idx);
+  const bfAb = (text, run, o = {}) => ({ energy: 0, power: 0, domains: [], exhaust: false, sacrifice: false, xp: 0, timing: "normal", text, val: 1, ...o,
+    effects: [{ kind: "script", amount: 0, trigger: "act", run, tgt: o.tgt || null, val: o.val || 1 }] });
+  const SB = (name, spec) => S(name, { full: true, ...spec });
+
+  SB("Abandoned Hall", { prof: { bfOnSpell: async (g, b, p) => { const us = myHere(g, p, b); if (!us.length) return;
+    const u = await g.choose(p, us, { optional: true, score: (u) => u.might, label: "Abandoned Hall: +1 Might this turn (optional)" }); if (u) { u.temp += 1; g.log(`${u.card.name} gets +1 Might (Abandoned Hall)`, "play", { p: p.idx }); } } } });
+  SB("Altar of Blood", { prof: { bfSave: async (g, b, u) => { const q = g.players[u.owner], c = { energy: 0, power: 3, domains: [], use: "other" };
+    if (!g.canPay(q, c) || !await g.yes(q, `Altar of Blood: pay 3 Power to save ${u.card.name}?`, u.might >= 4)) return false;
+    g.pay(q, c); u.damage = 0; u.exhausted = true; u.loc = BASE; g.log(`${u.card.name} is healed and recalled instead of dying (Altar of Blood)`, "move", { p: q.idx }); return true; } } });
+  SB("Altar to Unity", { hold: async (g, p) => { g.token(p, 1, "Recruit"); g.log(`${g.pname(p)} plays a 1 Might Recruit (Altar to Unity)`, "play", { p: p.idx }); } });
+  SB("Amateur Recital", { hold: async (g, p) => { const cs = g.units.filter((u) => u.loc !== BASE && (u.owner === p.idx || !u.untgt)); if (!cs.length) return;
+    const u = await g.choose(p, cs, { optional: true, score: (u) => (u.owner !== p.idx ? 100 + u.might : -1), label: "Amateur Recital: move a unit to its base (optional)" });
+    if (u && (u.owner !== p.idx || p.agent.human)) { u.loc = BASE; g.log(`${u.card.name} moves to base (Amateur Recital)`, "move", { p: p.idx }); } } });
+  SB("Aspirant's Climb", { prof: { bfWinPlus: 1 } });
+  SB("Back-Alley Bar", { prof: { bfMovedFrom: async (g, b, u) => { u.temp += 1; g.log(`${u.card.name} gets +1 Might this turn (Back-Alley Bar)`, "move", { p: u.owner }); } } });
+  SB("Bandle Scouts' Academy", { prof: { bfOnHide: (g, b, p) => { g.gainGold(p, false); g.log(`${g.pname(p)} plays a Gold token exhausted (Bandle Scouts' Academy)`, "play", { p: p.idx }); } } });
+  SB("Bandle Tree", { prof: { bfHide2: true } });
+  SB("Black Flame Altar", { prof: { bfAura: (g, b, u) => (u.prof.temporary || u.temporary ? { shield: 1 } : null) } });
+  SB("Black Market", { prof: { bfAbilities: (g, b, p) => [{ kind: "bf", ab: bfAb("{Rainbow}{Rainbow}: Draw 1. Each player may use this ability once on their turn.",
+    async (gg, pp) => { pp.bmT = gg.turn; gg.draw(pp, 1); }, { power: 2, val: 1.8, canUse: (gg, pp) => pp.bmT !== gg.turn && gg.active === pp.idx }) }] } });
+  SB("Black Rose Sanctum", { prof: { bfDeath: async (g, b, u) => { const q = g.players[u.owner]; if (u.card.isToken || (q.brsT || {})[b.idx] === g.turn) return;
+    (q.brsT ||= {})[b.idx] = g.turn; g.token(q, 1, "Recruit"); g.log(`${g.pname(q)} plays a 1 Might Recruit to base (Black Rose Sanctum)`, "play", { p: q.idx }); } } });
+  SB("Cosmic Vista", { hold: async (g, p) => { if (p.runeDeck.length || !g.canScore(p)) return; p.points++; g.log(`${g.pname(p)} scores 1 point (Cosmic Vista, empty Rune Deck) → ${p.points}`, "score", { p: p.idx }); g.checkWin(); } });
+  SB("Dragon Roost", { prof: { bfRoost: true } }); // the engine's play step asks Dragon units to pay 2 Power to be played here
+  SB("Durand Memorial", { prof: { bfCombat: async (g, b, att, def) => { const us = myHere(g, def, b); if (!us.length) return;
+    const u = await g.choose(def, us, { score: (u) => u.might + (u.tank ? -5 : 0), label: "Durand Memorial: give Tank this combat" }); if (!u) return;
+    if (!u.tk.tank) { u.tk.tank = true; (u.ctk ||= {}).tank = true; } g.log(`${u.card.name} gets Tank this combat (Durand Memorial)`, "combat", { p: def.idx }); } } });
+  SB("Dusk Rose Lab", { beginning: async (g, p) => { const b = g.battlefields.find((x) => x.card.name === "Dusk Rose Lab" && x.controller === p.idx); if (!b) return;
+    const us = myHere(g, p, b); if (us.length < 2 && !p.agent.human) return;
+    const u = await g.choose(p, us, { optional: true, score: (u) => -u.might, label: "Dusk Rose Lab: kill one of your units here to draw 1 (optional)" });
+    if (u) { g.killU(u); await g.killDead(); g.draw(p, 1); g.log(`${g.pname(p)} kills ${u.card.name} and draws 1 (Dusk Rose Lab)`, "play", { p: p.idx }); } } });
+  SB("Emperor's Dais", { conquer: async (g, p) => { const b = g._scoreBf; if (!b) return; const us = myHere(g, p, b); if (!us.length) return;
+    if (!await payIf(g, p, { energy: 1 }, "Emperor's Dais: pay 1 and return a unit here to hand to play a 2 Might Sand Soldier here?", us.some((u) => u.might <= 2))) return;
+    const u = await g.choose(p, us, { score: (u) => -u.might, label: "Return to hand (Emperor's Dais)" }); if (u) g.bounceU(u);
+    g.token(p, 2, "Sand Soldier", b.idx); g.log(`${g.pname(p)} plays a 2 Might Sand Soldier at ${b.card.name} (Emperor's Dais)`, "play", { p: p.idx }); } });
+  SB("Firelights' Hideout", { conquer: async (g, p) => { p.accelNextT = g.turn; g.log(`${g.pname(p)}'s next unit this turn has Accelerate (Firelights' Hideout)`, "play", { p: p.idx }); } });
+  SB("Forbidding Waste", { prof: { bfAura: (g, b, u) => (g.combatLoc === b.idx && u.owner !== g.attacker && g.unitsOf(u.owner, b.idx).length === 1 ? { might: -2 } : null) } });
+  SB("Forge of the Fluft", { prof: { bfAbilities: (g, b, p) => b.controller !== p.idx ? [] : [{ kind: "legend", card: p.deck.legend, ab: bfAb("{T}: Attach an Equipment you control to a unit you control. (Forge of the Fluft)",
+    async (gg, pp) => { const eq = pp.gear.filter((c) => RB.profile(c).equip); const us = gg.mine(pp); if (!eq.length || !us.length) return;
+      const [c] = await gg.pickCards(pp, eq, { min: 1, max: 1, title: "Equipment to attach" }); const u = await gg.choose(pp, us, { score: (u) => u.might, label: "Attach to" }); if (c && u) gg.attach(pp, c, u, "Forge of the Fluft"); },
+    { exhaust: true, val: 1.2, canUse: (gg, pp) => pp.gear.some((c) => RB.profile(c).equip) && gg.mine(pp).length > 0 }) }] } });
+  SB("Forgotten Library", { prof: { bfOnSpell: async (g, b, p, card) => { if (b.controller === p.idx && (p.lastSpellE || 0) >= 4) { g.log(`${g.pname(p)} predicts (Forgotten Library)`, "play", { p: p.idx }); await g.fx(p, "predict", 1); } } } });
+  SB("Forgotten Monument", { prof: { bfNoScore: (g, b, p) => (p.turnsTaken || 0) < 3 } });
+  SB("Fortified Position", { prof: { bfCombat: async (g, b, att, def) => { const us = myHere(g, def, b); if (!us.length) return;
+    const u = await g.choose(def, us, { score: (u) => u.might, label: "Fortified Position: Shield 2 this combat" }); if (!u) return;
+    u.tk.shield = (u.tk.shield || 0) + 2; (u.ctk ||= {}).shield = true; g.log(`${u.card.name} gains Shield 2 this combat (Fortified Position)`, "combat", { p: def.idx }); } } });
+  SB("Frozen Fortress", { prof: { bfBegin: async (g, b) => { const us = BFX(g, b); if (!us.length) return; for (const u of us) g.dmg(u, 1); g.log(`Frozen Fortress deals 1 to each unit there`, "combat", { loc: b.idx }); await g.killDead(); } } });
+  SB("Gardens of Becoming", { prof: { bfAbilities: (g, b, p) => myHere(g, p, b).map((u) => ({ kind: "unit", unit: u, card: u.card, ab: bfAb("{T}: Gain 1 XP. (Gardens of Becoming)",
+    async (gg, pp) => { pp.xp += 1; gg.log(`${gg.pname(pp)} gains 1 XP (Gardens of Becoming, total ${pp.xp})`, "play", { p: pp.idx }); }, { exhaust: true, val: 0.7 }) })) } });
+  SB("Grove of the God-Willow", { hold: async (g, p) => g.draw(p, 1) });
+  SB("Hall of Legends", { conquer: async (g, p) => { if (!p.legendExh) return; if (await payIf(g, p, { energy: 1 }, "Hall of Legends: pay 1 to ready your legend?")) { p.legendExh = false; g.log(`${g.pname(p)} readies the legend (Hall of Legends)`, "play", { p: p.idx }); } } });
+  SB("Hallowed Tomb", { hold: async (g, p) => { const ch = p.deck.champion; if (!ch || p.championZone || !p.trash.includes(ch)) return;
+    if (!await g.yes(p, `Hallowed Tomb: return ${ch.name} to your Champion Zone?`, true)) return; p.trash.splice(p.trash.indexOf(ch), 1); p.championZone = ch; g.log(`${ch.name} returns to the Champion Zone (Hallowed Tomb)`, "play", { p: p.idx }); } });
+  SB("Heisho - Shell of the World", { prof: { bfNoDeflect: true } });
+  SB("Hunters' Circle", { prof: { bfCost: (g, b, p, card) => ((card.type === "Unit" || card.type === "Gear") && g._playLoc === b.idx && g.active === p.idx && (p.playHereT || {})[b.idx] !== g.turn ? { energy: -1 } : null) } });
+  SB("Kinkou Temple", { prof: { bfAura: (g, b, u) => (u.prof.tank || u.tk.tank || (u.tokenKw && u.tokenKw.tank) || (u.emp && u.emp.tank) ? { might: 1 } : null) } });
+  SB("Marai Spire", { prof: { bfRepeatCut: (g, b, p) => (b.controller === p.idx ? 1 : 0) } });
+  SB("Minefield", { conquer: async (g, p) => { const top = g.top(p, 2); for (const c of top) { g.takeFromDeck(p, c); p.trash.push(c); } if (top.length) g.log(`${g.pname(p)} puts ${top.map((c) => c.name).join(", ")} into the trash (Minefield)`, "play", { p: p.idx }); } });
+  SB("Monastery of Hirana", { conquer: async (g, p) => { const bs = g.mine(p).filter((u) => u.buffed); if (!bs.length) return;
+    const u = await g.choose(p, bs, { optional: true, score: (u) => -u.might, label: "Monastery of Hirana: spend a buff to draw 1 (optional)" }); if (u && await g.spendBuff(u)) { g.draw(p, 1); g.log(`${g.pname(p)} spends a buff and draws 1 (Monastery of Hirana)`, "play", { p: p.idx }); } } });
+  SB("Mystic Vortex", { prof: { bfCost: (g, b, p, card) => (g.showdownLoc === b.idx && RB.profile(card).timing === "reaction" ? { power: 1 } : null) } });
+  SB("Navori Fighting Pit", { hold: async (g, p) => { const b = g._scoreBf; const us = b ? myHere(g, p, b).filter((u) => !u.buffed) : []; if (!us.length) return;
+    const u = await g.choose(p, us, { score: (u) => u.might, label: "Navori Fighting Pit: buff a unit here" }); if (u) { u.buffed = true; g.log(`${u.card.name} is buffed (Navori Fighting Pit)`, "play", { p: p.idx }); } } });
+  SB("Obelisk of Power", { prof: { bfBegin: async (g, b, p) => { if ((p.turnsTaken || 0) === 1) { g.channel(p, 1); g.log(`${g.pname(p)} channels 1 rune (Obelisk of Power)`, "play", { p: p.idx }); } } } });
+  SB("Ornn's Forge", { prof: { bfCost: (g, b, p, card) => (card.type === "Gear" && !card.isToken && b.controller === p.idx && p.gearPlayT !== g.turn ? { energy: -1 } : null) } });
+  SB("Packed Amphitheater", { prof: { bfAura: (g, b, u) => (u.card.isChampion || (u.card.supertype || "").toLowerCase().includes("champion") ? { might: 1 } : null) } });
+  SB("Piltovan Forge", { prof: { bfGearAbCut: (g, b, a) => { const p = g.players[g.active]; return b.controller != null && g.players[b.controller].gear.concat(g.battlefields.flatMap((x) => x.gear.filter((d) => d.owner === b.controller).map((d) => d.card))).includes(a.card) && g.players[b.controller].gearAbT !== g.turn ? 1 : 0; } } });
+  SB("Power Nexus", { hold: async (g, p) => { if (!g.canScore(p)) return; if (await payIf(g, p, { power: 4 }, "Power Nexus: pay 4 Power to score 1 point?")) { p.points++; g.log(`${g.pname(p)} scores 1 point (Power Nexus) → ${p.points}`, "score", { p: p.idx }); g.checkWin(); } } });
+  SB("Protective Sands", { conquer: async (g, p) => { if (p.runes.length > 4) return; if (await payIf(g, p, { energy: 1 }, "Protective Sands: pay 1 to draw 1?")) g.draw(p, 1); } });
+  SB("Rakelstake", { prof: { bfOnPlay: async (g, b, p) => { if ((p.rakeT || {})[b.idx] === g.turn) return; (p.rakeT ||= {})[b.idx] = g.turn; g.log(`${g.pname(p)} predicts (Rakelstake)`, "play", { p: p.idx }); await g.fx(p, "predict", 1); } } });
+  SB("Ravenbloom Conservatory", { prof: { bfCombat: async (g, b, att, def) => { const [c] = g.top(def, 1); if (!c) return; g.takeFromDeck(def, c);
+    if (c.type === "Spell") { def.hand.push(c); g.log(`${g.pname(def)} reveals ${c.name}: a spell, put into hand (Ravenbloom Conservatory)`, "play", { p: def.idx }); }
+    else { g.recycleCards(def, [c]); g.log(`${g.pname(def)} reveals ${c.name} and recycles it (Ravenbloom Conservatory)`, "play", { p: def.idx }); } } } });
+  SB("Reaver's Row", { prof: { bfCombat: async (g, b, att, def) => { const us = myHere(g, def, b); if (!us.length) return;
+    const foe = g.unitsOf(att.idx, b.idx).reduce((a, u) => a + u.might, 0), mine = us.reduce((a, u) => a + u.might, 0);
+    if (!def.agent.human && foe <= mine * 2) return;
+    const u = await g.choose(def, us, { optional: true, score: (u) => u.might, label: "Reaver's Row: move a unit here to base (optional)" });
+    if (u) { u.loc = BASE; g.log(`${u.card.name} retreats to base (Reaver's Row)`, "move", { p: def.idx }); } } } });
+  SB("Reckoner's Arena", { hold: async (g, p) => { const b = g._scoreBf; if (!b) return; for (const u of myHere(g, p, b)) await g.resolve(p, u.prof.effects.map((e) => (e.trigger === "conqhold" ? { ...e, trigger: "conquer" } : e)), "conquer", null, u); } });
+  SB("Ripper's Bay", { prof: { bfBounce: async (g, b, q) => { if (await payIf(g, q, { energy: 1 }, "Ripper's Bay: pay 1 to channel 1 rune exhausted?")) { chanEx(g, q, 1); g.log(`${g.pname(q)} channels 1 rune exhausted (Ripper's Bay)`, "play", { p: q.idx }); } } } });
+  SB("Risen Altar", { prof: { bfEmpCut: (g, b, u, c) => (u.owner == null ? c : (c.energy || 0) > 0 ? { ...c, energy: c.energy - 1 } : (c.power || 0) > 0 ? { ...c, power: c.power - 1 } : c) } });
+  SB("Rockfall Path", { prof: { bfNoPlay: true } });
+  SB("Ruined Monastery", { conquer: async (g, p) => { if (!p.hand.length || !p.runeDeck.length) return; if (!await g.yes(p, "Ruined Monastery: discard 1 to channel 1 rune exhausted?", p.hand.length > 2)) return; await discard(g, p, 1); chanEx(g, p, 1); } });
+  SB("Sandswept Tomb", { prof: { bfCost: (g, b, p, card) => (card.type === "Spell" && g._pendTgt && g._pendTgt.uid != null && g._pendTgt.owner === p.idx && g._pendTgt.loc === b.idx ? { power: -1 } : null) } });
+  SB("Seat of Power", { conquer: async (g, p) => { const b = g._scoreBf; const n = g.battlefields.filter((x) => x !== b && x.controller === p.idx).length; if (n) { g.draw(p, n); g.log(`${g.pname(p)} draws ${n} (Seat of Power)`, "play", { p: p.idx }); } } });
+  SB("Shadow Temple", { hold: async (g, p) => g.burn(p, 3) });
+  SB("Sigil of the Storm", { conquer: async (g, p) => { if (!p.runes.length) return; const ex = p.runes.filter((r) => r.exhausted); const r = (ex.length ? ex : p.runes)[0];
+    p.runes.splice(p.runes.indexOf(r), 1); p.runeDeck.push(r.card); g.log(`${g.pname(p)} recycles a rune (Sigil of the Storm)`, "play", { p: p.idx }); (g._runeRecQ ||= new Set()).add(p.idx); } });
+  SB("Star Spring", { prof: { bfOnPlay: async (g, b, p, card, nu) => { if (!nu || card.isToken || (p.starT || {})[b.idx] === g.turn) return; (p.starT ||= {})[b.idx] = g.turn;
+    const us = myHere(g, p, b).filter((u) => u !== nu); if (!us.length || !p.agent.human) return;
+    const u = await g.choose(p, us, { optional: true, score: (u) => -u.might, label: "Star Spring: move another unit here to base (optional)" }); if (u) { u.loc = BASE; g.log(`${u.card.name} moves to base (Star Spring)`, "move", { p: p.idx }); } } } });
+  SB("Startipped Peak", { hold: async (g, p) => { if (p.runeDeck.length && await g.yes(p, "Startipped Peak: channel 1 rune exhausted?", true)) chanEx(g, p, 1); } });
+  SB("Sunken Temple", { conquer: async (g, p) => { const b = g._scoreBf; if (!b || !myHere(g, p, b).some((u) => u.might >= 5)) return; if (await payIf(g, p, { energy: 1 }, "Sunken Temple: pay 1 to draw 1?")) g.draw(p, 1); } });
+  SB("Targon's Peak", { conquer: async (g, p) => { const t = g.turn; (g.endFns ||= []).push(async (gg) => { if (gg.turn !== t) return; let k = 2; for (const r of p.runes) if (k > 0 && r.exhausted) { r.exhausted = false; k--; } gg.log(`${gg.pname(p)} readies ${2 - k} runes (Targon's Peak)`, "play", { p: p.idx }); }); } });
+  SB("The Academy", { hold: async (g, p) => { p.nextRepeatT = g.turn; g.log(`${g.pname(p)}'s next spell this turn has Repeat (The Academy)`, "play", { p: p.idx }); } });
+  SB("The Arena's Greatest", { prof: { bfBegin: async (g, b, p) => { if ((p.turnsTaken || 0) === 1) { p.points++; g.log(`${g.pname(p)} gains 1 point (The Arena's Greatest) → ${p.points}`, "score", { p: p.idx }); g.checkWin(); } } } });
+  SB("The Candlelit Sanctum", { conquer: async (g, p) => { const top = g.top(p, 2); if (!top.length) return;
+    const rec = await g.pickCards(p, top, { min: 0, max: top.length, title: "The Candlelit Sanctum: recycle which cards? (the rest stay on top)", def: top.filter((c) => c.type !== "Unit" && c.energy >= 5) });
+    for (const c of rec) g.takeFromDeck(p, c); if (rec.length) g.recycleCards(p, rec); g.log(`${g.pname(p)} looks at the top 2 and recycles ${rec.length} (The Candlelit Sanctum)`, "play", { p: p.idx }); } });
+  SB("The Dreaming Tree", { prof: { bfOnSpell: async (g, b, p, card, t) => { if (!t || t.uid == null || t.owner !== p.idx || t.loc !== b.idx || (p.dreamT || {})[b.idx] === g.turn) return;
+    (p.dreamT ||= {})[b.idx] = g.turn; g.draw(p, 1); g.log(`${g.pname(p)} draws 1 (The Dreaming Tree)`, "play", { p: p.idx }); } } });
+  SB("The Grand Plaza", { hold: async (g, p) => { const b = g._scoreBf; if (b && myHere(g, p, b).length >= 7) { g.log(`${g.pname(p)} holds The Grand Plaza with 7+ units and wins!`, "score", { p: p.idx }); g.end(p.idx, "The Grand Plaza"); } } });
+  SB("The Papertree", { hold: async (g, p) => { for (const q of g.players) chanEx(g, q, 1); g.log(`Each player channels 1 rune exhausted (The Papertree)`, "play", { p: p.idx }); } });
+  SB("Threshold of the Gray", { prof: { bfCombat: async (g, b, att, def) => { for (const q of [att, def]) q.pool.push({ e: true }); g.log(`Attacker and defender each add 1 Energy (Threshold of the Gray)`, "combat", { loc: b.idx }); } } });
+  SB("Trapping Grounds", { conquer: async (g, p) => { const le = g.lastExcess; if (le && le.turn === g.turn && le.att === p.idx && le.n >= 3) { g.token(p, 1, "Bird", BASE, false, { deflect: true }); g.log(`${g.pname(p)} plays a 1 Might Bird with Deflect (Trapping Grounds)`, "play", { p: p.idx }); } } });
+  SB("Treasure Hoard", { conquer: async (g, p) => { if (await payIf(g, p, { energy: 1 }, "Treasure Hoard: pay 1 for a Gold token?")) g.gainGold(p, false); } });
+  SB("Trifarian War Camp", { prof: { bfAura: () => ({ might: 1 }) } });
+  SB("Valley of Idols", { prof: { bfOnPlay: async (g, b, p, card, u) => { if (!u || u.buffed) return;
+    if (await payIf(g, p, { energy: 1 }, `Valley of Idols: pay 1 to buff ${u.card.name}?`)) { u.buffed = true; g.log(`${u.card.name} is buffed (Valley of Idols)`, "play", { p: p.idx }); } } } });
+  SB("Vaults of Helia", { hold: async (g, p) => { p.heliaT = g.turn; g.log(`${g.pname(p)}'s non-token units cost 1 more this turn (Vaults of Helia)`, "play", { p: p.idx }); },
+    prof: { bfCost: (g, b, p, card) => (card.type === "Unit" && !card.isToken && p.heliaT === g.turn && b.card.name === "Vaults of Helia" && g.battlefields.find((x) => x.card.name === "Vaults of Helia") === b ? { energy: 1 } : null) } });
+  SB("Veiled Temple", { conquer: async (g, p) => { const ex = [...p.gearExh.keys()].filter((c) => (p.gearExh.get(c) || 0) > 0); const eq = g.mine(p).filter((u) => (u.equipment || []).length);
+    if (ex.length) { const [c] = await g.pickCards(p, ex, { min: 0, max: 1, title: "Veiled Temple: ready a gear", def: [ex[0]] }); if (c) { p.gearExh.set(c, p.gearExh.get(c) - 1); g.log(`${c.name} is readied (Veiled Temple)`, "play", { p: p.idx }); } }
+    else if (eq.length && p.agent.human) { const u = await g.choose(p, eq, { optional: true, label: "Veiled Temple: detach an Equipment (optional)" }); if (u) { const c = u.equipment[0]; g.removeGear(c); p.gear.push(c); g.log(`${c.name} is detached (Veiled Temple)`, "play", { p: p.idx }); } } } });
+  SB("Vilemaw's Lair", { prof: { bfNoBase: true } });
+  SB("Void Gate", { prof: { bfBonusDmg: 1 } });
+  SB("Windswept Hillock", { prof: { bfAura: () => ({ ganking: true }) } });
+  SB("Zaun Warrens", { conquer: async (g, p) => { await discard(g, p, 1); g.draw(p, 1); } });
 })(typeof module !== "undefined" ? require("./engine.js") : RB);
