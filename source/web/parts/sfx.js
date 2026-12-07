@@ -8,7 +8,7 @@ const SFX = (() => {
   const S = { on: store.get("rb-sfx") !== "0", vol: +(store.get("rb-vol") || 0.6), style: ({ rec: "hextech" })[store.get("rb-sfxstyle")] || store.get("rb-sfxstyle") || "hextech" };
   const DATA = __SFXDATA__; // { pack: { file: dataURL } }
   // game event -> recorded files (one picked at random), relative gain, playback rate
-  const REC = { click: [["click"], 0.35], select: [["select"], 0.5], card: [["card", "card-2"], 0.8], botcard: [["botcard"], 0.7], spell: [["spell"], 0.75],
+  const REC = { click: [["click"], 0.35], select: [["select"], 0.5], card: [["card", "card-2", "card-3"], 0.8], botcard: [["botcard"], 0.7], spell: [["spell"], 0.75],
     gear: [["gear"], 0.7], draw: [["draw"], 0.55], move: [["move"], 0.6], hit: [["hit", "hit-2"], 0.7], death: [["death"], 0.75], clash: [["clash"], 0.8],
     score: [["score"], 0.85], scoreBot: [["point"], 0.8], turnMe: [["turn"], 0.7], turnBot: [["turn"], 0.55, 0.82], rune: [["rune"], 0.45], buff: [["buff"], 0.65],
     stun: [["stun"], 0.7], win: [["win"], 0.9], lose: [["lose"], 0.9], error: [["error"], 0.6] };

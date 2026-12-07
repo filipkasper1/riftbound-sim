@@ -38,7 +38,7 @@ for pack, spec in PACKS.items():
     os.makedirs(f"{ROOT}/data/sfx_raw/{pack}", exist_ok=True); os.makedirs(f"{ROOT}/data/sfx/{pack}", exist_ok=True)
     for name, (dur, prompt) in spec["sounds"].items():
         if only and name not in only: continue
-        for v in range(VARIANTS.get(name, 1)):
+        for v in range(1 if f"{name}-2" in spec["sounds"] or "-" in name else VARIANTS.get(name, 1)):
             stem = name if v == 0 else f"{name}-{v + 1}"
             jobs.append((pack, f"{ROOT}/data/sfx_raw/{pack}/{stem}.mp3", dur, prompt))
 with ThreadPoolExecutor(4) as ex: list(ex.map(gen, jobs))

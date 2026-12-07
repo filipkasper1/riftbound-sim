@@ -253,5 +253,102 @@
     "Soft warm wooden chime with a quiet crackle of a fireplace, your turn, soft, gentle, warm and cozy, quiet, rounded, muffled, intimate close-up foley, no harsh highs, no metal, no music, no voice"
    ]
   }
+ },
+ "table": {
+  "label": "Tabletop (real cards)",
+  "sounds": {
+   "card": [
+    0.5,
+    "A plastic-sleeved trading card flicked down onto a soft neoprene playmat, crisp quick plastic snap with a soft pat, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "card-2": [
+    0.5,
+    "A sleeved trading card slid forward and set down on a rubber playmat, short smooth plastic swish ending in a gentle tap, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "card-3": [
+    0.5,
+    "A sleeved trading card tossed lightly onto a wooden table, light crisp plastic slap, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "botcard": [
+    0.5,
+    "A sleeved trading card placed firmly on a playmat across the table, slower and softer muted pat, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "draw": [
+    0.5,
+    "One sleeved card drawn off the top of a deck, quick smooth plastic slide and a light flick, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "select": [
+    0.5,
+    "A sleeved card lifted slightly off the table between fingers, tiny plastic flex and soft click, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "click": [
+    0.5,
+    "Fingernail tapping a plastic card sleeve once, tiny crisp tick, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "move": [
+    0.6,
+    "A few sleeved cards slid together across a neoprene playmat, soft smooth swish, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "hit": [
+    0.5,
+    "Small plastic counter token tapped firmly onto a card lying on a playmat, short muted knock, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "hit-2": [
+    0.5,
+    "Plastic six-sided die set down hard on a playmat, short muted thock, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "death": [
+    0.6,
+    "A sleeved card picked up and dropped onto a discard pile, soft plastic slap, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "clash": [
+    0.8,
+    "Two dice rolled briefly on a neoprene playmat, a quick soft rattle and two thocks, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "score": [
+    0.6,
+    "Small glass counter bead dropped into a ceramic dish, bright gentle clink, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "point": [
+    0.6,
+    "Small glass bead set down on a wooden table, soft low click, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "rune": [
+    0.5,
+    "A sleeved card turned sideways on a playmat, short smooth rotating swish, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "buff": [
+    0.5,
+    "A small plastic counter placed on top of a card, soft tap and tiny click, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "stun": [
+    0.5,
+    "A sleeved card quickly turned ninety degrees on a playmat, quick slide, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "spell": [
+    0.8,
+    "A sleeved card flicked onto a playmat followed by a quick fan of a few cards, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "gear": [
+    0.5,
+    "A small metal coin set gently on a playmat, soft dull clink, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "error": [
+    0.5,
+    "Soft double tap of fingertips on a rubber playmat, muffled, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ],
+   "win": [
+    2.0,
+    "A deck of sleeved cards riffle shuffled and bridged, satisfying smooth cascade, close-up dry foley, no music"
+   ],
+   "lose": [
+    2.0,
+    "Sleeved cards gathered from a table and squared into a deck with a few soft taps, close-up dry foley, no music"
+   ],
+   "turn": [
+    0.5,
+    "A single sleeved card flipped face up on a playmat, quick crisp flip, close-up dry foley recording, single short sound, no reverb, no music, no voice"
+   ]
+  }
  }
 }
