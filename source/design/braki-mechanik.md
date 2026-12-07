@@ -13,7 +13,7 @@ Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **353 z 956**. Przed 
 | Legion | 813 | Efekt po „—” działa tylko wtedy, gdy w tej turze zagrałeś już inną kartę. |
 | Repeat | 820 | Przy zagraniu pyta, czy dopłacić. Po dopłacie efekt czaru działa drugi raz. Bot dopłaca, gdy go stać. |
 | Flow | 829 | Czar zagrywasz z cmentarza za koszt Flow, a potem idzie na wygnanie. Przycisk „Odrzucone” w HUD otwiera cmentarz. |
-| Predict / Vision | 436 | Patrzysz na wierzch talii i odkładasz karty na spód. UPROSZCZENIE: wybór robi silnik i odkłada karty, których nie zagrasz wkrótce. |
+| Predict / Vision | 436 | Patrzysz na wierzch talii i sam wybierasz karty na spód. |
 | Ambush | 822 | W starciu jednostkę można zagrać jako Reaction na pole, na którym masz jednostki. Od razu bierze udział w walce. |
 | Quick-Draw | 819 | Ekwipunek z Reaction. Przy zagraniu zakłada się na wskazaną jednostkę bez kosztu Equip. |
 | Weaponmaster | 821 | Przy zagraniu wybierasz ekwipunek z bazy i płacisz jego Equip pomniejszone o 1 Moc. |
@@ -40,12 +40,12 @@ Wcześniej obsługiwane: Accelerate, Action/Reaction, Assault, Shield, Tank, Gan
 ## Pakiet 3 (zrobione)
 
 - **Deploy** (830): ekwipunek zagrywasz na wybrane pole bitwy i tam zostaje. Działają jego aury „Friendly units here have…”, efekty przy zagraniu (cel na tym polu) oraz „when you conquer/hold here”. Ginie, gdy przeciwnik utrzyma pole.
-- **Ruch do bazy**: „Move an enemy unit” wysyła ją do jej bazy. UPROSZCZENIE: nie można wybrać innego celu ruchu. Działa też „Move up to N friendly units to base” i „Move a unit from a battlefield to its base”.
+- **Ruch do bazy**: „Move an enemy unit”: wybierasz bazę albo pole bitwy. Działa też „Move up to N friendly units to base” i „Move a unit from a battlefield to its base”.
 
 ## Pakiet 4 (zrobione)
 
 - **„Choose one —”**: tryb wybierasz przy zagraniu, a cele zależą od trybu. Bot wybiera najlepszy.
-- **„Move a friendly unit (and ready it)”**: wybierasz jednostkę i pole. Ruch z efektu nie wyczerpuje jednostki. Wejście na pole wroga zaczyna walkę, a na puste pole przejmuje je. UPROSZCZENIE: w tej walce nie ma odpowiedzi w starciu, a w samym starciu ten efekt nie działa.
+- **„Move a friendly unit (and ready it)”**: wybierasz jednostkę i pole. Ruch z efektu nie wyczerpuje jednostki. Wejście na pole wroga zaczyna walkę, a na puste pole przejmuje je. Walka ma zwykłe starcie z odpowiedziami. Ruch w trakcie starcia odkłada walkę do jego końca (pole jest wtedy sporne).
 - **„You may pay X to Y” oraz „You may pay X. If you do, Y”** w trakcie efektu, a także „As you play me, you may pay X as an additional cost. If you do, Y”. Człowiek dostaje okienko z pytaniem, a bot płaci, gdy efekt się opłaca.
 
 ## Pakiet 5 (zrobione)
@@ -55,6 +55,15 @@ Wcześniej obsługiwane: Accelerate, Action/Reaction, Assault, Shield, Tank, Gan
   - N jednostek w bazie, N ekwipunku, najwyżej N kart w ręce, N run;
   - „a (friendly/enemy) unit died this turn”, „it's (not) your turn”;
   - „I'm buffed”, „I'm at a battlefield”, „there's a stunned enemy unit”, „you control a facedown card”, „an enemy unit is alone”.
+
+## Pakiet 6 (zrobione): bez uproszczeń
+
+Silnik jest teraz asynchroniczny i może w trakcie efektu zatrzymać się i zapytać gracza. Usunięte uproszczenia:
+- Predict/Vision: sam wybierasz karty na spód.
+- „Move an enemy unit”: wybór miejsca, w tym pola bitwy (wtedy walka).
+- Walka po ruchu z efektu ma zwykłe starcie. Ruch w trakcie starcia czeka z walką do końca starcia.
+- Cele efektów wyzwalanych, efektów „here” i „up to N” wybierasz sam. Wcześniej wybierał je silnik.
+- Pytania o dopłatę są w arkuszu gry, a nie w okienku przeglądarki.
 
 ## Braki (kolejne pakiety)
 

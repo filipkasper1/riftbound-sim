@@ -115,14 +115,46 @@ function rerollPlay() {
   $("startGame").disabled = false;
 }
 
+const EFF_PL = { draw: "dobierz", grant: "premia do Might / słowo kluczowe", pump: "+Might", xp: "XP", token: "żeton", ready_unit: "przygotuj jednostkę", ready_self: "przygotuj", damage: "obrażenia", damage_multi: "obrażenia", kill: "zabij", stun: "ogłusz", debuff: "-Might", bounce: "na rękę", recall: "do bazy", move_friend: "przesuń", move_enemy: "przesuń wroga", point: "1 punkt", buff: "buff", channel: "runa", kill_gear: "zniszcz ekwipunek" };
 const humanUi = {
   mulligan() { ui.mode = "mulligan"; ui.mullPick = new Set(); render(); return new Promise((res) => (ui.mullRes = res)); },
   main() { ui.mode = "main"; ui.sel.clear(); render(); return new Promise((res, rej) => { ui.turnRes = res; ui.turnRej = rej; }); },
   // "You may pay X (to / if you do) Y" while an ability resolves. The engine needs the answer at once.
   mayPay(g, p, cost, effs, source) {
-    const PL = { draw: "dobierz", grant: "premia do Might / słowo kluczowe", pump: "+Might", xp: "XP", token: "żeton", ready_unit: "przygotuj jednostkę", ready_self: "przygotuj", damage: "obrażenia", point: "1 punkt", buff: "buff", channel: "runa", kill_gear: "zniszcz ekwipunek" };
-    const what = effs.map((e) => PL[e.kind] || e.kind).join(", ");
-    return window.confirm(`${source ? source.card.name + ": z" : "Z"}apłacić ${costTxt(cost)}? (efekt: ${what})`);
+    const what = effs.map((e) => EFF_PL[e.kind] || e.kind).join(", ");
+    return askYesNo(`${source ? esc(source.card.name) + ": d" : "D"}opłata`, `Zapłacić ${costTxt(cost)}? Efekt: ${esc(what)}.`, "Tak, zapłać", "Nie", true);
+  },
+  // Where a unit moved by an effect goes. enemy: its base or a battlefield; friendly: a battlefield.
+  async moveDest(g, p, u, enemy) {
+    const opts = [...(enemy && u.loc !== RB.BASE ? [RB.BASE] : []), ...g.battlefields.filter((b) => b.idx !== u.loc).map((b) => b.idx)];
+    if (!opts.length) return null;
+    const lab = (l) => l === RB.BASE ? "Do bazy" : `${esc(g.battlefields[l].card.name)}${g.battlefields[l].controller === ME ? " (Twoje)" : g.battlefields[l].controller === BOTI ? " (bota)" : ""}`;
+    const i = await pickOption(`Dokąd przesunąć ${esc(u.card.name)}${enemy ? " (wroga)" : ""}?`, opts.map(lab), true);
+    return i == null ? null : opts[i];
+  },
+  // Predict (rule 436): choose which of the top cards go to the bottom.
+  predict(g, p, cards) {
+    return new Promise((res) => {
+      const sel = new Set();
+      const draw = () => {
+        openSheet(`<h3>Predict ${cards.length}</h3><p class="note">Wierzch talii (pierwsza = na górze). Dotknij kart, które chcesz odłożyć na spód.</p><div class="mull">${cards.map((c, i) => `<button class="mcard ${sel.has(i) ? "picked" : ""}" data-pr="${i}">${cardFrame(c, 'tabindex="-1"')}${sel.has(i) ? '<span class="tag">na spód</span>' : ""}</button>`).join("")}</div><div class="btns"><button class="primary" id="prOk">Gotowe</button></div>`, true);
+        $("sheet").querySelectorAll("[data-pr]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const i = +b.dataset.pr; if (sel.has(i)) sel.delete(i); else sel.add(i); draw(); }));
+        $("prOk").onclick = () => { closeSheet(); res([...sel]); };
+      };
+      draw();
+    });
+  },
+  async pickMode(g, p, card) {
+    const i = await pickOption(`Wybierz tryb: ${esc(card.name)}`, RB.profile(card).modes.map((m) => esc(m.label)), true);
+    return i == null ? 0 : i;
+  },
+  // A unit chosen by an effect that is resolving (a trigger, "here", "up to N").
+  pickUnit(g, p, cands, e, source, optional) {
+    return new Promise((res) => {
+      openSheet(`<h3>${source ? esc(source.card.name) + ": w" : "W"}skaż jednostkę</h3><p class="note">Efekt: ${esc(EFF_PL[e.kind] || e.kind)}${e.amount ? " " + e.amount : ""}.</p><div class="mull">${cands.map((u, i) => `<button class="mcard" data-pu="${i}">${cardFrame(u.card, 'tabindex="-1"')}<span class="tag">${u.owner === ME ? "Twoja" : "bota"} · ${esc(locName(u.loc))} · ${u.might}</span></button>`).join("")}</div><div class="btns">${optional ? '<button id="puNo">Wystarczy</button>' : ""}</div>`, true);
+      $("sheet").querySelectorAll("[data-pu]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); closeSheet(); res(cands[+b.dataset.pu]); }));
+      if (optional) $("puNo").onclick = () => { closeSheet(); res(null); };
+    });
   },
   showdown(g, p, loc) {
     if (!g.canRespond(p)) return Promise.resolve(null); // nothing castable: pass automatically
@@ -190,17 +222,17 @@ async function beginPlay(card, accel, loc = RB.BASE, extra = {}) {
   finishPlay(card, null, accel, inSd, loc, extra);
 }
 // Pick one of several labelled options in a sheet. Resolves the index or null.
-function pickOption(title, labels) {
+function pickOption(title, labels, lock = false) {
   return new Promise((res) => {
-    openSheet(`<h3>${title}</h3><div class="btns" style="flex-direction:column;align-items:stretch">${labels.map((l, i) => `<button class="${i ? "" : "primary"}" data-opt="${i}">${l}</button>`).join("")}<button id="optNo">Anuluj</button></div>`);
+    openSheet(`<h3>${title}</h3><div class="btns" style="flex-direction:column;align-items:stretch">${labels.map((l, i) => `<button class="${i ? "" : "primary"}" data-opt="${i}">${l}</button>`).join("")}${lock ? "" : '<button id="optNo">Anuluj</button>'}</div>`, lock);
     $("sheet").querySelectorAll("[data-opt]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); closeSheet(); res(+b.dataset.opt); }));
-    $("optNo").onclick = () => { closeSheet(); res(null); };
+    if (!lock) $("optNo").onclick = () => { closeSheet(); res(null); };
   });
 }
 // Yes / no question in a sheet. Resolves true / false.
-function askYesNo(title, text, yes = "Tak", no = "Nie") {
+function askYesNo(title, text, yes = "Tak", no = "Nie", lock = false) {
   return new Promise((res) => {
-    openSheet(`<h3>${title}</h3><p class="note">${text}</p><div class="btns"><button class="primary" id="ynYes">${yes}</button><button id="ynNo">${no}</button></div>`);
+    openSheet(`<h3>${title}</h3><p class="note">${text}</p><div class="btns"><button class="primary" id="ynYes">${yes}</button><button id="ynNo">${no}</button></div>`, lock);
     $("ynYes").onclick = () => { closeSheet(); res(true); };
     $("ynNo").onclick = () => { closeSheet(); res(false); };
   });
@@ -598,9 +630,10 @@ function renderBar(myMain, okSet) {
 function note(t) { if (G) { G.lines.push({ turn: G.turn, p: -1, msg: t, kind: "" }); render(); } }
 
 // ------------------------------------------------------------------ sheets
-function openSheet(html) { $("sheet").innerHTML = html; $("sheetBg").hidden = false; }
-function closeSheet() { $("sheetBg").hidden = true; $("sheet")._card = null; delete $("sheetBg").dataset.viewing; }
-$("sheetBg").addEventListener("click", (e) => { if (e.target === $("sheetBg") && ui.mode !== "mulligan" && G?.phase !== "over") closeSheet(); });
+// lock: a question the game is waiting for; it can't be dismissed by tapping outside.
+function openSheet(html, lock = false) { $("sheet").innerHTML = html; $("sheetBg").hidden = false; if (lock) $("sheetBg").dataset.lock = "1"; else delete $("sheetBg").dataset.lock; }
+function closeSheet() { $("sheetBg").hidden = true; $("sheet")._card = null; delete $("sheetBg").dataset.viewing; delete $("sheetBg").dataset.lock; }
+$("sheetBg").addEventListener("click", (e) => { if (e.target === $("sheetBg") && !$("sheetBg").dataset.lock && ui.mode !== "mulligan" && G?.phase !== "over") closeSheet(); });
 
 function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}) {
   const t = prettyText(card), prof = RB.profile(card);

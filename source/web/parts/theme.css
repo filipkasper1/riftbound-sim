@@ -364,3 +364,8 @@ h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btn
 /* Deploy gear standing on a battlefield */
 .dgear { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line, #556); background: rgba(10,14,24,.75); color: inherit; cursor: pointer; }
 .dgear.mine { border-color: var(--p1, #4aa3ff); }
+
+/* Choices asked while an effect resolves (Predict, pick a unit) */
+.mcard { position: relative; }
+.mcard.picked .cf { opacity: .5; transform: translateY(6px); }
+.mcard .tag { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); white-space: nowrap; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(8,12,20,.85); color: #fff; z-index: 7; }
