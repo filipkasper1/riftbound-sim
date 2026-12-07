@@ -107,20 +107,21 @@ const tdeckFor = (legendName) => TDECKS.find((t) => t.legend === legendName) || 
 function buildDeckList() {
   decks = [];
   JSON.parse(store.get("rb-decks") || "[]").forEach((d) => decks.push({ id: "u:" + d.name, label: d.name + " (twoja)", json: d }));
-  const legends = RB.legendsWithChampions(pool);
+  // Only legends with a Radiance tournament list are offered (user's choice, 2026-12-07);
+  // a custom pool without any of them falls back to all legends.
+  const allLegends = RB.legendsWithChampions(pool);
+  const legends = allLegends.filter((l) => tdeckFor(l.name)).length ? allLegends.filter((l) => tdeckFor(l.name)) : allLegends;
   const short = (n) => n.replace(/ - Starter$/, " (starter)");
-  decks.push({ id: "r:*", label: "Losowa legenda", legend: null, base: true });
+  decks.push({ id: "r:*", label: "Losowa talia turniejowa", legend: null, base: true });
   for (const l of legends) {
     const td = tdeckFor(l.name);
-    decks.push({ id: "r:" + l.name, label: short(l.name) + (td ? ` · ${placePL(td.place)}, ${td.event}` : " · losowe karty"), legend: l, base: true, td });
+    decks.push({ id: "r:" + l.name, label: short(l.name) + (td ? ` · ${placePL(td.place)}, ${td.event}` : ""), legend: l, base: true, td });
   }
-  for (const l of legends) decks.push({ id: "x:" + l.name, label: short(l.name), legend: l });
   const opt = (d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`;
   const uOpts = decks.filter((d) => d.json).map(opt).join("");
   const bOpts = decks.filter((d) => d.base).map(opt).join("");
-  const xOpts = decks.filter((d) => d.id.startsWith("x:")).map(opt).join("");
   const grouped = (uOpts ? `<optgroup label="Moje talie">${uOpts}</optgroup>` : "")
-    + `<optgroup label="Talie bazowe (z turniejów)">${bOpts}</optgroup><optgroup label="Losowe karty z legendą">${xOpts}</optgroup>`;
+    + `<optgroup label="Talie turniejowe (Radiance)">${bOpts}</optgroup>`;
   for (const sel of ["deckA", "deckB", "myDeck", "botDeck"]) {
     const el = $(sel), prev = el.value || store.get("rb-sel-" + sel);
     el.innerHTML = grouped;
@@ -143,7 +144,7 @@ function makeDeck(id, rng) {
   const d = decks.find((x) => x.id === id) || decks.find((x) => x.id === "r:*");
   if (d.json) return RB.deckFromJson(d.json, pool);
   let legend = d.legend, td = d.td;
-  if (d.id === "r:*") { legend = rng.choice(RB.legendsWithChampions(pool)); td = tdeckFor(legend.name); }
+  if (d.id === "r:*") { legend = rng.choice(decks.filter((x) => x.base && x.legend).map((x) => x.legend)); td = tdeckFor(legend.name); }
   if (d.base && td) { try { return tournamentDeck(td); } catch (e) { /* card missing from a custom pool: fall back */ } }
   return RB.randomDeck(pool, rng, legend || undefined);
 }
