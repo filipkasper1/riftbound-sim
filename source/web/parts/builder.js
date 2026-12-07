@@ -31,10 +31,10 @@ function bChampions(leg) {
   return allCards().filter((c) => c.isChampion && c.champTag === leg.champTag && c.domains.every((d) => leg.domains.includes(d)) && !c.banned);
 }
 function bToJson(b) {
-  return { name: b.name, legend: b.legend, champion: b.champion, main: { ...b.main }, runes: { ...b.runes }, battlefields: [...b.battlefields] };
+  return { name: b.name, legend: b.legend, champion: b.champion, main: { ...b.main }, runes: { ...b.runes }, battlefields: [...b.battlefields], ...(b.main["Neeko - Blending In"] && b.neeko ? { neeko: [...b.neeko] } : {}) };
 }
 function bFromJson(d) {
-  return { name: d.name || "Talia", legend: d.legend, champion: d.champion, main: { ...(d.main || {}) }, runes: { ...(d.runes || {}) }, battlefields: [...(d.battlefields || [])], saved: d.name || null };
+  return { name: d.name || "Talia", legend: d.legend, champion: d.champion, main: { ...(d.main || {}) }, runes: { ...(d.runes || {}) }, battlefields: [...(d.battlefields || [])], neeko: Array.isArray(d.neeko) ? [...d.neeko] : null, saved: d.name || null };
 }
 function bCount(b, c) {
   // copies of this card by base name, the chosen champion included
@@ -90,6 +90,11 @@ function bRender(full) {
     $("bBfRow").innerHTML = [0, 1, 2].map((i) => `<label style="flex:1 1 160px">Pole bitwy ${i + 1}<select data-bf="${i}">${bfs.map((c) => `<option ${c.name === B.battlefields[i] ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>`).join("");
     bPage = 1;
   }
+  // Neeko - Blending In: 3 more legends chosen at deck building
+  { const row = $("bNeekoRow"), has = !!B.main["Neeko - Blending In"]; row.hidden = !has;
+    if (has) { const legs = RB.legendsWithChampions(pool).filter((l) => l.name !== B.legend).map((l) => l.name);
+      B.neeko = (B.neeko || []).filter((n) => legs.includes(n)); for (const n of legs) if (B.neeko.length < 3 && !B.neeko.includes(n)) B.neeko.push(n);
+      row.innerHTML = [0, 1, 2].map((i) => `<label style="flex:1 1 160px">Neeko: legenda ${i + 1}<select data-neeko="${i}">${legs.map((n) => `<option ${n === B.neeko[i] ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`).join(""); } }
   // runes
   const rk = Object.keys(B.runes);
   $("bRuneRow").innerHTML = rk.length === 2
@@ -199,3 +204,5 @@ function bImportHash() {
   if (!m) return false;
   try { B = bFromJson(bDecode(m[1])); B.saved = null; history.replaceState(null, "", location.pathname + location.search); return true; } catch { return false; }
 }
+
+$("bNeekoRow").addEventListener("change", (e) => { const i = e.target.dataset.neeko; if (i === undefined) return; const v = e.target.value; const j = (B.neeko || []).indexOf(v); if (j >= 0 && j !== +i) B.neeko[j] = B.neeko[+i]; B.neeko[+i] = v; bRender(false); });

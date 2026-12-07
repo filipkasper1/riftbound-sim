@@ -337,7 +337,7 @@ function abilityWhy(a) {
   if (!(ui.mode === "main" && G.active === ME) && ui.mode !== "showdown") return "nie teraz";
   if (ui.mode === "showdown" && ab.timing === "normal") return "w starciu tylko zdolności z Action/Reaction";
   if (ui.mode === "showdown" && sdT() === "reaction" && ab.timing !== "reaction") return "w odpowiedzi tylko zdolności z Reaction";
-  if (ab.exhaust && (a.kind === "unit" ? a.unit.exhausted : a.kind === "gear" ? G.readyGear(me, a.card) <= 0 : me.legendExh)) return "już wyczerpane";
+  if (ab.exhaust && (a.kind === "unit" ? a.unit.exhausted : a.kind === "gear" ? G.readyGear(me, a.card) <= 0 : a.kind === "xlegend" ? (me.xLegExh || new Set()).has(a.card) : me.legendExh)) return "już wyczerpane";
   if (ab.xp > me.xp) return `potrzeba ${ab.xp} XP`;
   if (!G.canPay(me, G.abilityCost(a))) return "za mało run";
   return "brak celu";
@@ -695,12 +695,13 @@ function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}
     info = `${unit.owner === ME ? "Twoja" : "Bota"} jednostka w: ${esc(locName(unit.loc))} · Might teraz ${unit.might}${unit.damage ? ` · obrażenia ${unit.damage}` : ""}${unit.exhausted ? " · wyczerpana" : " · gotowa"}${unit.buffed ? " · wzmocniona (buff)" : ""}${unit.empowered ? " · Empowered" : ""}${unit.stunned ? " · ogłuszona" : ""}`;
     const st = empowerState(unit);
     if (st) actions += st.ok ? `<button class="primary" data-empower="${unit.uid}">Empower · ${empCostHtml(unit)}</button>` : "";
-    if (unit.owner === ME) for (const a of G.abilitiesOf(G.players[ME]).filter((a) => a.unit === unit)) if (abilityOk(a)) actions += `<button data-ability="${a.key}">Użyj zdolności</button>`;
+    if (unit.owner === ME) for (const a of G.abilitiesOf(G.players[ME]).filter((a) => a.unit === unit || (a.kind === "xlegend" && a.card === unit.neekoLeg))) if (abilityOk(a)) actions += `<button data-ability="${a.key}">${a.kind === "xlegend" ? "Zdolność " + esc(a.card.name) : esc(String(a.ab.text || "Użyj zdolności").slice(0, 60))}</button>`;
+    if (unit.neekoLeg) info += ` · legenda Neeko: ${esc(unit.neekoLeg.name)}`;
     if (st && !st.ok && unit.owner === ME) info += ` · Empower: ${st.why}`;
   }
   if (mineKind && G) for (const a of G.abilitiesOf(G.players[ME]).filter((a) => a.kind === mineKind && a.card === card)) {
     const ok = abilityOk(a);
-    if (ok) actions += `<button class="primary" data-ability="${a.key}">Użyj zdolności</button>`;
+    if (ok) actions += `<button class="primary" data-ability="${a.key}">${esc(String(a.ab.text || "Użyj zdolności").slice(0, 70))}</button>`;
     else info += `${info ? " · " : ""}Zdolność: ${abilityWhy(a)}`;
   }
   openSheet(`<div class="bigcard">${card.type === "Battlefield" ? bfCardHtml(card, 'style="width:min(420px,92vw)"') : cardFrame(card, 'tabindex="-1"', "big")}</div>
@@ -767,7 +768,7 @@ document.addEventListener("click", (e) => {
   }
   if (d.hide !== undefined) { const c = $("sheet")._card; closeSheet(); if (c) act(() => G.hide(G.players[ME], c, +d.hide)); return; }
   if (d.hidden !== undefined) { hiddenSheet(+d.hidden); return; }
-  if (d.dgear !== undefined) { const [bi, i] = d.dgear.split(":").map(Number); const dg = G.battlefields[bi].gear[i]; if (dg) cardSheet(dg.card); return; }
+  if (d.dgear !== undefined) { const [bi, i] = d.dgear.split(":").map(Number); const dg = G.battlefields[bi].gear[i]; if (dg) cardSheet(dg.card, { mineKind: dg.owner === ME ? "gear" : null }); return; }
   if (d.playhidden !== undefined) { closeSheet(); playFromHidden(+d.playhidden); return; }
   if (d.ability !== undefined) { closeSheet(); useAbility(d.ability); return; }
   if (d.empower !== undefined) { const u = unitById(d.empower); closeSheet(); if (u) act(() => G.empower(G.players[ME], u)); return; }
