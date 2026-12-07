@@ -437,3 +437,12 @@ html { -webkit-tap-highlight-color: transparent; }
 .rothint .rotic { font-size: 1.4rem; }
 .rothint .rotb { display: flex; flex-direction: column; gap: 6px; margin-left: auto; }
 .rothint .rotb button { padding: 6px 10px; font-size: .78rem; white-space: nowrap; }
+/* iPhone notch / Dynamic Island / home indicator: the table background runs to the screen edges (viewport-fit=cover),
+   but the HUD, cards and buttons stay inside the safe area on both landscape sides. .wrap is zoomed by --uiz, so the
+   insets are divided by it to stay the same physical size. */
+body.ingame .wrap { padding-left: max(10px, calc(env(safe-area-inset-left, 0px) / var(--uiz, 1)));
+  padding-right: max(10px, calc(env(safe-area-inset-right, 0px) / var(--uiz, 1)));
+  padding-top: max(8px, calc(env(safe-area-inset-top, 0px) / var(--uiz, 1))); }
+body.ingame .actionbar .in { padding-left: 6px; padding-right: 6px; }
+.rothint { top: max(8px, env(safe-area-inset-top, 0px)); left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); }
+.sheet-bg { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
