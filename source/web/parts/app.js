@@ -31,7 +31,7 @@ const UIZ = () => (document.body.classList.contains("ingame") ? uiz : 1);
 function applyUiScale() {
   const s = store.get("rb-uiscale") || "auto", w = innerWidth, h = innerHeight;
   let z = 1;
-  if (s === "auto") { if (w >= 1100 && h >= 600) z = Math.max(1, Math.min(2.8, w / DESIGN.w, h / DESIGN.h)); }
+  if (s === "auto") { if (w >= 1100 && h >= 600) z = Math.max(1, Math.min(2.8, w / DESIGN.w, h / DESIGN.h)); else if (phoneLand()) z = Math.max(0.5, Math.min(1, w / DESIGN.w)); }
   else z = +s || 1;
   uiz = Math.round(z * 100) / 100;
   document.documentElement.style.setProperty("--uiz", uiz);
@@ -39,13 +39,24 @@ function applyUiScale() {
 }
 // "auto": shrink the zoom until the whole table plus the bottom bar fits in the window, so the bar never covers the
 // hand or the HUD. Grows back only with a margin, so the table doesn't jump each time a card enters or leaves.
+// A phone turned sideways: lay the page out at desktop width (the browser scales it down), then fitUi fits the height,
+// so the whole table is on one screen with the desktop layout. Decided from the screen size so it doesn't loop on resize.
+const phoneLand = () => Math.min(window.screen.width, window.screen.height) < 600 && matchMedia("(orientation: landscape)").matches;
+function setViewport() {
+  const m = document.querySelector('meta[name="viewport"]'); if (!m) return;
+  const want = phoneLand() ? "width=1280, viewport-fit=cover" : "width=device-width, initial-scale=1, viewport-fit=cover";
+  if (m.getAttribute("content") !== want) m.setAttribute("content", want);
+}
+setViewport(); addEventListener("orientationchange", () => setTimeout(() => { setViewport(); applyUiScale(); }, 150));
+matchMedia("(orientation: landscape)").addEventListener?.("change", () => { setViewport(); setTimeout(applyUiScale, 150); });
 function fitUi() {
   if ((store.get("rb-uiscale") || "auto") !== "auto" || !document.body.classList.contains("ingame")) return;
   const w = innerWidth, h = innerHeight, wrap = document.querySelector(".wrap"), bar = $("actionbar");
-  if (!wrap || !bar || w < 1100 || h < 600) return;
+  const land = phoneLand(); document.body.classList.toggle("land", land);
+  if (!wrap || !bar || (!land && (w < 1100 || h < 600))) return;
   const r = wrap.getBoundingClientRect(), natural = (r.height + Math.max(0, r.top + scrollY)) / uiz; // .wrap already reserves room for the bar (padding-bottom)
   if (!natural) return;
-  const want = Math.max(0.7, Math.min(2.8, w / DESIGN.w, (h - 4) / natural));
+  const want = Math.max(land ? 0.5 : 0.7, Math.min(land ? 1 : 2.8, w / DESIGN.w, (h - 4) / natural));
   if (want < uiz - 0.005 || want > uiz + 0.06) { uiz = Math.floor(want * 100) / 100; document.documentElement.style.setProperty("--uiz", uiz); document.body.style.setProperty("--abh", bar.offsetHeight + "px"); }
 }
 const FS = {
@@ -55,7 +66,8 @@ const FS = {
     const d = document, el = d.documentElement;
     try {
       if (FS.is()) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
-      else { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: "hide" }); if (r && r.catch) r.catch(() => {}); }
+      else { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: "hide" }); const lock = () => { try { const o = window.screen.orientation; if (o && o.lock && matchMedia("(pointer: coarse)").matches) o.lock("landscape").catch(() => {}); } catch {} };
+        if (r && r.then) r.then(lock, () => {}); else lock(); } // phones: turn to landscape once in full screen (Android)
     } catch {}
   },
 };
@@ -78,7 +90,7 @@ function go(to) {
   $("topbar").hidden = to === "menu" || to === "game";
   $("screenTitle").textContent = TITLES[to] || "";
   $("actionbar").hidden = to !== "game" || !G;
-  document.body.classList.toggle("ingame", to === "game");
+  document.body.classList.toggle("ingame", to === "game"); setTimeout(rotHint, 0);
   if (to !== "game") { closeSheet(); $("fxlayer").innerHTML = ""; }
   if (to === "menu") renderMenu();
   if (to === "setup") rerollPlay();
@@ -305,3 +317,19 @@ async function replay() {
   $("log").hidden = false;
 }
 
+
+// Phone held upright during a game: suggest landscape + full screen (iPhone Safari has no page full screen: Add to Home Screen).
+const IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const STANDALONE = matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || navigator.standalone === true;
+function rotHint() {
+  const el = document.getElementById("rotHint"); if (!el) return;
+  const show = document.body.classList.contains("ingame") && innerWidth < innerHeight && innerWidth < 600 && store.get("rb-rothint") !== "0";
+  el.hidden = !show;
+  const fs = document.getElementById("rotFs"); if (fs) fs.hidden = !FS.ok() || FS.is();
+  const ios = document.getElementById("rotIos"); if (ios) ios.hidden = !(IOS && !STANDALONE);
+}
+addEventListener("resize", rotHint); addEventListener("orientationchange", () => setTimeout(rotHint, 200));
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#rotFs")) FS.toggle();
+  if (e.target.closest("#rotX")) { store.set("rb-rothint", "0"); rotHint(); }
+});

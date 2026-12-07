@@ -35,7 +35,7 @@ doc = f"""<!doctype html>
 (site / ".nojekyll").write_text("")
 (site / "manifest.webmanifest").write_text(json.dumps({
     "name": "Riftbound Simulator", "short_name": "Riftbound", "description": "Fan-made Riftbound card game simulator",
-    "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any",
+    "start_url": "./", "scope": "./", "display": "fullscreen", "orientation": "landscape",
     "background_color": "#14161f", "theme_color": "#14161f", "lang": "en",
     "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
               {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
