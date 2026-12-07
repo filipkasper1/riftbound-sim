@@ -382,7 +382,7 @@ function abilityItems(filter) {
   const me = G.players[ME];
   return G.abilitiesOf(me).filter(filter).map((a) => {
     const ok = abilityOk(a);
-    return { label: `Use: ${esc(a.ab.text.replace(/\[(Action|Reaction)\]\[>\]\s*/g, ""))}`, disabled: !ok, sub: ok ? (a.ab.timing !== "normal" ? a.ab.timing : "") : abilityWhy(a), fn: () => useAbility(a.key) };
+    return { label: `Use: ${prettyText({ text: a.ab.text.replace(/\[(Action|Reaction)\]\[>\]\s*/g, "") })}`, disabled: !ok, sub: ok ? (a.ab.timing !== "normal" ? a.ab.timing : "") : abilityWhy(a), fn: () => useAbility(a.key) };
   });
 }
 function useAbility(key) {

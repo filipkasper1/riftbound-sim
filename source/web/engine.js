@@ -1278,7 +1278,7 @@ const RB = (() => {
       const u = this.spawn(p.idx, makeCard({ name: nm, type: "Unit", might, supertype: "Token", tags: name ? [nm] : [] }), loc, !(ready || this.unitsOf(p.idx).some((s) => s.prof.tokensReady)));
       if (kw) u.tokenKw = kw;
       for (const s of this.unitsOf(p.idx)) if (s.prof.onToken && s !== u) s.prof.onToken(this, s, u);
-      if (nm === "Sand Soldier" && this.legendsOf(p).some((L) => profile(L).sandWM)) this.weaponmaster(p, u); // Azir - Emperor of the Sands
+      if (nm === "Sand Soldier" && this.legendsOf(p).some((L) => profile(L).sandWM)) { if (p.agent.human) (this._wmQ ||= []).push([p, u]); else this.weaponmaster(p, u); } // Azir - Emperor of the Sands
       const z = !this._zil && this.unitsOf(p.idx).find((s) => s.prof.zilean && s.loc !== BASE && s._zT !== this.turn);
       if (z) { z._zT = this.turn; this._zil = true; try { const c2 = this.token(p, might, name, loc, ready, kw); c2.temporary = u.temporary; this.log(`Zilean: extra copy of ${nm}`, "play", { p: p.idx }); } finally { this._zil = false; } } // "When you play a token unit"
       return u;
@@ -1693,6 +1693,8 @@ const RB = (() => {
     async discarded(p, c) { p.discT = this.turn; const f = profile(c).onDiscard; if (f) await f(this, p, c); }
     async afterDiscard(p) { for (const u of this.unitsOf(p.idx)) if (u.prof.onAnyDiscard) await u.prof.onAnyDiscard(this, u); } // "When you discard one or more cards"
     async cleanup() {
+      for (const [q, u] of (this._wmQ || []).splice(0)) if (this.units.includes(u)) { const o = this.weaponOptions(q); if (!o.length) continue; // Weaponmaster on a person's Sand Soldier: they choose
+        const [c] = await this.pickCards(q, o, { min: 0, max: 1, title: `Weaponmaster: attach an Equipment to ${u.card.name} (Equip cost 1 Power less)?`, def: [] }); this.weaponmaster(q, u, c || false); }
       for (const [q, c] of (this._seenQ || []).splice(0)) if (q.library.includes(c)) await profile(c).seenPlay(this, q, c);
       for (const u of [...this.units]) { const m = u.might >= 5; if (m && !u._mighty) { for (const s of this.unitsOf(u.owner)) if (s.prof.onMighty && this.units.includes(u)) await s.prof.onMighty(this, s, u); if (this.units.includes(u)) await this.fireLG(this.players[u.owner], "mighty", { unit: u }); } u._mighty = m; } // "becomes [Mighty]"
       for (const u of this.units) { if (u.stunned && !u._wasStun) { const by = this._actor != null ? this._actor : this.active; if (by !== u.owner) (this._stunBy ||= new Set()).add(by); } u._wasStun = u.stunned; } // "When you stun one or more enemy units"
