@@ -369,3 +369,4 @@ h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btn
 .mcard { position: relative; }
 .mcard.picked .cf { opacity: .5; transform: translateY(6px); }
 .mcard .tag { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); white-space: nowrap; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(8,12,20,.85); color: #fff; z-index: 7; }
+.runerow .pool { font: 700 .72rem var(--card-font, sans-serif); color: #f2cf74; border: 1px solid rgba(242,207,116,.5); border-radius: 999px; padding: 1px 6px; white-space: nowrap; }

@@ -79,7 +79,36 @@ const RB = (() => {
   const GRANT_WHO = { me: "self", "a unit": "friendly", "a friendly unit": "friendly", "another friendly unit": "other", "target unit": "friendly",
     "your units": "all", "your other units": "allother", "friendly units": "all", "other friendly units": "allother",
     "two friendly units": "two", "up to two units": "two", "it": "friendly" };
+  // "Counter a spell <limit>": what a counterspell may counter (rule 330s chain). null = a limit we can't read.
+  function readCounter(x) {
+    x = x.trim(); let m;
+    if (!x) return {};
+    if ((m = x.match(/^that costs no more than (\d+) energy(?: and no more than ((?:\{\w+\})+))?$/))) return { maxE: +m[1], ...(m[2] ? { maxP: m[2].match(/\{\w+\}/g).length } : {}) };
+    if ((m = x.match(/^with power cost ((?:\{\w+\})+) or more$/))) return { minP: m[1].match(/\{\w+\}/g).length };
+    if ((m = x.match(/^unless its controller pays (\d+) energy$/))) return { tax: +m[1] };
+    if (/^that chooses a friendly unit(?: or gear)?$/.test(x)) return { chooseFriend: true };
+    if (/^if an opponent has played another spell this turn$/.test(x)) return { oppSpells: true };
+    return null;
+  }
+  // "[Show Off] a gear / a Mech / a card with [Hidden] / a card with Energy cost 7 or more" (rule 832).
+  function readShow(x) {
+    x = x.toLowerCase().replace(/[\[\]]/g, "").replace(/:rb_energy_(\d+):/g, "$1 energy").replace(/[.\s]+$/, "").trim(); let m;
+    if (x === "a card") return {};
+    if ((m = x.match(/^an? (unit|gear|spell)$/))) return { type: m[1][0].toUpperCase() + m[1].slice(1) };
+    if (x === "a card with hidden") return { kw: "hidden" };
+    if ((m = x.match(/^a card with energy cost (\d+) energy or more$/))) return { minE: +m[1] };
+    if ((m = x.match(/^an? (\w+)$/))) return { tag: m[1] };
+    return null;
+  }
   const PATTERNS = [
+    // [Add] (rule 160s): Energy / Power into your rune pool. {Rainbow} = Power of any domain.
+    [/^add ((?:\d+ energy|\{\w+\}|\s)+)$/, (m) => ["add", costOf(m[1]).energy, { power: (m[1].match(/\{\w+\}/g) || []).map((x) => x === "{rainbow}" ? null : x[1].toUpperCase() + x.slice(2, -1)) }]],
+    // [Burn N]: the top N cards of a Main Deck go to the trash (burning out if it runs empty, rule 431).
+    [/^burn (\d+)$/, (m) => ["burn", +m[1], { who: "self" }]],
+    [/^(an opponent|a player) burns (\d+)$/, (m) => ["burn", +m[2], { who: m[1] === "a player" ? "choose" : "opp" }]],
+    [/^counter (?:a|an) (enemy )?spell( or ability)?(.*)$/, (m) => { const f = readCounter(m[3]); return f ? ["counter", 0, { ability: !!m[2], ...f }] : ["?", 0]; }],
+    [/^return it to its owner's hand instead of putting it in their trash$/, () => ["counter_hand", 0]],
+    [/^its controller can't play spells this turn$/, () => ["silence", 0]],
     [/^give (me|a unit|a friendly unit|another friendly unit|target unit|your units|your other units|friendly units|other friendly units|two friendly units|up to two units|it|your (\w+?)s) (.+?)(?: this turn)?$/,
       (m) => { const gr = readGrant(m[3]); return gr ? ["grant", gr.might, { who: m[2] ? "tag" : GRANT_WHO[m[1]], tag: m[2] || null, kws: gr.kws }] : ["?", 0]; }],
     [new RegExp(`^play ${NUMW} (ready )?(\\d+) might ([a-z' ]*?)unit tokens?(?: with #kw([a-z]+)(\\d*))?(?: (?:in|to) your base| there)?$`),
@@ -167,6 +196,7 @@ const RB = (() => {
     if (/^it's not your turn$/.test(x)) return { k: "notmyturn" };
     if (/^it's your turn$/.test(x)) return { k: "myturn" };
     if (/^i'm buffed$/.test(x)) return { k: "buffed" };
+    if (/^you showed off(?: an? \w+)?$/.test(x)) return { k: "shown" };
     if (/^i'm at a battlefield$/.test(x)) return { k: "atbf" };
     if (/^there's a stunned enemy unit$/.test(x)) return { k: "stunnedenemy" };
     if (/^you control a facedown card$/.test(x)) return { k: "facedown" };
@@ -227,6 +257,9 @@ const RB = (() => {
         else p[k] = true;
         continue;
       }
+      // Rule 832: "[Show Off] <a card>": as you play this you may reveal such a card from your hand; "if you showed off" effects need it.
+      const so = raw.match(/^\[Show Off\]\s*(.*)$/i);
+      if (so) { const w = readShow(so[1]); if (w) { p.showOff = w; continue; } p.unsupported.push("show off: " + so[1].toLowerCase()); continue; }
       // Rule 820: "[Repeat] cost" is an optional additional cost; paid, the spell's instructions run a second time.
       const rp = raw.match(/^\[Repeat\]\s*[—-]?\s*((?::rb_energy_\d+:|\{\w+\})+)$/i);
       if (rp) { p.repeat = readCost(rp[1]); continue; }
@@ -254,7 +287,8 @@ const RB = (() => {
       if (/unit tokens? with \[(\w+)\]/i.test(raw)) raw = raw.replace(/unit (tokens?) with \[(\w+)(?: (\d+))?\]/i, (_, t, k, v) => `unit ${t} with #kw${k.toLowerCase()}${v || ""}`);
       segs.push(raw);
     }
-    let t = segs.join(" / ").replace(/\([^)]*\)/g, " ").toLowerCase().replace(/[\[\]]/g, " ");
+    let t = segs.join(" / ").replace(/\([^)]*\)/g, " ").toLowerCase().replace(/[\[\]]/g, " ")
+      .replace(/choose (an opponent|a player)\.\s*they\s+burn (\d+)/g, "$1 burns $2");
     // Mandatory additional costs ("As an additional cost to play me, kill a friendly unit"). The card cannot be played
     // unless the cost can be paid (rule 357: costs are paid in full while playing). Optional ones ("you may") are skipped.
     t = t.replace(/ {2,}/g, " ");
@@ -286,14 +320,14 @@ const RB = (() => {
       }
     }
     t = t.replace(/:rb_energy_(\d+):/g, "$1 energy").replace(/\{t\}/g, "exhaust");
-    let abIdx = 0, pend = null;
+    let abIdx = 0, pend = null, lastAb = null;
     for (let s of t.split(/[.\n;\/]/)) {
       s = s.trim().replace(/^[ ,:\-—>]+|[ ,:\-—>]+$/g, "");
       if (!s) continue;
       // Activated abilities ("[cost], {T}: effect", rule 400s): cost of Energy, Power, {T}, "kill this", "spend N XP".
-      const ab = s.match(/^((?:\d+ energy|\{\w+\}|exhaust|kill this|spend \d+ xp|[ ,])+?)\s*:\s*(.+)$/);
+      const ab = s.replace(/^(?:(?:reaction|action)[\s>]*)+/, "").match(/^((?:\d+ energy|\{\w+\}|exhaust|kill this|spend \d+ xp|[ ,])+?)\s*:\s*(.+)$/);
       if (ab && /exhaust|kill this|spend \d+ xp/.test(ab[1])) {
-        const head = ab[1], body = ab[2].replace(/^(?:(?:reaction|action|legion)[ ,—\-]*)+/, "").trim();
+        const head = ab[1], body = ab[2].replace(/^(?:reaction|action|legion|[ ,—\-])+/, "").trim();
         const raw = rawAbil[abIdx++] || "";
         const a = { energy: [...head.matchAll(/(\d+) energy/g)].reduce((x, m) => x + +m[1], 0),
           power: (head.match(/\{\w+\}/g) || []).length,
@@ -301,17 +335,33 @@ const RB = (() => {
           exhaust: /exhaust/.test(head), sacrifice: /kill this/.test(head), xp: +((head.match(/spend (\d+) xp/) || [])[1] || 0),
           timing: /\[Reaction\]/i.test(raw) ? "reaction" : /\[Action\]/i.test(raw) ? "action" : "normal",
           text: (raw || s).replace(/\s+/g, " "), effects: [] };
-        let ok = !/\blegion\b/.test(ab[2]);
+        let ok = true;
+        a.legion = /\blegion\b/.test(ab[2]); // Legion: only if you've played another card this turn
         for (const part of body.split(/,? then |\band\b(?= (?:draw|deal|give|buff|ready|stun|channel|play|predict|gain))/)) {
           const q = part.trim().replace(/^you may /, "");
           const hit = PATTERNS.find(([rx]) => rx.test(q));
           if (!hit) { ok = false; break; }
           const [kind, amount, extra] = hit[1](q.match(hit[0]));
+          if (kind === "?") { ok = false; break; }
           a.effects.push({ kind, amount, trigger: "act", ...extra });
         }
-        if (ok && a.effects.length) p.abilities.push(a); else p.unsupported.push(s);
+        if (ok && a.effects.length) { p.abilities.push(a); lastAb = a; } else p.unsupported.push(s);
         continue;
       }
+      // "Spend this Energy only during showdowns" / "Use only to play spells": limits on what the added resources pay for.
+      if (lastAb && /^(?:spend this (?:energy|power) only|use only) /.test(s) && lastAb.effects.some((e) => e.kind === "add")) {
+        const only = [];
+        if (/showdowns/.test(s)) only.push("showdown");
+        if (/\bspells\b/.test(s)) only.push("spell");
+        if (/play units/.test(s)) only.push("unit");
+        if (/play (?:units or )?gear\b/.test(s)) only.push("gear");
+        if (/gear abilities/.test(s)) only.push("gearab");
+        if (/abilities of units/.test(s)) only.push("unitab");
+        if (only.length) { lastAb.effects.forEach((e) => { if (e.kind === "add") e.only = only; }); continue; }
+      }
+      lastAb = null;
+      if (s === "this can't be countered") { p.uncounterable = true; continue; }
+      if (s === "this enters exhausted") { p.entersExhausted = true; continue; }
       if (/\bexhaust\s*:/.test(s)) { p.unsupported.push(s); continue; }
       // "... you may pay X. If you do, Y": the second sentence belongs to the first one's trigger.
       if (pend && /^if you do,?\s*/.test(s)) {
@@ -535,8 +585,9 @@ const RB = (() => {
       this.rng = makeRng(seed);
       this.players = [deckA, deckB].map((deck, idx) => ({ idx, deck, agent: [agentA, agentB][idx], library: [], runeDeck: [],
         runes: [], hand: [], trash: [], gear: [], championZone: null, points: 0, scored: new Set(), burnouts: 0,
-        xp: 0, banished: [], played: 0, gearExh: new Map(), legendExh: false }));
+        xp: 0, banished: [], played: 0, spells: 0, gearExh: new Map(), legendExh: false, pool: [], noSpells: -1 }));
       this.players.forEach((p) => Object.defineProperty(p, "game", { value: this, enumerable: false }));
+      this.chain = []; // spells and abilities waiting to resolve (rule 330s)
       this.units = []; this.turn = 0; this.active = 0; this.uid = 0; this.attacker = null;
       this.first = first ?? this.rng.int(2);
       this.winner = null; this.endReason = ""; this.logOn = log; this.lines = [];
@@ -594,18 +645,59 @@ const RB = (() => {
       return accel ? [e + 1, card.power + 1] : [e, card.power]; // rule 805: Accelerate = additional [1][C]
     }
     domsFor(p, card) { return card.domains.length ? new Set(card.domains) : new Set(p.runes.map((r) => r.card.domains[0])); }
-    canPay(p, card, accel = false) {
-      const [e, pw] = this.cost(card, accel, p), doms = this.domsFor(p, card);
-      const ready = p.runes.filter((r) => !r.exhausted).length;
-      const matching = p.runes.filter((r) => doms.has(r.card.domains[0])).length;
-      return ready >= e && matching >= pw; // rule 164.2: exhaust a rune for [1], recycle it for its Power (the same rune may do both)
+    // Rune pool: Energy and Power from [Add] are spent first. Free "{T}: [Add]" abilities (no other cost) are used
+    // automatically when the runes alone are not enough. Rule 164.2: exhaust a rune for [1], recycle it for its Power.
+    useOf(c) { return c.use || ({ Spell: "spell", Unit: "unit", Gear: "gear" })[c.type] || "other"; }
+    tokOk(t, use) { return !t.only || t.only.some((k) => k === use || (k === "showdown" && (this.showdownLoc != null || this.chain.length > 0))); }
+    addTokens(e) { return [...Array.from({ length: e.amount || 0 }, () => ({ e: true })), ...(e.power || []).map((d) => ({ dom: d }))].map((t) => (e.only ? { ...t, only: e.only } : t)); }
+    autoSources(p) {
+      const out = [];
+      for (const a of this.abilitiesOf(p)) {
+        const ab = a.ab;
+        if (!ab.exhaust || ab.sacrifice || ab.energy || ab.power || ab.xp || !ab.effects.length || !ab.effects.every((e) => e.kind === "add") || (ab.legion && !p.played)) continue;
+        const n = a.kind === "unit" ? (a.unit.exhausted ? 0 : 1) : a.kind === "gear" ? this.readyGear(p, a.card) : p.legendExh ? 0 : 1;
+        for (let i = 0; i < n; i++) out.push(a);
+      }
+      return out;
+    }
+    planPay(p, card, accel = false, auto = true) {
+      const [e, pw] = this.cost(card, accel, p), doms = this.domsFor(p, card), use = this.useOf(card);
+      const fits = (d) => d === null || doms.has(d);
+      const ready = p.runes.filter((r) => !r.exhausted).length, matching = p.runes.filter((r) => doms.has(r.card.domains[0])).length;
+      const tryIt = (toks) => {
+        let ne = e, np = pw; const used = [];
+        for (const t of toks) if (t.e && ne > 0) { ne--; used.push(t); }
+        for (const t of toks) if (!t.e && np > 0 && fits(t.dom)) { np--; used.push(t); }
+        return ready >= ne && matching >= np ? { ne, np, used, doms } : null;
+      };
+      let toks = p.pool.filter((t) => this.tokOk(t, use)), r = tryIt(toks);
+      if (r || !auto) return r && { ...r, srcs: [] };
+      const srcs = [];
+      for (const a of this.autoSources(p)) {
+        const add = a.ab.effects.flatMap((x) => this.addTokens(x)).filter((t) => this.tokOk(t, use) && (t.e || fits(t.dom)));
+        if (!add.length) continue;
+        srcs.push(a); toks = toks.concat(add);
+        if ((r = tryIt(toks))) return { ...r, srcs };
+      }
+      return null;
+    }
+    canPay(p, card, accel = false) { return !!this.planPay(p, card, accel); }
+    tapSource(p, a) {
+      if (a.kind === "unit") a.unit.exhausted = true; else if (a.kind === "gear") p.gearExh.set(a.card, (p.gearExh.get(a.card) || 0) + 1); else p.legendExh = true;
+      for (const e of a.ab.effects) p.pool.push(...this.addTokens(e));
+      this.log(`${this.pname(p)} używa ${a.card.name}: ${a.ab.text.replace(/\s+/g, " ")}`, "play", { card: a.card, p: p.idx });
     }
     pay(p, card, accel = false) {
-      const [e, pw] = this.cost(card, accel, p), doms = this.domsFor(p, card);
+      let plan = this.planPay(p, card, accel);
+      if (!plan) return false;
+      if (plan.srcs.length) { plan.srcs.forEach((a) => this.tapSource(p, a)); plan = this.planPay(p, card, accel, false); }
+      for (const t of plan.used) p.pool.splice(p.pool.indexOf(t), 1);
+      const doms = plan.doms;
       const ready = p.runes.filter((r) => !r.exhausted).sort((a, b) => doms.has(a.card.domains[0]) - doms.has(b.card.domains[0]));
-      ready.slice(0, e).forEach((r) => (r.exhausted = true));
+      ready.slice(0, plan.ne).forEach((r) => (r.exhausted = true));
       const matching = p.runes.filter((r) => doms.has(r.card.domains[0])).sort((a, b) => b.exhausted - a.exhausted);
-      for (const r of matching.slice(0, pw)) { p.runes.splice(p.runes.indexOf(r), 1); p.runeDeck.push(r.card); }
+      for (const r of matching.slice(0, plan.np)) { p.runes.splice(p.runes.indexOf(r), 1); p.runeDeck.push(r.card); }
+      return true;
     }
     playable(p, timing = "main") {
       const c = [...p.hand];
@@ -615,26 +707,29 @@ const RB = (() => {
     // Outside your main phase (in a showdown) only Action/Reaction spells, Quick-Draw gear (rule 819) and Ambush units
     // played to the showdown's battlefield where you have units (rule 822) can be played.
     timingOk(p, card, timing) {
-      if (timing === "main") return true;
       const prof = profile(card);
-      if (card.type === "Spell") return ["action", "reaction"].includes(prof.timing);
+      if (card.type === "Spell" && p.noSpells === this.turn) return false; // "its controller can't play spells this turn"
+      const ce = prof.effects.find((e) => e.kind === "counter" && e.trigger === "play");
+      if (ce && !this.counterTargets(p, ce).length) return false; // a counterspell needs a spell on the chain
+      if (timing === "main") return true;
+      if (card.type === "Spell") return timing === "reaction" ? prof.timing === "reaction" : ["action", "reaction"].includes(prof.timing);
       if (card.type === "Gear") return prof.quickdraw;
       if (card.type === "Unit") return prof.ambush && this.showdownLoc != null && this.unitsOf(p.idx, this.showdownLoc).length > 0;
       return false;
     }
     // Flow (rule 829): spells in your trash that may be played for their flow cost (then banished).
-    flowCost(card) { const f = profile(card).flow; return f && { name: card.name, energy: f.energy, power: f.power, domains: f.domains }; }
+    flowCost(card) { const f = profile(card).flow; return f && { name: card.name, energy: f.energy, power: f.power, domains: f.domains, use: "spell" }; }
     flowPlayable(p, timing = "main") {
       return [...new Set(p.trash)].filter((c) => c.type === "Spell" && profile(c).flow && this.timingOk(p, c, timing) && this.canPay(p, this.flowCost(c)) && this.addCostOk(p, c));
     }
     canOptCost(p, card) {
       const o = profile(card).optCost;
-      return !!o && this.canPay(p, { energy: card.energy + o.energy, power: card.power + o.power, domains: [...new Set([...card.domains, ...o.domains])] });
+      return !!o && this.canPay(p, { type: card.type, energy: card.energy + o.energy, power: card.power + o.power, domains: [...new Set([...card.domains, ...o.domains])] });
     }
     // Repeat (rule 820): optional extra cost; can it be paid together with the card's own cost?
     canRepeat(p, card, flow = false) {
       const r = profile(card).repeat, base = flow ? this.flowCost(card) : card;
-      return !!r && this.canPay(p, { energy: base.energy + r.energy, power: base.power + r.power, domains: [...new Set([...card.domains, ...r.domains])] });
+      return !!r && this.canPay(p, { type: card.type, energy: base.energy + r.energy, power: base.power + r.power, domains: [...new Set([...card.domains, ...r.domains])] });
     }
     // Activated abilities of your units, gear and legend (rules 400s). Gear exhaustion is counted per copy.
     abilitiesOf(p) {
@@ -646,10 +741,11 @@ const RB = (() => {
       return out;
     }
     readyGear(p, c) { return p.gear.filter((x) => x === c).length - (p.gearExh.get(c) || 0); }
-    abilityCost(a) { return { name: a.card.name, energy: a.ab.energy, power: a.ab.power, domains: a.ab.domains }; }
+    abilityCost(a) { return { name: a.card.name, energy: a.ab.energy, power: a.ab.power, domains: a.ab.domains, use: a.kind + "ab" }; }
     canActivate(p, a, timing = "main") {
       const ab = a.ab;
-      if (timing === "main" ? this.active !== p.idx : ab.timing === "normal") return false;
+      if (timing === "main" ? this.active !== p.idx : timing === "reaction" ? ab.timing !== "reaction" : ab.timing === "normal") return false;
+      if (ab.legion && !p.played) return false;
       if (ab.exhaust && (a.kind === "unit" ? a.unit.exhausted : a.kind === "gear" ? this.readyGear(p, a.card) <= 0 : p.legendExh)) return false;
       if (ab.xp > p.xp || !this.canPay(p, this.abilityCost(a))) return false;
       if (ab.effects.some((e) => HARMFUL.includes(e.kind)) && !this.unitsOf(this.opp(p.idx)).length) return false;
@@ -670,14 +766,43 @@ const RB = (() => {
       }
       this.log(`${this.pname(p)} używa zdolności ${a.card.name}: ${ab.text}${target ? " → " + target : ""}`, "play", { card: a.card, p: p.idx });
       this._deflected = new Set();
+      if (!ab.effects.every((e) => e.kind === "add")) { // [Add] abilities resolve at once; others wait for responses
+        const item = { kind: "ability", card: a.card, p: p.idx, target };
+        await this.respondWindow(p, item);
+        if (item.countered) { await this.cleanup(); return true; }
+      }
       await this.resolve(p, ab.effects, "act", target, a.kind === "unit" && this.units.includes(a.unit) ? a.unit : null);
       await this.cleanup();
       return true;
     }
-    canRespond(p) { return this.playable(p, "showdown").length || this.hiddenPlayable(p).length || this.usableAbilities(p, "showdown").length || this.flowPlayable(p, "showdown").length; }
+    canRespond(p, timing = "showdown") { return this.playable(p, timing).length || this.hiddenPlayable(p).length || this.usableAbilities(p, timing).filter((a) => !a.ab.effects.every((e) => e.kind === "add")).length || this.flowPlayable(p, timing).length; }
+    // Chain items a counter effect may counter: the opponent's spells (and abilities, for "spell or ability").
+    counterTargets(p, e) {
+      return this.chain.filter((it) => !it.countered && !it.uncounterable && it.p !== p.idx && (it.kind === "spell" || e.ability)
+        && (e.maxE == null || it.card.energy <= e.maxE) && (e.maxP == null || it.card.power <= e.maxP) && (e.minP == null || it.card.power >= e.minP)
+        && (!e.chooseFriend || (it.target && it.target.owner === p.idx)) && (!e.oppSpells || this.players[it.p].spells >= 2));
+    }
+    // The chain (rules 330s): a spell or ability waits while the opponent may respond with Reactions. Each response
+    // opens its own window, so the last one in resolves first. The window closes when the opponent passes.
+    async respondWindow(p, item) {
+      this.chain.push(item);
+      const save = [this._discard, this._legion, this._deflected, this._dest, this._paid, this._restrictLoc, this._shown];
+      try {
+        const q = this.players[this.opp(p.idx)];
+        for (let i = 0; i < 20 && !item.countered; i++) {
+          if (!this.canRespond(q, "reaction")) break;
+          const ch = q.agent.human ? await q.agent.ui.respond(this, q, item) : q.agent.respond(this, q, item);
+          if (!ch || !await this.doChoice(q, ch, "reaction")) break;
+          await this.pause();
+        }
+      } finally {
+        this.chain.pop();
+        [this._discard, this._legion, this._deflected, this._dest, this._paid, this._restrictLoc, this._shown] = save;
+      }
+    }
     // A showdown choice: [card, target, opts]; opts.ability = key of an activated ability.
-    async doChoice(p, ch) {
-      if (ch[2] && ch[2].ability) return await this.activate(p, ch[2].ability, ch[1], "showdown");
+    async doChoice(p, ch, timing = "showdown") {
+      if (ch[2] && ch[2].ability) return await this.activate(p, ch[2].ability, ch[1], timing);
       return await this.playCard(p, ch[0], ch[1], false, BASE, ch[2] || {});
     }
     // Things that can pay a card's mandatory additional cost (units / gear of the player).
@@ -766,13 +891,20 @@ const RB = (() => {
       }
       const prof = profile(card);
       this._paid = false;
+      this._shown = null;
+      if (prof.showOff) { // rule 832: reveal a matching card from your hand (optional)
+        const cs = this.showCands(p, card);
+        const pick = opts.showOff === false ? null : cs.includes(opts.showOff) ? opts.showOff : p.agent.human ? null : cs[0] || null;
+        if (pick) { this._shown = pick; this.log(`${this.pname(p)} pokazuje ${pick.name} (Show Off)`, "play", { card: pick, p: p.idx }); }
+      }
       if (opts.optCost && prof.optCost) { // optional additional cost ("you may pay ... as an additional cost")
-        const oc = { energy: prof.optCost.energy, power: prof.optCost.power, domains: prof.optCost.domains.length ? prof.optCost.domains : card.domains };
+        const oc = { type: card.type, energy: prof.optCost.energy, power: prof.optCost.power, domains: prof.optCost.domains.length ? prof.optCost.domains : card.domains };
         if (this.canPay(p, oc)) { this.pay(p, oc); this._paid = true; this.log(`${this.pname(p)} płaci dodatkowy koszt ${card.name}`, "play", { card, p: p.idx }); }
       }
       let reps = 1;
-      if (opts.repeat && prof.repeat && this.canPay(p, { energy: prof.repeat.energy, power: prof.repeat.power, domains: prof.repeat.domains.length ? prof.repeat.domains : card.domains })) {
-        this.pay(p, { energy: prof.repeat.energy, power: prof.repeat.power, domains: prof.repeat.domains.length ? prof.repeat.domains : card.domains });
+      const rc = prof.repeat && { type: card.type, energy: prof.repeat.energy, power: prof.repeat.power, domains: prof.repeat.domains.length ? prof.repeat.domains : card.domains };
+      if (opts.repeat && rc && this.canPay(p, rc)) {
+        this.pay(p, rc);
         reps = 2;
         this.log(`${this.pname(p)} płaci Repeat za ${card.name}`, "play", { card, p: p.idx });
       }
@@ -802,6 +934,7 @@ const RB = (() => {
           this._restrictLoc = null;
         } else {
         p.gear.push(card);
+        if (prof.entersExhausted) p.gearExh.set(card, (p.gearExh.get(card) || 0) + 1);
         this.log(`${this.pname(p)} zagrywa ekwipunek ${card.name}`, "play", { card, p: p.idx });
         if (prof.quickdraw && prof.equip) { // rule 819: Quick-Draw attaches it to a unit you control as it is played
           const h = target && target.owner === p.idx && this.units.includes(target) ? target : maxBy(this.unitsOf(p.idx), (x) => x.might);
@@ -811,16 +944,24 @@ const RB = (() => {
         }
       } else {
         this.log(`${this.pname(p)} rzuca ${card.name}${target ? " na " + target : ""}`, "spell", { card, p: p.idx });
-        this._dest = opts.dest != null ? opts.dest : null;
+        p.spells++;
         let effs = prof.effects;
         if (prof.modes) { // modal: the chosen mode's effects (the bot picks the best one)
           const mi = opts.mode != null && prof.modes[opts.mode] ? opts.mode : await p.agent.pickMode(this, p, card);
           this.log(`${this.pname(p)} wybiera: ${prof.modes[mi].label}`, "spell", { p: p.idx });
           effs = [...effs, ...prof.modes[mi].effects];
         }
-        for (let i = 0; i < reps; i++) await this.resolve(p, effs, "play", target);
-        this._dest = null;
-        if (flow) p.banished.push(card); else p.trash.push(card);
+        // The spell goes on the chain; the opponent may respond (and counter it) before it resolves.
+        const item = { kind: "spell", card, p: p.idx, target, uncounterable: !!prof.uncounterable };
+        await this.respondWindow(p, item);
+        if (item.countered) {
+          (item.toHand ? p.hand : flow ? p.banished : p.trash).push(card);
+        } else {
+          this._dest = opts.dest != null ? opts.dest : null;
+          for (let i = 0; i < reps; i++) await this.resolve(p, effs, "play", target);
+          this._dest = null;
+          if (flow) p.banished.push(card); else p.trash.push(card);
+        }
       }
       // "When you play a spell / unit / card": triggered abilities of your other cards.
       this._restrictLoc = null;
@@ -828,9 +969,25 @@ const RB = (() => {
       await this.fire(p, "cast_" + card.type.toLowerCase(), self);
       await this.fire(p, "cast_card", self);
       if (hb) await this.fire(p, "cast_hidden");
-      this._discard = null; this._paid = false;
+      this._discard = null; this._paid = false; this._shown = null;
       await this.cleanup();
       return true;
+    }
+    showCands(p, card) {
+      const w = profile(card).showOff;
+      if (!w) return [];
+      return [...p.hand, ...(p.championZone ? [p.championZone] : [])].filter((c) => c !== card && (!w.type || c.type === w.type)
+        && (!w.kw || profile(c).hidden) && (w.minE == null || c.energy >= w.minE)
+        && (!w.tag || (c.tags || []).some((t) => t.toLowerCase() === w.tag || t.toLowerCase() + "s" === w.tag) || c.name.toLowerCase().includes(w.tag)));
+    }
+    // Burn N: the top N cards of the Main Deck go to the trash; an empty deck burns out first (rule 431).
+    burn(p, k) {
+      let n = 0;
+      for (let i = 0; i < k; i++) {
+        if (!p.library.length) { this.burnOut(p); if (!p.library.length) break; }
+        p.trash.push(p.library.pop()); n++;
+      }
+      this.log(`${this.pname(p)} pali ${n} ${n === 1 ? "kartę" : "karty"} z talii (Burn)`, "play", { p: p.idx });
     }
     // Equip: pay the Equip cost and attach the gear to a unit you control (rule 818.1.c.2).
     canEquip(p, card) {
@@ -1012,6 +1169,26 @@ const RB = (() => {
             ms.forEach((u) => (u.loc = BASE));
             break;
           }
+          case "add": p.pool.push(...this.addTokens(e)); this.log(`${this.pname(p)} dodaje do puli: ${e.amount ? e.amount + " Energii" : ""}${e.amount && (e.power || []).length ? " + " : ""}${(e.power || []).length ? e.power.length + " Mocy" : ""}`, "play", { p: p.idx }); break;
+          case "burn": {
+            const who = e.who === "self" ? p : e.who === "opp" ? this.players[o] : this.players[(await p.agent.burnWho(this, p, e.amount)) ? o : p.idx];
+            this.burn(who, e.amount);
+            break;
+          }
+          case "counter": {
+            const it = [...this.counterTargets(p, e)].pop();
+            if (!it) break;
+            const q = this.players[it.p];
+            if (e.tax) { // "unless its controller pays N"
+              const c = { name: "", energy: e.tax, power: 0, domains: [], use: "other" };
+              if (this.canPay(q, c) && await q.agent.mayPay(this, q, c, [], "tax", null)) { this.pay(q, c); this.log(`${this.pname(q)} płaci ${e.tax} Energii, żeby ${it.card.name} nie został skontrowany`, "spell", { p: q.idx }); break; }
+            }
+            it.countered = true; this._lastCountered = it;
+            this.log(`${this.pname(p)} kontruje ${it.card.name}`, "spell", { card: it.card, p: p.idx });
+            break;
+          }
+          case "counter_hand": if (this._lastCountered) this._lastCountered.toHand = true; break;
+          case "silence": if (this._lastCountered) this.players[this._lastCountered.p].noSpells = this.turn; break;
           case "ready_self": if (source && this.units.includes(source)) source.exhausted = false; break;
           case "buff_self": if (source && this.units.includes(source)) source.buffed = true; break;
           case "bounce": if (t) { this.units.splice(this.units.indexOf(t), 1); if (!t.card.isToken) this.players[t.owner].hand.push(t.card); } break;
@@ -1052,6 +1229,7 @@ const RB = (() => {
         case "notmyturn": return this.active !== pi;
         case "myturn": return this.active === pi;
         case "buffed": return !!(u && u.buffed);
+        case "shown": return !!this._shown;
         case "atbf": return !!(u && u.loc !== BASE);
         case "stunnedenemy": return en.some((x) => x.stunned);
         case "facedown": return this.battlefields.some((b) => b.hidden && b.hidden.owner === pi);
@@ -1247,10 +1425,11 @@ const RB = (() => {
     }
     async endTurn(p) {
       this.units.forEach((u) => { u.damage = 0; u.temp = 0; u.stunned = false; u.tk = {}; u.moves = 0; });
+      this.players.forEach((x) => (x.pool = [])); // unused Energy and Power in the rune pool are lost
       await this.cleanup();
     }
     async startTurn(p) {
-      this.players.forEach((x) => { x.scored = new Set(); x.played = 0; });
+      this.players.forEach((x) => { x.scored = new Set(); x.played = 0; x.spells = 0; });
       this.deaths = []; // rule 470: each battlefield scores once per player per turn
       p.gearExh = new Map(); p.legendExh = false; // ready step: gear and legend ready too
       this.log(`— Tura ${this.turn}: ${this.pname(p)} (${this.players[0].points}:${this.players[1].points}) —`, "turn");
@@ -1293,7 +1472,11 @@ const RB = (() => {
       for (const b of g.battlefields) { const mine = g.unitsOf(p.idx, b.idx); if (mine.length && simulate([u], mine)[0] === 0) return b.idx; }
       return null;
     }
-    mayPay() { return false; }
+    mayPay(g, p, cost, effs, trigger) { return trigger === "tax"; }
+    // "Choose a player. They burn N": true = the opponent.
+    burnWho() { return true; }
+    // A reaction to a spell or ability on the chain: [card, target, opts] or null.
+    respond() { return null; }
     moveUnit(g, p) { return maxBy(g.unitsOf(p.idx), (u) => u.might); }
     moveDest(g, p, u) {
       // A battlefield we don't hold: empty, or one where this unit (with our units there) wins the fight.
@@ -1372,6 +1555,7 @@ const RB = (() => {
       return bi;
     }
     mayPay(g, p, cost, effs, trigger) {
+      if (trigger === "tax") return true;
       if (["attack", "defend", "fight"].includes(trigger) && effs.some((e) => ["grant", "pump", "buff_self"].includes(e.kind))) return true;
       return this.value(g, p, { name: "", type: "Spell", energy: 0, power: 0, domains: [], text: "" }, effs)[0] >= 0.8;
     }
@@ -1491,6 +1675,27 @@ const RB = (() => {
       }
       return choice;
     }
+    // Counter an enemy spell that costs 3+ or hurts our units; the cheapest counter that can.
+    respond(g, p, item) {
+      if (item.p === p.idx) return null;
+      const hasC = (c, mode) => (mode != null ? profile(c).modes[mode].effects : profile(c).effects).find((e) => e.kind === "counter");
+      const opts = [];
+      for (const c of g.playable(p, "reaction")) {
+        const prof = profile(c);
+        if (hasC(c)) opts.push([c, {}]);
+        else if (prof.modes) prof.modes.forEach((m, i) => { const e = hasC(c, i); if (e && g.counterTargets(p, e).includes(item)) opts.push([c, { mode: i }]); });
+      }
+      for (const c of g.flowPlayable(p, "reaction")) if (hasC(c)) opts.push([c, { flow: true }]);
+      for (const b of g.hiddenPlayable(p)) if (hasC(b.hidden.card)) opts.push([b.hidden.card, { fromHidden: b.idx }]);
+      const ok = opts.filter(([c, x]) => { const e = hasC(c, x.mode); return e && g.counterTargets(p, e).includes(item); });
+      if (!ok.length) return null;
+      const ic = item.card, ip = item.kind === "spell" ? profile(ic) : { effects: [] };
+      const effs = item.kind === "spell" ? ip.effects : (item.card && profile(item.card).abilities.flatMap((a) => a.effects)) || [];
+      const hurts = (item.target && item.target.owner === p.idx) || effs.some((e) => ["damage_all", "damage_all_enemy", "point", "damage_multi"].includes(e.kind));
+      if (!hurts && (ic.energy || 0) + (ic.power || 0) < 3) return null;
+      const [c, x] = ok.sort((a, b) => (a[0].energy + a[0].power) - (b[0].energy + b[0].power))[0];
+      return [c, null, x];
+    }
     tryEffect(g, p, loc, e, t) {
       const s = [t.damage, t.stunned, t.temp, t.buffed, t.loc];
       if (e.kind === "damage") t.damage += e.amount; else if (e.kind === "kill") t.damage += 1e4;
@@ -1513,7 +1718,8 @@ const RB = (() => {
   class HumanAgent extends Agent {
     constructor(ui) { super(); this.ui = ui; this.human = true; }
     // Decisions while an effect resolves: the UI asks the person (each returns a promise).
-    mayPay(g, p, cost, effs, trigger, source) { return this.ui.mayPay(g, p, cost, effs, source); }
+    mayPay(g, p, cost, effs, trigger, source) { return this.ui.mayPay(g, p, cost, effs, source, trigger); }
+    burnWho(g, p, k) { return this.ui.burnWho(g, p, k); }
     moveDest(g, p, u) { return this.ui.moveDest(g, p, u, false); }
     enemyDest(g, p, u) { return this.ui.moveDest(g, p, u, true); }
     predict(g, p, cards) { return this.ui.predict(g, p, cards); }
@@ -1580,6 +1786,7 @@ const RB = (() => {
     }
     *planMoves(g, p) { for (const m of super.planMoves(g, p)) if (g.rng.random() > 0.25) yield m; }
     showdownPlay(g, p, loc) { return g.rng.random() < 0.4 ? null : super.showdownPlay(g, p, loc); }
+    respond(g, p, item) { return g.rng.random() < 0.3 ? null : super.respond(g, p, item); }
   }
 
   const AGENTS = { greedy: GreedyAgent, random: RandomAgent, easy: RandomAgent, medium: MediumAgent, hard: GreedyAgent };

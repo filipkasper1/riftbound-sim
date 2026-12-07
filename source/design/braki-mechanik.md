@@ -2,7 +2,7 @@
 
 Stan na 2026-12-07. Źródła: oficjalne Core Rules (wersja 2026-07-16, rozdziały 400–832) oraz nowe słowa kluczowe z Radiance (Deploy 830, Disarm 831, Show Off 832, według shonentcg.com). Osobnego oficjalnego dokumentu Q&A nie znalazłem. Rozstrzygnięcia z przykładów w zasadach są wpisane w komentarze w `web/engine.js`.
 
-Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **353 z 956**. Przed pakietem 1 było 223, po kolejnych pakietach: 273, 322, 331, 339.
+Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **374 z 941** (licząc karty niezbanowane). Przed pakietem 1 było 223, po kolejnych pakietach: 273, 322, 331, 339, 353.
 
 ## Pakiet 1 (zrobione)
 
@@ -65,6 +65,15 @@ Silnik jest teraz asynchroniczny i może w trakcie efektu zatrzymać się i zapy
 - Cele efektów wyzwalanych, efektów „here” i „up to N” wybierasz sam. Wcześniej wybierał je silnik.
 - Pytania o dopłatę są w arkuszu gry, a nie w okienku przeglądarki.
 
+## Pakiet 7 (zrobione): stos, kontry, pula run
+
+- **Stos i odpowiedzi** (330s): każdy zagrany czar i każda zdolność (poza Add) czeka na odpowiedź przeciwnika. Przeciwnik może odpowiedzieć Reakcją, a jej odpowiedź otwiera kolejne okno, więc ostatnia zagrana karta rozpatruje się pierwsza. Działa w turze głównej i w starciu. Człowiek dostaje pasek „Bot rzuca X. Odpowiedz Reakcją albo pasuj”.
+- **Kontry**: „Counter a spell” z ograniczeniami kosztu (Defy, Hush), „unless its controller pays N” (Hard Bargain, przeciwnik decyduje, czy płaci), „that chooses a friendly unit” (Not So Fast), „if an opponent has played another spell this turn”, powrót na rękę (Abandon), zakaz czarów do końca tury (Lilting Lullaby), „This can't be countered”, tryb kontry w „Choose one”. Kontry da się zagrać tylko wtedy, gdy na stosie jest czar przeciwnika. Bot kontruje czary za 3+ albo takie, które celują w jego jednostki.
+- **Pula run i [Add]**: Energia i Moc z Add trafiają do puli, są wydawane przed runami i przepadają na koniec tury. Ograniczenia „Spend this Energy only …” / „Use only to play …” są pilnowane. Darmowe źródła „{T}: [Add]” (Seale, Energy Conduit, legendy) płacą same, gdy brakuje run. Pula jest widoczna przy runach w HUD.
+- **Burn N**: wierzch talii idzie na cmentarz, przy pustej talii następuje wypalenie (431). „Choose a player / an opponent. They burn N” pyta, kto pali.
+- **Show Off** (832): przy zagraniu możesz pokazać pasującą kartę z ręki. Wtedy działają „if you showed off” i „I enter ready if you showed off”.
+- Drobne: Legion w zdolnościach aktywowanych, „This enters exhausted” dla ekwipunku.
+
 ## Braki (kolejne pakiety)
 
 Liczba w nawiasie to liczba kart, którym ten fragment tekstu blokuje pełne pokrycie.
@@ -75,10 +84,9 @@ Liczba w nawiasie to liczba kart, którym ten fragment tekstu blokuje pełne pok
 4. **Wybory**: „Choose a/an…” z kilkoma celami, „Choose two”, tryby z nieobsługiwanymi opcjami (np. „Return a friendly unit”), podział obrażeń.
 5. **Ruch na wybrane pole**: „move a friendly unit (to a battlefield)”, ruch wroga na inne pole niż baza. Wymaga obsługi walki w trakcie efektu.
 6. **Resztki Deploy**: przenoszenie ekwipunku Deploy (Command: Attack), Bomby, Jarvan IV, „return this to its owner's hand”.
-7. **Show Off** (6 kart, 832).
 8. **Złożone modyfikacje kosztu**: „for each…”, „to a minimum of…”, zniżki dla innych kart.
 9. **Aury z warunkiem** („while I'm at a battlefield…”) i Vision nadane aurą.
-10. **Kontrczary i stos** (7): reakcje poza starciem.
-11. **Burn X i Add**: Burn nie jest opisany w zasadach 2026-07-16, a Add wymaga puli zasobów.
+10. **Rzadkie kontry**: Riposte, Repulse, Rebuttal (przejęcie czaru), Mel (zdolności nie do skontrowania).
+11. **Add z kosztem zmiennym** („Pay any amount of Energy to Add …”), Add opóźnione („at the start of your next Main Phase”).
 12. **Pasywne zdolności legend i pól bitwy**: działają tylko ich zdolności {T}.
 13. Drobne: „Give a unit [Assault N]” w czarach, „Look at / reveal”, „Banish”, „Recycle”, tokeny z nazwą (Mech, Sand Soldier), odwracanie Empowered.

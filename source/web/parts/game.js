@@ -115,12 +115,13 @@ function rerollPlay() {
   $("startGame").disabled = false;
 }
 
-const EFF_PL = { draw: "dobierz", grant: "premia do Might / słowo kluczowe", pump: "+Might", xp: "XP", token: "żeton", ready_unit: "przygotuj jednostkę", ready_self: "przygotuj", damage: "obrażenia", damage_multi: "obrażenia", kill: "zabij", stun: "ogłusz", debuff: "-Might", bounce: "na rękę", recall: "do bazy", move_friend: "przesuń", move_enemy: "przesuń wroga", point: "1 punkt", buff: "buff", channel: "runa", kill_gear: "zniszcz ekwipunek" };
+const EFF_PL = { add: "dodaj do puli", burn: "spal karty z talii", counter: "kontra", draw: "dobierz", grant: "premia do Might / słowo kluczowe", pump: "+Might", xp: "XP", token: "żeton", ready_unit: "przygotuj jednostkę", ready_self: "przygotuj", damage: "obrażenia", damage_multi: "obrażenia", kill: "zabij", stun: "ogłusz", debuff: "-Might", bounce: "na rękę", recall: "do bazy", move_friend: "przesuń", move_enemy: "przesuń wroga", point: "1 punkt", buff: "buff", channel: "runa", kill_gear: "zniszcz ekwipunek" };
 const humanUi = {
   mulligan() { ui.mode = "mulligan"; ui.mullPick = new Set(); render(); return new Promise((res) => (ui.mullRes = res)); },
   main() { ui.mode = "main"; ui.sel.clear(); render(); return new Promise((res, rej) => { ui.turnRes = res; ui.turnRej = rej; }); },
   // "You may pay X (to / if you do) Y" while an ability resolves. The engine needs the answer at once.
-  mayPay(g, p, cost, effs, source) {
+  mayPay(g, p, cost, effs, source, trigger) {
+    if (trigger === "tax") return askYesNo("Kontra", `Bot kontruje Twój czar, chyba że zapłacisz ${costTxt(cost)}. Zapłacić?`, "Tak, zapłać", "Nie", true);
     const what = effs.map((e) => EFF_PL[e.kind] || e.kind).join(", ");
     return askYesNo(`${source ? esc(source.card.name) + ": d" : "D"}opłata`, `Zapłacić ${costTxt(cost)}? Efekt: ${esc(what)}.`, "Tak, zapłać", "Nie", true);
   },
@@ -156,10 +157,20 @@ const humanUi = {
       if (optional) $("puNo").onclick = () => { closeSheet(); res(null); };
     });
   },
+  // A spell or ability of the bot is on the chain: respond with a Reaction (e.g. counter it) or pass.
+  respond(g, p, item) {
+    const prev = ui.mode, pl = ui.sdLoc, pt = ui.sdTiming;
+    ui.mode = "showdown"; ui.sdLoc = g.showdownLoc; ui.sdTiming = "reaction"; ui.sdItem = item; render();
+    return new Promise((res) => (ui.sdRes = (v) => { ui.mode = prev; ui.sdLoc = pl; ui.sdTiming = pt; ui.sdItem = null; ui.sdRes = null; res(v); }));
+  },
+  async burnWho(g, p, k) {
+    const i = await pickOption(`Burn ${k}: kto pali karty z talii?`, ["Bot", "Ty"], true);
+    return i !== 1;
+  },
   showdown(g, p, loc) {
     if (!g.canRespond(p)) return Promise.resolve(null); // nothing castable: pass automatically
-    const prev = ui.mode; ui.mode = "showdown"; ui.sdLoc = loc; render();
-    return new Promise((res) => (ui.sdRes = (v) => { ui.mode = prev; ui.sdRes = null; res(v); }));
+    const prev = ui.mode, pt = ui.sdTiming; ui.mode = "showdown"; ui.sdLoc = loc; ui.sdTiming = "showdown"; ui.sdItem = null; render();
+    return new Promise((res) => (ui.sdRes = (v) => { ui.mode = prev; ui.sdTiming = pt; ui.sdRes = null; res(v); }));
   },
 };
 
@@ -187,7 +198,9 @@ async function act(fn) {
   } finally { ui.busy = false; if (G && G.phase !== "over") render(); }
 }
 
-const locName = (loc) => (loc === RB.BASE ? "bazie" : G.battlefields[loc].card.name);
+// Timing of the open window: a showdown (Action + Reaction) or a response to a spell on the chain (Reaction only).
+const sdT = () => ui.sdTiming || "showdown";
+const locName = (loc) => (loc === RB.BASE ? "bazie" : loc == null || !G.battlefields[loc] ? "polu bitwy" : G.battlefields[loc].card.name);
 const unitById = (uid) => G.units.find((u) => u.uid === +uid);
 
 function canMoveTo(u, dest) {
@@ -271,7 +284,12 @@ async function finishPlay(card, target, accel, inSd, loc = RB.BASE, extra = {}) 
   if (n && others.length) {
     const picked = await pickDiscard(card, Math.min(n, others.length), others);
     if (!picked) { render(); return; }
-    opts = { discard: picked };
+    opts.discard = picked;
+  }
+  // Show Off (rule 832): you may reveal a matching card from your hand.
+  if (prof.showOff) {
+    const cs = G.showCands(me, card);
+    if (cs.length) { const pick = await pickFrom(`Show Off: ${esc(card.name)}`, "Możesz pokazać kartę z ręki. Wtedy działają efekty „if you showed off”.", cs); opts.showOff = pick || false; }
   }
   // Mandatory additional cost ("As an additional cost to play me, ..."): you pick what pays it.
   const ac = RB.profile(card).addCost;
@@ -297,13 +315,14 @@ function pickFrom(title, text, cards) {
 // ---- Activated abilities ({T}: ..., rules 400s) of your units, gear and legend.
 function abilityOk(a) {
   const me = G.players[ME];
-  if (ui.mode === "showdown") return G.canActivate(me, a, "showdown");
+  if (ui.mode === "showdown") return G.canActivate(me, a, sdT());
   return ui.mode === "main" && G.active === ME && !ui.busy && G.canActivate(me, a, "main");
 }
 function abilityWhy(a) {
   const me = G.players[ME], ab = a.ab;
   if (!(ui.mode === "main" && G.active === ME) && ui.mode !== "showdown") return "nie teraz";
   if (ui.mode === "showdown" && ab.timing === "normal") return "w starciu tylko zdolności z Action/Reaction";
+  if (ui.mode === "showdown" && sdT() === "reaction" && ab.timing !== "reaction") return "w odpowiedzi tylko zdolności z Reaction";
   if (ab.exhaust && (a.kind === "unit" ? a.unit.exhausted : a.kind === "gear" ? G.readyGear(me, a.card) <= 0 : me.legendExh)) return "już wyczerpane";
   if (ab.xp > me.xp) return `potrzeba ${ab.xp} XP`;
   if (!G.canPay(me, G.abilityCost(a))) return "za mało run";
@@ -331,7 +350,7 @@ function doAbility(key, target, inSd) {
 // Trash. Spells with Flow (rule 829) can be played from here for their flow cost, then they are banished.
 function flowOk(c) {
   const me = G.players[ME];
-  if (ui.mode === "showdown") return G.flowPlayable(me, "showdown").includes(c);
+  if (ui.mode === "showdown") return G.flowPlayable(me, sdT()).includes(c);
   return ui.mode === "main" && G.active === ME && !ui.busy && G.flowPlayable(me).includes(c);
 }
 function trashSheet(pi) {
@@ -469,7 +488,7 @@ function hudHtml(p, isMe) {
     `<i class="${i < p.points ? "on" : ""} ${fresh && i >= from && i < p.points ? "new" : ""}" ${fresh && i >= from && i < p.points ? `style="${delay(fx.ptsT[pi])}"` : ""}></i>`).join("");
   const leg = p.deck.legend;
   const extra = isMe
-    ? `<span>Ręka <b>${p.hand.length}</b></span><span>Talia <b>${p.library.length}</b></span><button class="hudbtn${isMe && G.flowPlayable(p, ui.mode === "showdown" ? "showdown" : "main").length && (ui.mode === "showdown" || (ui.mode === "main" && G.active === ME)) ? " ok" : ""}" data-trash="${p.idx}" title="Pokaż cmentarz">Odrzucone <b>${p.trash.length}</b></button>${p.xp ? `<span>XP <b>${p.xp}</b></span>` : ""}<span>Tura <b>${G.turn}</b></span>`
+    ? `<span>Ręka <b>${p.hand.length}</b></span><span>Talia <b>${p.library.length}</b></span><button class="hudbtn${isMe && G.flowPlayable(p, ui.mode === "showdown" ? sdT() : "main").length && (ui.mode === "showdown" || (ui.mode === "main" && G.active === ME)) ? " ok" : ""}" data-trash="${p.idx}" title="Pokaż cmentarz">Odrzucone <b>${p.trash.length}</b></button>${p.xp ? `<span>XP <b>${p.xp}</b></span>` : ""}<span>Tura <b>${G.turn}</b></span>`
     : `<span class="cardback" title="Karty w ręce bota">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span><b>${p.hand.length}</b>
        <span>Talia <b>${p.library.length}</b></span>${p.championZone ? `<button class="chip" data-champview="1">Bohater: ${esc(shortName(p.championZone))}</button>` : ""}`;
   return `<div class="hud ${isMe ? "me" : "bot"} ${G.active === pi && G.phase !== "over" ? "active" : ""}">
@@ -477,7 +496,7 @@ function hudHtml(p, isMe) {
     <div style="min-width:0"><div class="nm">${isMe ? "Ty" : "Bot"}<small>${esc(shortName(leg))}</small></div><div class="track" aria-label="${p.points} z ${RB.VICTORY_SCORE} punktów">${track}</div></div>
     <div class="bigpts">${p.points}<small>/ ${RB.VICTORY_SCORE} PKT</small></div>
     <div class="hudrow">${extra}${gearChips(p, isMe)}</div>
-    <div class="runerow"><span class="energy" title="Gotowe runy"><b>${ready}</b>/${p.runes.length}<small>run</small></span><span class="runes">${runesHtml(p)}</span></div></div>`;
+    <div class="runerow"><span class="energy" title="Gotowe runy"><b>${ready}</b>/${p.runes.length}<small>run</small></span><span class="runes">${runesHtml(p)}</span>${p.pool.length ? `<span class="pool" title="Pula run (Add): przepada na koniec tury">+${p.pool.filter((t) => t.e).length}E ${p.pool.filter((t) => !t.e).length ? "+" + p.pool.filter((t) => !t.e).length + "M" : ""}</span>` : ""}</div></div>`;
 }
 
 // Gear in the base. Unattached Equipment can be attached by paying its Equip cost (rule 818).
@@ -513,7 +532,7 @@ function render() {
       <div class="half" data-drop="${bf.idx}">${here.filter((u) => u.owner === ME).map(U).join("")}${ghostsAt(bf.idx, ME)}</div>
       ${hiddenHtml(bf)}${deployHtml(bf)}${sendBtn(bf.idx)}${clash}</div>`;
   };
-  const okSet = new Set(myMain ? G.playable(me) : ui.mode === "showdown" ? G.playable(me, "showdown") : []);
+  const okSet = new Set(myMain ? G.playable(me) : ui.mode === "showdown" ? G.playable(me, sdT()) : []);
   const champ = me.championZone ? cardFrame(me.championZone, 'data-champ="1"', okSet.has(me.championZone) ? "ok" : "") : "";
   const hand = me.hand.map((c, i) => cardFrame(c, `data-hand="${i}"`, okSet.has(c) ? "ok" : "")).join("");
   const empty = '<span class="emptyz">pusto</span>';
@@ -617,7 +636,8 @@ function renderBar(myMain, okSet) {
       btns = `<button data-act="notarget">Wybierz za mnie</button><button data-act="canceltarget">Anuluj</button>`;
       break;
     case "showdown":
-      prompt = `Starcie na ${locName(ui.sdLoc)}! Zagraj Akcję lub Reakcję albo pasuj.`;
+      prompt = ui.sdItem ? `Bot ${ui.sdItem.kind === "spell" ? "rzuca" : "używa"} ${ui.sdItem.card.name}${ui.sdItem.target ? " na " + ui.sdItem.target.card.name : ""}. Odpowiedz Reakcją albo pasuj.`
+        : `Starcie na ${locName(ui.sdLoc)}! Zagraj Akcję lub Reakcję albo pasuj.`;
       btns = `<button class="pass" data-act="pass">Pasuj</button>`;
       break;
     default: prompt = G.active === BOTI ? "Bot myśli…" : "Rozgrywanie…";
@@ -641,7 +661,7 @@ function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}
   if (fromHand && G) {
     const me = G.players[ME], sd = ui.mode === "showdown";
     const myMain = ui.mode === "main" && G.active === ME && !ui.busy;
-    const ok = sd ? G.playable(me, "showdown").includes(card) : myMain && G.playable(me).includes(card);
+    const ok = sd ? G.playable(me, sdT()).includes(card) : myMain && G.playable(me).includes(card);
     if (ok) {
       // Units go to your base or to a battlefield you control.
       const locs = playLocs(card, sd);
@@ -858,7 +878,7 @@ addEventListener("pointerup", (e) => {
   if (!t) return;
   const me = G.players[ME], sd = ui.mode === "showdown";
   if (card) {
-    const ok = sd ? G.playable(me, "showdown").includes(card) : ui.mode === "main" && G.playable(me).includes(card);
+    const ok = sd ? G.playable(me, sdT()).includes(card) : ui.mode === "main" && G.playable(me).includes(card);
     if (!ok) { note(sd ? `${card.name}: w starciu tylko Action i Reaction, na które masz runy.` : `${card.name}: za mało run.`); return; }
     if (t.kind === "target") finishPlay(card, t.unit, false, sd);
     else beginPlay(card, false, t.loc ?? RB.BASE);
@@ -909,7 +929,7 @@ function ctxItemsFor(target) {
   if (hand) {
     const card = hand.dataset.champ ? me.championZone : me.hand[+hand.dataset.hand];
     if (!card) return null;
-    const ok = sd ? G.playable(me, "showdown").includes(card) : myMain && G.playable(me).includes(card);
+    const ok = sd ? G.playable(me, sdT()).includes(card) : myMain && G.playable(me).includes(card);
     const items = [];
     const locs = playLocs(card, sd);
     for (const l of locs) {
