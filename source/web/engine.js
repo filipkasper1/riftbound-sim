@@ -94,7 +94,7 @@ const RB = (() => {
     const key = card.type + "|" + card.text;
     if (profCache.has(key)) return profCache.get(key);
     const p = { accelerate: false, assault: 0, shield: 0, tank: false, ganking: false, deflect: false, hidden: false,
-      temporary: false, timing: "normal", equip: 0, effects: [], unsupported: [], empower: null,
+      temporary: false, timing: "normal", equip: 0, effects: [], unsupported: [], empower: null, addCost: null,
       emp: { might: 0, assault: 0, shield: 0, tank: false, ganking: false, deflect: false } };
     // Rule 827: "[Empower] cost" = "[cost]: Empower this. Play only if not Empowered."
     // Rule 828: "[Empowered][>] text" is only active while this has the Empowered status.
@@ -124,6 +124,16 @@ const RB = (() => {
       segs.push(raw);
     }
     let t = segs.join(" / ").replace(/\([^)]*\)/g, " ").toLowerCase().replace(/[\[\]]/g, " ");
+    // Mandatory additional costs ("As an additional cost to play me, kill a friendly unit"). The card cannot be played
+    // unless the cost can be paid (rule 357: costs are paid in full while playing). Optional ones ("you may") are skipped.
+    t = t.replace(/ {2,}/g, " ");
+    const ac = t.match(/as an additional cost to play (?:me|this),\s*(kill|return|exhaust) (?:a|an) (?:friendly )?(mighty )?(unit|gear)( to its owner's hand)?/)
+      || t.match(/as an additional cost to play (?:me|this),\s*(kill) (?:a|an) ((?:bird|cat|dog|poro)(?:, (?:or )?(?:bird|cat|dog|poro))*) you control/);
+    if (ac) {
+      const tags = ac[3] === undefined && ac[2] ? ac[2].split(/,\s*(?:or )?/).map((x) => x.trim()) : null;
+      p.addCost = tags ? { act: "kill", what: "unit", tags } : { act: ac[1], what: ac[3], mighty: !!ac[2] };
+      t = t.replace(ac[0], " ");
+    }
     for (const kw of KEYWORDS) {
       const rx = new RegExp(`\\b${kw}\\b`);
       if (rx.test(t)) { p[kw] = true; t = t.replace(rx, " "); }
@@ -360,12 +370,37 @@ const RB = (() => {
       const c = [...p.hand];
       if (p.championZone && timing === "main") c.push(p.championZone);
       return c.filter((card) => (timing === "main" || (card.type === "Spell" && ["action", "reaction"].includes(profile(card).timing)))
-        && this.canPay(p, card));
+        && this.canPay(p, card) && this.addCostOk(p, card));
+    }
+    // Things that can pay a card's mandatory additional cost (units / gear of the player).
+    addCostCands(p, card) {
+      const ac = profile(card).addCost;
+      if (!ac) return [];
+      if (ac.what === "gear") return [...p.gear];
+      return this.unitsOf(p.idx).filter((u) => (ac.act !== "exhaust" || !u.exhausted) && (!ac.mighty || u.might >= 5)
+        && (!ac.tags || ac.tags.some((tg) => (u.card.tags || []).some((x) => x.toLowerCase() === tg))));
+    }
+    addCostOk(p, card) { return !profile(card).addCost || this.addCostCands(p, card).length > 0; }
+    payAddCost(p, card, choice) {
+      const ac = profile(card).addCost, cands = this.addCostCands(p, card);
+      const pick = cands.includes(choice) ? choice
+        : ac.what === "gear" ? [...cands].sort((a, b) => (a.energy + a.power) - (b.energy + b.power))[0]
+        : [...cands].sort((a, b) => (a.might + (a.card.energy || 0)) - (b.might + (b.card.energy || 0)))[0];
+      const name = pick.card ? pick.card.name : pick.name;
+      if (ac.what === "gear") { p.gear.splice(p.gear.indexOf(pick), 1); if (ac.act === "kill") p.trash.push(pick); else p.hand.push(pick); }
+      else if (ac.act === "exhaust") pick.exhausted = true;
+      else if (ac.act === "kill") pick.damage += 1e4;
+      else { this.units.splice(this.units.indexOf(pick), 1); if (pick.equipment) p.gear.push(...pick.equipment); if (!pick.card.isToken) p.hand.push(pick.card); }
+      const verb = { kill: "zabija", return: "cofa na rękę", exhaust: "wyczerpuje" }[ac.act];
+      this.log(`${this.pname(p)} płaci dodatkowy koszt ${card.name}: ${verb} ${name}`, "play", { card, p: p.idx });
+      if (ac.act === "kill") this.killDead();
     }
     // Where a unit may be played: your base, or a battlefield you control.
     deployLocs(p) { return [BASE, ...this.battlefields.filter((b) => b.controller === p.idx).map((b) => b.idx)]; }
     playCard(p, card, target = null, accel = false, loc = BASE, opts = {}) {
+      if (!this.addCostOk(p, card)) return false; // an unpaid additional cost means the card cannot be played
       this._discard = opts.discard || null; // cards the player chose for "discard N" (rule: the player picks)
+      if (profile(card).addCost) this.payAddCost(p, card, opts.addCost);
       this.pay(p, card, accel);
       if (card === p.championZone) p.championZone = null; else p.hand.splice(p.hand.indexOf(card), 1);
       const prof = profile(card);

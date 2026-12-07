@@ -180,8 +180,41 @@ async function finishPlay(card, target, accel, inSd, loc = RB.BASE) {
     if (!picked) { render(); return; }
     opts = { discard: picked };
   }
+  // Mandatory additional cost ("As an additional cost to play me, ..."): you pick what pays it.
+  const ac = RB.profile(card).addCost;
+  if (ac) {
+    const cands = G.addCostCands(me, card);
+    if (!cands.length) { render(); return; }
+    const pick = cands.length === 1 ? cands[0] : await pickAddCost(card, ac, cands);
+    if (!pick) { render(); return; }
+    opts.addCost = pick;
+  }
   if (inSd) { ui.sdRes([card, target, opts]); render(); return; }
   act(() => G.playCard(me, card, target, accel, loc, opts));
+}
+function addCostText(ac) {
+  const what = ac.what === "gear" ? "przyjazny ekwipunek" : ac.tags ? "swojego ptaka, kota, psa lub poro" : ac.mighty ? "przyjazną jednostkę z Mighty (5+ Siły)" : "przyjazną jednostkę";
+  return { kill: "zabij ", return: "cofnij na rękę ", exhaust: "wyczerp " }[ac.act] + what;
+}
+function pickAddCost(card, ac, cands) {
+  return new Promise((res) => {
+    let sel = -1;
+    const cardOf = (x) => x.card || x;
+    const draw = () => openSheet(`<h3>Dodatkowy koszt</h3>
+      <p class="note">Aby zagrać ${esc(card.name)}, musisz: ${esc(addCostText(ac))}. Wybierz.</p>
+      <div class="mull">${cands.map((x, i) => cardFrame(cardOf(x), `data-ac="${i}"`, sel === i ? "picked" : "")).join("")}</div>
+      <div class="btns"><button data-ac-cancel="1">Anuluj</button><button class="primary" data-ac-ok="1" ${sel >= 0 ? "" : "disabled"}>Zapłać i zagraj</button></div>`);
+    const h = (e) => {
+      const b = e.target.closest("[data-ac], [data-ac-ok], [data-ac-cancel]");
+      if (!b) return;
+      e.stopPropagation(); e.preventDefault();
+      if (b.dataset.ac !== undefined) { sel = +b.dataset.ac; draw(); return; }
+      document.removeEventListener("click", h, true); closeSheet();
+      res(b.dataset.acOk ? cands[sel] : null);
+    };
+    document.addEventListener("click", h, true);
+    draw();
+  });
 }
 function pickDiscard(card, n, cards) {
   return new Promise((res) => {
@@ -435,6 +468,7 @@ function cardSheet(card, { fromHand = false, unit = null } = {}) {
       }
     } else if (sd) info = "W starciu możesz zagrać tylko czary z Action lub Reaction, na które masz runy.";
     else if (!myMain) info = "Karty zagrywasz w swojej fazie głównej.";
+    else if (G.canPay(me, card) && !G.addCostOk(me, card)) info = `Nie możesz zapłacić dodatkowego kosztu: ${esc(addCostText(prof.addCost))}.`;
     else info = `Za mało run: potrzeba ${card.energy} Energii${card.power ? ` i ${card.power} Mocy (${card.domains.map((d) => DOMPL[d]).join("/")})` : ""}.`;
   }
   if (unit) {
