@@ -1397,7 +1397,7 @@ const RB = (() => {
     [/buff (?:a|an|target|me|another) ?(?:friendly )?(?:unit)?/, () => ["buff", 1]],
     [/give (?:a|an|target) (?:friendly )?unit \+(\d+) might this turn/, (m) => ["pump", +m[1]]],
     [new RegExp(`channel ${NUM} runes?( exhausted)?`), (m) => ["channel", n(m[1]), { exhausted: !!m[2] }]],  // rule 430.2.a: ready unless the text says exhausted
-    [/play (?:a|an|one|two|three|\d+) (\d+) might [\w ]*?unit tokens?/, (m) => ["token", +m[1]]],
+    [new RegExp(`play ${NUMW} (\\d+) might ([a-z' ]*?)unit tokens?`), (m) => ["token", +m[2], { count: n(m[1]), tname: m[3].trim() }]], // "... tokens from Bilgewater": the count still counts
     [/return (?:a|an|target|another) (?:enemy )?unit(?: at a battlefield)?(?: with \d+ might or less)? to (?:its owner's )?hand/, () => ["bounce", 0]],
     [/recall (?:a|an|target) (?:enemy )?unit/, () => ["recall", 0]],
     [/^move (?:a|an|target) (?:enemy )?unit(?: at a battlefield| from a battlefield)? to (?:its|their) base$/, () => ["recall", 0]],
