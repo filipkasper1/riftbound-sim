@@ -1,0 +1,52 @@
+{
+  "epic": {
+    "label": "Epic (cinematic)",
+    "sounds": {
+      "click": [0.3, "Deep cinematic UI tick, short low wooden knock with subtle metal resonance, dry, no music"],
+      "select": [0.4, "Short cinematic shimmer swell, deep soft whoosh with a low bell ping, epic fantasy UI, no music"],
+      "card": [0.8, "Heavy parchment card slammed onto a stone war table, deep thump with a cinematic low boom, no music"],
+      "botcard": [0.8, "Enemy slams a card on a stone table, dark deep boom with a menacing low drone tail, cinematic, no music"],
+      "spell": [1.3, "Epic cinematic spell cast, deep rushing magical whoosh building into a powerful low boom and sparkling debris, no music"],
+      "gear": [0.9, "Heavy plate armor and greatsword clanking together, deep forged metal impact with a ringing anvil tail, cinematic, no music"],
+      "draw": [0.5, "Thick parchment card pulled from a leather deck, deep soft slide, cinematic foley, no music"],
+      "move": [0.9, "Heavy armored soldiers stomping forward in unison, deep boots and chainmail rattle, cinematic war march, no music"],
+      "hit": [0.5, "Massive cinematic sword strike on a shield, deep bass impact with a sharp metallic crack, no music"],
+      "death": [1.1, "Giant warrior falls, heavy armor crashing on the ground followed by a deep dark sub-bass rumble, cinematic, no voice, no music"],
+      "clash": [1.4, "Epic cinematic battle impact, two armies collide, huge drum hit and clashing steel with a deep booming tail, no voices, no music"],
+      "score": [1.2, "Epic cinematic victory hit, huge taiko drum and bright brass-like stab with golden shimmer, gaining a point, no vocals"],
+      "point": [1.0, "Dark cinematic war drum hit with a deep ominous brass-like drone, enemy gains ground, no vocals"],
+      "rune": [0.7, "Ancient stone rune ignites, deep resonant stone grind with a glowing magical hum, cinematic, no music"],
+      "buff": [0.9, "Cinematic power-up, deep rising whoosh into a warm heroic shimmer, warrior empowered, no music"],
+      "stun": [0.8, "Heavy concussive blow, deep thud followed by a high ringing tinnitus whine, cinematic, no music"],
+      "error": [0.35, "Low muted cinematic thud, short deep negative knock, soft, no music"],
+      "win": [3.5, "Epic cinematic victory stinger, massive drums and triumphant heroic brass swell with choir-like synth pad, short, no lyrics"],
+      "lose": [3.5, "Epic cinematic defeat stinger, slow deep drum and mournful low brass fading into dark rumble, short, no lyrics"],
+      "turn": [1.1, "Cinematic war horn blast, short deep heroic horn call with a booming drum, your turn begins, no music bed"]
+    }
+  },
+  "retro": {
+    "label": "Retro (8-bit)",
+    "sounds": {
+      "click": [0.2, "8-bit chiptune menu blip, short square wave tick, retro video game UI"],
+      "select": [0.3, "8-bit chiptune selection beep, quick rising two-note square wave, retro game UI"],
+      "card": [0.5, "8-bit chiptune card play sound, quick noise swish into a bright square wave pop, retro game"],
+      "botcard": [0.5, "8-bit chiptune enemy card play, quick noise swish into a low descending square wave pop, retro game"],
+      "spell": [1.0, "8-bit chiptune magic spell, fast rising arpeggio with sparkly pulse wave and noise burst, retro video game"],
+      "gear": [0.6, "8-bit chiptune item equip sound, metallic noise clank with a short bright jingle, retro RPG"],
+      "draw": [0.3, "8-bit chiptune quick card draw, short white noise swipe and soft blip, retro game"],
+      "move": [0.6, "8-bit chiptune footsteps, quick sequence of noise steps with a small whoosh, retro RPG party moving"],
+      "hit": [0.35, "8-bit chiptune hit sound, short crunchy noise burst with a downward pitch blip, retro game damage"],
+      "death": [0.9, "8-bit chiptune enemy defeated, descending square wave tones and noise crumble, retro video game"],
+      "clash": [1.0, "8-bit chiptune battle start, loud noise crash with rapid clashing blips, retro RPG encounter"],
+      "score": [0.9, "8-bit chiptune coin and point jingle, bright fast rising arpeggio, retro video game reward"],
+      "point": [0.8, "8-bit chiptune ominous jingle, short descending minor arpeggio, retro game opponent scores"],
+      "rune": [0.5, "8-bit chiptune power crystal activate, soft pulsing square wave hum with a bright blip, retro"],
+      "buff": [0.7, "8-bit chiptune power-up, fast upward sweep arpeggio, retro video game level up"],
+      "stun": [0.6, "8-bit chiptune stun effect, wobbling vibrato square wave with dizzy beeps, retro game"],
+      "error": [0.3, "8-bit chiptune error buzz, low double square wave tone, retro menu denied"],
+      "win": [3.0, "8-bit chiptune victory fanfare, short triumphant retro game level clear jingle"],
+      "lose": [3.0, "8-bit chiptune game over jingle, short sad descending retro melody"],
+      "turn": [0.9, "8-bit chiptune your turn alert, bright three note rising jingle, retro game"]
+    }
+  }
+}

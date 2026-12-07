@@ -29,7 +29,9 @@ tdecks = json.loads((root / "data" / "tournament_decks.json").read_text())  # da
 js = js.replace("__TDECKS__", json.dumps(tdecks, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
 import base64
 sfx_dir = root / "data" / "sfx"  # ElevenLabs sound effects (data/sfx_raw -> trimmed + peak-normalised mono MP3)
-sfx = {p.stem: "data:audio/mpeg;base64," + base64.b64encode(p.read_bytes()).decode() for p in sorted(sfx_dir.glob("*.mp3"))} if sfx_dir.exists() else {}
+enc = lambda d: {p.stem: "data:audio/mpeg;base64," + base64.b64encode(p.read_bytes()).decode() for p in sorted(d.glob("*.mp3"))}
+# packs: data/sfx/*.mp3 = "hextech"; each subfolder (epic, retro, ...) is another pack (data/gen_sfx_packs.py)
+sfx = ({"hextech": enc(sfx_dir), **{d.name: enc(d) for d in sorted(sfx_dir.iterdir()) if d.is_dir()}}) if sfx_dir.exists() else {}
 js = js.replace("__SFXDATA__", json.dumps(sfx, separators=(",", ":")))
 js = js.replace("__POOL__", json.dumps(pool, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
 html = head + read("body.html") + "\n<script>\n" + (here / "engine.js").read_text() + "\n</script>\n<script>\n" + (here / "scripts.js").read_text() + "\n</script>\n" + js

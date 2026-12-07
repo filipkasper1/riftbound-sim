@@ -5,18 +5,18 @@
 const SFX = (() => {
   let ctx = null, master = null, noiseBuf = null;
   const last = new Map();
-  const S = { on: store.get("rb-sfx") !== "0", vol: +(store.get("rb-vol") || 0.6), style: store.get("rb-sfxstyle") || "rec" };
-  const DATA = __SFXDATA__;
+  const S = { on: store.get("rb-sfx") !== "0", vol: +(store.get("rb-vol") || 0.6), style: ({ rec: "hextech" })[store.get("rb-sfxstyle")] || store.get("rb-sfxstyle") || "hextech" };
+  const DATA = __SFXDATA__; // { pack: { file: dataURL } }
   // game event -> recorded files (one picked at random), relative gain, playback rate
   const REC = { click: [["click"], 0.35], select: [["select"], 0.5], card: [["card", "card-2"], 0.8], botcard: [["botcard"], 0.7], spell: [["spell"], 0.75],
     gear: [["gear"], 0.7], draw: [["draw"], 0.55], move: [["move"], 0.6], hit: [["hit", "hit-2"], 0.7], death: [["death"], 0.75], clash: [["clash"], 0.8],
     score: [["score"], 0.85], scoreBot: [["point"], 0.8], turnMe: [["turn"], 0.7], turnBot: [["turn"], 0.55, 0.82], rune: [["rune"], 0.45], buff: [["buff"], 0.65],
     stun: [["stun"], 0.7], win: [["win"], 0.9], lose: [["lose"], 0.9], error: [["error"], 0.6] };
   const bufs = {};
-  const loadRec = () => { for (const [k, url] of Object.entries(DATA)) { if (bufs[k]) continue; bufs[k] = "loading";
+  const loadRec = () => { if (!ctx || !DATA[S.style]) return; for (const [n, url] of Object.entries(DATA[S.style])) { const k = S.style + "/" + n; if (bufs[k]) continue; bufs[k] = "loading";
     try { const bin = atob(url.slice(url.indexOf(",") + 1)), arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       ctx.decodeAudioData(arr.buffer, (b) => (bufs[k] = b), () => (bufs[k] = null)); } catch (e) { bufs[k] = null; } } };
-  const playRec = (name) => { const r = REC[name]; if (!r || S.style !== "rec") return false; const ks = r[0].filter((k) => bufs[k] && bufs[k] !== "loading"); if (!ks.length) return false;
+  const playRec = (name) => { const r = REC[name]; if (!r || !DATA[S.style]) return false; const ks = r[0].map((n) => S.style + "/" + n).filter((k) => bufs[k] && bufs[k] !== "loading"); if (!ks.length) return false;
     const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = bufs[ks[Math.floor(Math.random() * ks.length)]]; src.playbackRate.value = r[2] || 1; g.gain.value = r[1];
     src.connect(g); g.connect(master); src.start(); return true; };
   const init = () => {
@@ -79,8 +79,8 @@ const SFX = (() => {
   const burst = (names) => { [...new Set(names)].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)).slice(0, 4).forEach((n, i) => play(n, i * 90)); };
   const setOn = (v) => { S.on = v; store.set("rb-sfx", v ? "1" : "0"); if (v) play("click"); };
   const setVol = (v) => { S.vol = v; store.set("rb-vol", String(v)); if (master) master.gain.value = v; };
-  const setStyle = (v) => { S.style = v; store.set("rb-sfxstyle", v); };
-  return { play, burst, setOn, setVol, setStyle, S, names: Object.keys(SOUNDS), rec: Object.keys(DATA) };
+  const setStyle = (v) => { S.style = v; store.set("rb-sfxstyle", v); loadRec(); };
+  return { play, burst, setOn, setVol, setStyle, S, names: Object.keys(SOUNDS), rec: Object.keys(DATA[S.style] || {}), packs: Object.keys(DATA) };
 })();
 // Quiet click on every button press (game events have their own sounds).
 document.addEventListener("click", (e) => { if (e.target.closest("button, [role=button], .mtile, select, input[type=checkbox]")) SFX.play("click"); }, true);

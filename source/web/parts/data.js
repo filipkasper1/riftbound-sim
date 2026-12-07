@@ -40,7 +40,7 @@ $("dragOn").checked = SET.drag;
 $("dragOn").addEventListener("change", () => { SET.drag = $("dragOn").checked; store.set("rb-drag", SET.drag ? "1" : "0"); });
 $("sfxOn").checked = SFX.S.on; $("sfxVol").value = SFX.S.vol;
 $("sfxOn").addEventListener("change", () => SFX.setOn($("sfxOn").checked));
-$("sfxStyle").value = SFX.S.style; $("sfxStyle").addEventListener("change", () => { SFX.setStyle($("sfxStyle").value); SFX.play("card"); });
+$("sfxStyle").value = SFX.S.style; $("sfxStyle").addEventListener("change", () => { SFX.setStyle($("sfxStyle").value); SFX.play("card", 250); });
 $("sfxVol").addEventListener("input", () => SFX.setVol(+$("sfxVol").value));
 $("sfxTest").addEventListener("click", () => { let i = 0; for (const n of ["card", "spell", "clash", "hit", "death", "score"]) SFX.play(n, 150 + i++ * 450); });
 $("displayPanel").hidden = false;
