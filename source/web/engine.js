@@ -392,6 +392,43 @@ const RB = (() => {
         && (!ac.tags || ac.tags.some((tg) => (u.card.tags || []).some((x) => x.toLowerCase() === tg))));
     }
     addCostOk(p, card) { return !profile(card).addCost || this.addCostCands(p, card).length > 0; }
+    // Hidden (rules 421, 811): on your turn, pay [A] (1 Power of any domain) to hide the card facedown at a battlefield
+    // you control with an empty facedown slot. From the next turn it has Reaction and can be played from there for [0];
+    // its targets must be at that battlefield and a hidden unit/gear enters there.
+    hideCost() { return { name: "Hide", energy: 0, power: 1, domains: [] }; }
+    hideSpots(p) { return this.battlefields.filter((b) => b.controller === p.idx && !b.hidden); }
+    canHide(p, card) {
+      return !!card && profile(card).hidden && this.active === p.idx && (p.hand.includes(card) || p.championZone === card)
+        && this.hideSpots(p).length > 0 && this.canPay(p, this.hideCost());
+    }
+    hide(p, card, bfIdx = null) {
+      if (!this.canHide(p, card)) return false;
+      const spots = this.hideSpots(p), b = spots.find((x) => x.idx === bfIdx) || spots[0];
+      this.pay(p, this.hideCost());
+      if (card === p.championZone) p.championZone = null; else p.hand.splice(p.hand.indexOf(card), 1);
+      b.hidden = { card, owner: p.idx, turn: this.turn };
+      this.log(`${this.pname(p)} ukrywa kartę zakrytą na ${b.card.name} (Hidden)`, "play", { p: p.idx, loc: b.idx });
+      return true;
+    }
+    hiddenTargetsOk(p, b) {
+      const card = b.hidden.card;
+      if (card.type !== "Spell") return true;
+      const effs = profile(card).effects.filter((e) => e.trigger === "play");
+      const needEnemy = effs.some((e) => ["damage", "kill", "stun", "bounce", "recall", "debuff"].includes(e.kind));
+      const needFriend = effs.some((e) => ["buff", "pump"].includes(e.kind));
+      if (needEnemy && !this.unitsOf(this.opp(p.idx), b.idx).length) return false; // rule 811.1.d: no valid target there
+      if (needFriend && !needEnemy && !this.unitsOf(p.idx, b.idx).length) return false;
+      return true;
+    }
+    hiddenPlayable(p) {
+      return this.battlefields.filter((b) => b.hidden && b.hidden.owner === p.idx && b.controller === p.idx && b.hidden.turn < this.turn
+        && this.addCostOk(p, b.hidden.card) && this.hiddenTargetsOk(p, b));
+    }
+    playHidden(p, bfIdx, target = null, opts = {}) {
+      const b = this.battlefields[bfIdx];
+      if (!b || !this.hiddenPlayable(p).includes(b)) return false;
+      return this.playCard(p, b.hidden.card, target, false, bfIdx, { ...opts, fromHidden: bfIdx });
+    }
     payAddCost(p, card, choice) {
       const ac = profile(card).addCost, cands = this.addCostCands(p, card);
       const pick = cands.includes(choice) ? choice
@@ -410,13 +447,21 @@ const RB = (() => {
     deployLocs(p) { return [BASE, ...this.battlefields.filter((b) => b.controller === p.idx).map((b) => b.idx)]; }
     playCard(p, card, target = null, accel = false, loc = BASE, opts = {}) {
       if (!this.addCostOk(p, card)) return false; // an unpaid additional cost means the card cannot be played
+      const hb = opts.fromHidden != null ? this.battlefields[opts.fromHidden] : null;
+      if (hb && !(hb.hidden && hb.hidden.card === card)) return false;
       this._discard = opts.discard || null; // cards the player chose for "discard N" (rule: the player picks)
       if (profile(card).addCost) this.payAddCost(p, card, opts.addCost);
-      this.pay(p, card, accel);
-      if (card === p.championZone) p.championZone = null; else p.hand.splice(p.hand.indexOf(card), 1);
+      if (hb) { // played from Hidden for [0]
+        hb.hidden = null; this._restrictLoc = hb.idx; accel = false;
+        this.log(`${this.pname(p)} odkrywa ${card.name} na ${hb.card.name} (z ukrycia, za 0)`, "play", { card, p: p.idx, loc: hb.idx });
+      }
+      else {
+        this.pay(p, card, accel);
+        if (card === p.championZone) p.championZone = null; else p.hand.splice(p.hand.indexOf(card), 1);
+      }
       const prof = profile(card);
       if (card.type === "Unit") {
-        const at = this.deployLocs(p).includes(loc) ? loc : BASE;
+        const at = hb ? hb.idx : this.deployLocs(p).includes(loc) ? loc : BASE;
         const u = this.spawn(p.idx, card, at, !accel && !prof.enterReady && !(at !== BASE && prof.enterReadyBf));
         this.log(`${this.pname(p)} zagrywa ${card.name} (${u.might})${at !== BASE ? " na " + this.battlefields[at].card.name : ""}${accel ? ", przyspieszona" : ""}`, "play", { card, p: p.idx, loc: at });
         this.resolve(p, prof.effects, "play", target, u);
@@ -430,8 +475,9 @@ const RB = (() => {
         this.resolve(p, prof.effects, "play", target);
         p.trash.push(card);
       }
-      this._discard = null;
+      this._discard = null; this._restrictLoc = null;
       this.cleanup();
+      return true;
     }
     // Equip: pay the Equip cost and attach the gear to a unit you control (rule 818.1.c.2).
     canEquip(p, card) {
@@ -474,9 +520,10 @@ const RB = (() => {
         if (e.trigger !== trigger) continue;
         const harmful = ["damage", "kill", "stun", "bounce", "recall", "debuff"].includes(e.kind);
         let t = target && this.units.includes(target) && ((target.owner !== p.idx) === harmful) ? target : null;
-        if (e.here) {
-          // Restricted to units at this unit's location.
-          const near = source ? this.unitsOf(harmful ? o : p.idx, source.loc).filter((u) => u !== source) : [];
+        const hereLoc = e.here && source ? source.loc : this._restrictLoc != null ? this._restrictLoc : null;
+        if (hereLoc !== null && (harmful || ["buff", "pump", "ready_unit"].includes(e.kind) || e.here)) {
+          // Restricted to units at one location ("here", or the battlefield a hidden card was played from, rule 811.1.d.2).
+          const near = this.unitsOf(harmful ? o : p.idx, hereLoc).filter((u) => !harmful || u !== source);
           if (!near.includes(t)) t = null;
           if (!t && near.length) {
             const k = e.kind === "damage" ? near.filter((u) => u.lethal <= e.amount) : [];
@@ -528,6 +575,11 @@ const RB = (() => {
     cleanup() {
       while (this.killDead()) { /* repeat for deathknell chains */ }
       for (const bf of this.battlefields) if (bf.controller !== null && !this.unitsAt(bf.idx).length) bf.controller = null;
+      for (const bf of this.battlefields) if (bf.hidden && bf.controller !== bf.hidden.owner) { // rules 107.3.d, 466.5.c
+        this.players[bf.hidden.owner].trash.push(bf.hidden.card);
+        this.log(`Zakryta karta na ${bf.card.name} trafia na cmentarz (${bf.hidden.card.name})`, "death", { p: bf.hidden.owner });
+        bf.hidden = null;
+      }
       this.checkWin();
     }
     checkWin() {
@@ -720,6 +772,10 @@ const RB = (() => {
       return [best, target];
     }
     *steps(g, p) {
+      for (const b of g.hiddenPlayable(p)) {
+        const c = b.hidden.card;
+        if (c.type !== "Spell" || this.value(g, p, c)[0] > 0) { g.playHidden(p, b.idx); yield null; }
+      }
       for (let i = 0; i < 30; i++) {
         const opts = g.playable(p).map((c) => [...this.value(g, p, c), c]).filter((o) => o[0] > 0);
         if (!opts.length) break;
@@ -728,6 +784,9 @@ const RB = (() => {
         yield null;
       }
       for (const gc of [...p.gear]) if (g.canEquip(p, gc)) { g.equip(p, gc); yield null; }
+      // Hide a leftover Hidden card (costs a rune of Power) when there are runes to spare.
+      const hc = p.hand.filter((c) => profile(c).hidden).sort((a, b) => (b.energy + b.power) - (a.energy + a.power))[0];
+      if (hc && p.runes.length >= 4 && g.canHide(p, hc)) { g.hide(p, hc); yield null; }
       for (const u of g.unitsOf(p.idx).sort((a, b) => b.might - a.might)) {
         const e = u.prof.emp;
         if ((e.might || e.assault || e.shield || e.tank) && g.canEmpower(p, u)) { g.empower(p, u); yield null; }
@@ -772,16 +831,17 @@ const RB = (() => {
       const [a, d] = simulate(theirs, mine); return (d > 0 && a === 0 ? 5 : 0) + d - a;
     }
     showdownPlay(g, p, loc) {
-      const cards = g.playable(p, "showdown");
+      const cards = g.playable(p, "showdown").map((c) => [c, null]);
+      for (const b of g.hiddenPlayable(p)) if (b.idx === loc && b.hidden.card.type === "Spell") cards.push([b.hidden.card, b.idx]);
       if (!cards.length) return null;
       const base = this.outcome(g, p, loc), here = g.unitsAt(loc);
       let best = 0, choice = null;
-      for (const c of cards) for (const e of profile(c).effects) {
+      for (const [c, hid] of cards) for (const e of profile(c).effects) {
         if (!["damage", "kill", "stun", "pump", "buff", "recall", "bounce"].includes(e.kind)) continue;
         const friendly = ["pump", "buff"].includes(e.kind);
         for (const t of here.filter((u) => (u.owner === p.idx) === friendly)) {
           const gain = this.tryEffect(g, p, loc, e, t) - base;
-          if (gain > best) { best = gain; choice = [c, t]; }
+          if (gain > best) { best = gain; choice = hid === null ? [c, t] : [c, t, { fromHidden: hid }]; }
         }
       }
       return choice;
@@ -867,7 +927,7 @@ const RB = (() => {
         const pl = this.players[cur];
         this.showdownTurn = cur;
         let ch = null;
-        if (this.playable(pl, "showdown").length) ch = pl.agent.human ? await pl.agent.ui.showdown(this, pl, loc) : pl.agent.showdownPlay(this, pl, loc);
+        if (this.playable(pl, "showdown").length || this.hiddenPlayable(pl).length) ch = pl.agent.human ? await pl.agent.ui.showdown(this, pl, loc) : pl.agent.showdownPlay(this, pl, loc);
         if (ch) { this.playCard(pl, ch[0], ch[1], false, BASE, ch[2] || {}); passes = 0; await this.pause(); } else passes++;
         cur = this.opp(cur);
       }

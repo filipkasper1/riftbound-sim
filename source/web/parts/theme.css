@@ -348,3 +348,8 @@ h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btn
 .tsrc a { color: var(--gold, #c8aa6e); }
 .tsrc.muted { opacity: .7; }
 .legal.warn { color: #e0b050; }
+
+/* Hidden: facedown card on a battlefield */
+.hidcard { display: block; margin: 4px auto; padding: 3px 10px; font: 700 .72rem/1.2 "Roboto Condensed", sans-serif; letter-spacing: .03em;
+  color: #e9dcbf; background: linear-gradient(#1b2440, #0e1426); border: 1px solid #785a28; border-radius: 6px; cursor: pointer; }
+.hidcard.ok { border-color: #c8aa6e; box-shadow: 0 0 8px rgba(10,200,185,.55); color: #fff; }
