@@ -539,7 +539,7 @@
   const counterIt = (g, p, it) => { it.countered = true; g.log(`${g.pname(p)} counters ${it.card.name}`, "spell", { p: p.idx }); };
   const moveEnemy = async (g, p, u, dests) => { // move an enemy unit to one of dests (locations)
     if (!u || !dests.length) return;
-    const i = await g.option(p, `Where to move ${u.card.name}?`, dests.map((l) => (l === BASE ? "Baza" : g.battlefields[l].card.name)), dests.indexOf(BASE) >= 0 ? dests.indexOf(BASE) : 0);
+    const i = await g.option(p, `Where to move ${u.card.name}?`, dests.map((l) => (l === BASE ? "Base" : g.battlefields[l].card.name)), dests.indexOf(BASE) >= 0 ? dests.indexOf(BASE) : 0);
     const d = dests[i]; if (d !== u.loc) { await g.moveBy(g.players[u.owner], u, d); await g.enemyMoved(p, u); }
   };
   const replay = async (g, u, loc) => { const c = u.card, o = g.players[u.owner]; g.banishU(u); if (!c.isToken) { o.banished.splice(o.banished.lastIndexOf(c), 1); return await g.playFree(o, c, loc); } return null; };
@@ -629,7 +629,7 @@
   S("Thwonk!", { full: true, val: 1, play: async (g, p) => { const u = await g.choose(p, anyAt(g, p, (u) => g.showdownLoc === u.loc && g.attacker === u.owner), { score: (u) => (u.owner !== p.idx ? 100 : 0) + u.might }); if (u) u.stunned = true; } });
   S("Time Warp", { full: true, val: 6, play: async (g, p) => { g.extraTurn = p.idx; g._banishSelf = true; g.log(`${g.pname(p)} will take an extra turn`, "play", { p: p.idx }); } });
   S("Tricksy Tentacles", { full: true, val: 2, play: async (g, p) => {
-    const dest = await g.option(p, "Where to?", ["Baza", ...g.battlefields.map((b) => b.card.name)], 0) - 1; let left = 8;
+    const dest = await g.option(p, "Where to?", ["Base", ...g.battlefields.map((b) => b.card.name)], 0) - 1; let left = 8;
     for (;;) { const u = await g.choose(p, enemyAt(g, p, (u) => u.might <= left && u.loc !== dest), { optional: true, def: maxBy(enemyAt(g, p, (u) => u.might <= left && u.loc !== dest), val), label: `move (limit ${left})` }); if (!u) break; left -= u.might; await g.moveBy(g.players[u.owner], u, dest); }
   } });
   S("Turn to Dust", { full: true, val: (g, p) => (g.allGear(g.opp(p.idx)).length ? 1.5 : 0), play: async (g, p) => { const gs = g.allGear(); const [c] = gs.length ? await g.pickCards(p, gs, { min: 1, max: 1, title: "Gear with Temporary", def: g.allGear(g.opp(p.idx)) }) : []; if (c) (g.tempGear ||= []).push({ card: c, owner: g.gearOwner(c) }); } });
@@ -1280,7 +1280,7 @@
     (g.endFns ||= []).push((g2) => { if (g2.active !== p.idx || g2.turn === t0 && g2.active !== p.idx) return true; const i = p.hand.indexOf(c); if (i >= 0) { p.hand.splice(i, 1); p.banished.push(c); } return false; }); };
   S("Runeblade Anvil", { full: true, play: anvil, prof: { onLeave: async (g, q) => anvil(g, q) }, abilities: [{ energy: 2, power: 1, domains: ["Fury"], exhaust: true, text: "2{Fury}, {T}: Kill this.", val: 0.5, run: async (g, p, x) => g.killGear(x.card) }] });
   S("Scrutinizing Scope", { full: true, abilities: [{ energy: 1, exhaust: true, text: "1, {T}: An opponent guesses a card type. Reveal the top card: if it has that type, recycle it; otherwise draw it.", val: 0.8,
-    run: async (g, p) => { const o = opp(g, p), types = ["Unit", "Spell", "Gear"]; const counts = types.map((t) => p.library.filter((c) => c.type === t).length); const gi = await g.option(o, "Guess the type of the opponent's top card", ["Jednostka", "Spell", "Gear"], counts.indexOf(Math.max(...counts)));
+    run: async (g, p) => { const o = opp(g, p), types = ["Unit", "Spell", "Gear"]; const counts = types.map((t) => p.library.filter((c) => c.type === t).length); const gi = await g.option(o, "Guess the type of the opponent's top card", ["Unit", "Spell", "Gear"], counts.indexOf(Math.max(...counts)));
       const c = await revealTop(g, p); if (!c) return; if (c.type === types[gi]) { p.library.pop(); g.recycleCards(p, [c]); } else g.draw(p, 1); } }] });
   S("Shard of Undoing", { full: true, prof: { onBeginDeath: async (g, p, c) => { if (p._shardT === g.turn) return; p._shardT = g.turn; const o = opp(g, p), cs = g.unitsOf(o.idx); if (cs.length) { g.killU(await g.choose(o, cs, { score: (u) => -val(u), label: "you must kill one of your units" })); } } } });
   S("Spirit's Refuge", { prof: { gearAura: (g, c, u) => (u.buffed ? { deflect: true } : null) } });

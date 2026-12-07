@@ -56,7 +56,7 @@ function cardFrame(c, attrs = "", cls = "") {
   return `<button class="cf rb t-${(c.type || "").toLowerCase()} d0-${d0} d1-${d1} ${c.type === "Spell" ? "spell" : ""} ${cls}" ${attrs} aria-label="${esc(c.name)}">
     <span class="fr"><span class="inr">
       <span class="art" style="${artBg(c)}">${glyph(c)}<span class="ini">${ini(c)}</span>${full ? "" : scan(c, "crop")}</span>
-      <span class="ty"><b>${TYPEPL[c.type] || c.type}</b>${c.signature ? "<i>Sygnatura</i>" : ""}${tags.map((x) => `<i>${esc(x)}</i>`).join("")}</span>
+      <span class="ty"><b>${TYPEPL[c.type] || c.type}</b>${c.signature ? "<i>Signature</i>" : ""}${tags.map((x) => `<i>${esc(x)}</i>`).join("")}</span>
       <span class="dico"><i class="ri ri-${DOMCOL[d0] ? d0.toLowerCase() : "rune"}"></i></span>
       <span class="nb">${esc(shortName(c))}</span>
       <span class="tx"><span class="clamp">${t || "&nbsp;"}</span></span>
@@ -64,7 +64,7 @@ function cardFrame(c, attrs = "", cls = "") {
     </span></span>
     ${["Battlefield", "Legend"].includes(c.type) ? "" : `<span class="cost">${costGems(c)}</span>`}
     ${c.type === "Unit" ? `<span class="mt"><i class="ri ri-might"></i><span>${c.might}</span></span>` : ""}
-    ${c.isChampion ? '<span class="champ">BOHATER</span>' : ""}${full ? scan(c, "scan") : ""}</button>`;
+    ${c.isChampion ? '<span class="champ">CHAMPION</span>' : ""}${full ? scan(c, "scan") : ""}</button>`;
 }
 
 // ------------------------------------------------------------------ play state
@@ -159,7 +159,7 @@ const humanUi = {
     return new Promise((res) => {
       const sel = new Set();
       const draw = () => {
-        openSheet(`<h3>${esc(title)}</h3><p class="note">${min === max ? `Choose ${max}.` : `Choose ${min} to ${max}.`}</p><div class="mull">${cards.map((c, i) => `<button class="mcard ${sel.has(i) ? "picked" : ""}" data-pc="${i}">${cardFrame(c, 'tabindex="-1"')}${sel.has(i) ? '<span class="tag">picked</span>' : ""}</button>`).join("")}</div><div class="btns"><button class="primary" id="pcOk" ${sel.size < Math.min(min, cards.length) ? "disabled" : ""}>Gotowe</button></div>`, true);
+        openSheet(`<h3>${esc(title)}</h3><p class="note">${min === max ? `Choose ${max}.` : `Choose ${min} to ${max}.`}</p><div class="mull">${cards.map((c, i) => `<button class="mcard ${sel.has(i) ? "picked" : ""}" data-pc="${i}">${cardFrame(c, 'tabindex="-1"')}${sel.has(i) ? '<span class="tag">picked</span>' : ""}</button>`).join("")}</div><div class="btns"><button class="primary" id="pcOk" ${sel.size < Math.min(min, cards.length) ? "disabled" : ""}>Done</button></div>`, true);
         $("sheet").querySelectorAll("[data-pc]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const i = +b.dataset.pc; if (sel.has(i)) sel.delete(i); else if (sel.size < max) sel.add(i); else if (max === 1) { sel.clear(); sel.add(i); } draw(); }));
         $("pcOk").onclick = () => { closeSheet(); res([...sel].map((i) => cards[i])); };
       };
@@ -271,7 +271,7 @@ function askYesNo(title, text, yes = "Yes", no = "No", lock = false) {
     $("ynNo").onclick = () => { closeSheet(); res(false); };
   });
 }
-const costTxt = (c) => `${c.energy ? c.energy + " Energii" : ""}${c.energy && c.power ? " + " : ""}${c.power ? c.power + " Mocy" : ""}` || "0";
+const costTxt = (c) => `${c.energy ? c.energy + " Energy" : ""}${c.energy && c.power ? " + " : ""}${c.power ? c.power + " Power" : ""}` || "0";
 async function finishPlay(card, target, accel, inSd, loc = RB.BASE, extra = {}) {
   // "Discard N": you choose which cards from your hand go to the trash.
   const me = G.players[ME], prof = RB.profile(card);
@@ -516,7 +516,7 @@ function hudHtml(p, isMe) {
   return `<div class="hud ${isMe ? "me" : "bot"} ${G.active === pi && G.phase !== "over" ? "active" : ""}">
     <span class="avwrap ${p.legendExh ? "lex" : ""} ${isMe && legAbOk(p) ? "lok" : ""}"><button class="avatar" style="${artBg(leg)}; border:none; padding:0" data-legend="${pi}" aria-label="Legend ${esc(leg.name)}${p.legendExh ? ", exhausted" : ""}${G.legEmp(p, leg) ? ", empowered" : ""}">${glyph(leg)}<span>${ini(leg)}</span>${scan(leg, "crop")}</button>${G.legEmp(p, leg) ? '<i class="lemp" title="Legend Empowered">⚡</i>' : ""}${p.legendExh ? '<i class="lzz" title="Legend exhausted">zZ</i>' : ""}</span>
     <div style="min-width:0"><div class="nm">${isMe ? "You" : "Bot"}<small>${esc(shortName(leg))}</small></div><div class="track" aria-label="${p.points} of ${RB.VICTORY_SCORE} points">${track}</div></div>
-    <div class="bigpts">${p.points}<small>/ ${RB.VICTORY_SCORE} PKT</small></div>
+    <div class="bigpts">${p.points}<small>/ ${RB.VICTORY_SCORE} PTS</small></div>
     <div class="hudrow">${extra}</div>
     <div class="runerow"><span class="energy" title="Ready runes"><b>${ready}</b>/${p.runes.length}<small>runes</small></span><span class="runes">${runesHtml(p)}</span>${p.pool.length ? `<span class="pool" title="Rune pool (Add): emptied at end of turn">+${p.pool.filter((t) => t.e).length}E ${p.pool.filter((t) => !t.e).length ? "+" + p.pool.filter((t) => !t.e).length + "M" : ""}</span>` : ""}</div></div>`;
 }
@@ -606,7 +606,7 @@ function render() {
     };
     board.innerHTML = `<div class="arena mat-arena">${matHtml(bot, false)}${matHtml(me, true)}
       <div class="a-hand handwrap"><span class="handlbl">Your hand · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · drag a card onto the mat" : ""}</span><div class="hand" aria-label="Your hand">${hand || '<span class="emptyz">Empty hand</span>'}</div></div>
-      <details class="a-log" ${keep.open ? "open" : ""}><summary>Dziennik partii</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}">${esc(l.msg)}</div>`).join("")}</div></details></div>`;
+      <details class="a-log" ${keep.open ? "open" : ""}><summary>Game log</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}">${esc(l.msg)}</div>`).join("")}</div></details></div>`;
     const h2 = board.querySelector(".hand"); if (h2) h2.scrollLeft = keep.scroll;
   } else
   {
@@ -617,7 +617,7 @@ function render() {
     <div class="a-mybase zone" data-drop="${RB.BASE}"><span class="zl">Your base</span>${sendBtn(RB.BASE, "base")}${G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME) + gearTiles(me) || empty}</div>
     <div class="a-myhud">${hudHtml(me, true)}</div>
     <div class="a-hand handwrap"><span class="handlbl">Your hand · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · drag a card onto the table" : ""}</span><div class="hand" aria-label="Your hand" style="--n:${me.hand.length + (me.championZone ? 1 : 0)}">${champ}${hand || '<span class="emptyz">Empty hand</span>'}</div></div>
-    <details class="a-log" ${keep.open || SET.layout === "panorama" ? "open" : ""}><summary>Dziennik partii</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}" style="${l.kind === "turn" || l.p < 0 ? "" : `border-left:3px solid var(--p${l.p + 1});padding-left:8px`}">${esc(l.msg)}</div>`).join("")}</div></details>
+    <details class="a-log" ${keep.open || SET.layout === "panorama" ? "open" : ""}><summary>Game log</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}" style="${l.kind === "turn" || l.p < 0 ? "" : `border-left:3px solid var(--p${l.p + 1});padding-left:8px`}">${esc(l.msg)}</div>`).join("")}</div></details>
   </div>`;
   const h = board.querySelector(".hand"); if (h) h.scrollLeft = keep.scroll;
   }
@@ -651,7 +651,7 @@ function renderOverlays() {
   if (fx.banner && live(fx.banner.t0, 1500) && !reduced && G.phase !== "over")
     html += `<div class="banner ${fx.banner.me ? "" : "bot"}" style="${delay(fx.banner.t0)}"><div>${fx.banner.me ? "Your turn" : "Bot's turn"}</div></div>`;
   if (fx.spot && live(fx.spot.t0, 1900))
-    html += `<div class="spot" style="${reduced ? "" : delay(fx.spot.t0)}"><span class="who">Bot zagrywa</span>${cardFrame(fx.spot.card, 'tabindex="-1"')}</div>`;
+    html += `<div class="spot" style="${reduced ? "" : delay(fx.spot.t0)}"><span class="who">Bot plays</span>${cardFrame(fx.spot.card, 'tabindex="-1"')}</div>`;
   $("fxlayer").innerHTML = html;
 }
 
@@ -728,8 +728,8 @@ function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}
     else info += `${info ? " · " : ""}Ability: ${abilityWhy(a)}`;
   }
   openSheet(`<div class="bigcard">${card.type === "Battlefield" ? bfCardHtml(card, 'style="width:min(420px,92vw)"') : cardFrame(card, 'tabindex="-1"', "big")}</div>
-    <div class="note">${TYPEPL[card.type] || card.type}${card.isChampion ? " · bohater" : ""}${card.signature ? " · sygnatura" : ""}${card.domains.length ? " · " + card.domains.map((d) => DOMPL[d] || d).join(", ") : ""}${card.tags.length ? " · " + esc(card.tags.join(", ")) : ""}</div>
-    ${t.unsup.length ? `<div class="warn">Silnik pomija: ${esc(t.unsup.join("; "))}</div>` : ""}
+    <div class="note">${TYPEPL[card.type] || card.type}${card.isChampion ? " · champion" : ""}${card.signature ? " · signature" : ""}${card.domains.length ? " · " + card.domains.map((d) => DOMPL[d] || d).join(", ") : ""}${card.tags.length ? " · " + esc(card.tags.join(", ")) : ""}</div>
+    ${t.unsup.length ? `<div class="warn">Engine skips: ${esc(t.unsup.join("; "))}</div>` : ""}
     ${info ? `<div class="note">${info}</div>` : ""}
     <div class="btns">${actions}<button data-act="close">Close</button></div>`);
   $("sheet")._card = card;
@@ -746,7 +746,7 @@ function openGameMenu() {
   openSheet(`<h3>Game menu</h3>
     <div class="btns"><button class="primary" data-act="close">Back to the game</button></div>
     <div class="note">Turn ${G.turn} · You ${G.players[ME].points} : ${G.players[BOTI].points} Bot · bot: ${DIFFPL[G.players[BOTI].agent.constructor.name] || ""}</div>
-    <div class="btns"><button data-act="showlog">Game log</button><button data-go="rules">How to play</button><button data-act="sfx">Sound: ${SFX.S.on ? "on" : "off"}</button></div>
+    <div class="btns"><button data-act="showlog">Game log</button><button data-go="rules">How to play</button><button data-act="sfx">Sound: ${SFX.S.on ? "on" : "off"}</button>${FS.ok() ? `<button data-act="fs">${FS.is() ? "Exit full screen" : "Full screen"} (F)</button>` : ""}</div>
     <div class="btns"><button data-act="tomenu">Main menu</button>${G.phase !== "over" ? '<button data-act="concede" style="color:#ff9b8c">Concede</button>' : ""}</div>`);
 }
 const DIFFPL = { RandomAgent: "easy", MediumAgent: "medium", GreedyAgent: "hard" };
@@ -778,6 +778,7 @@ document.addEventListener("click", (e) => {
       case "newgame": closeSheet(); G = null; go("setup"); break;
       case "gamemenu": openGameMenu(); break;
       case "sfx": SFX.setOn(!SFX.S.on); openGameMenu(); break;
+      case "fs": FS.toggle(); setTimeout(openGameMenu, 250); break;
       case "tomenu": closeSheet(); go("menu"); break;
       case "concede": if (G && G.phase !== "over") { G.winner = BOTI; G.endReason = "Concession"; G.phase = "over"; G.lines.push({ turn: G.turn, p: ME, msg: "You concede the game", kind: "score" }); closeSheet(); render(); } break;
       case "rematch": startGame(); break;
@@ -901,13 +902,13 @@ addEventListener("pointermove", (e) => {
     drag.ox = drag.x0 - r.left; drag.oy = drag.y0 - r.top;
     const g = drag.el.cloneNode(true);
     g.classList.add("dragging"); g.classList.remove("lifted");
-    g.style.width = r.width + "px"; g.style.height = r.height + "px";
+    const z = UIZ(); g.style.zoom = z; g.style.width = r.width / z + "px"; g.style.height = r.height / z + "px";
     $("draglayer").appendChild(g); drag.ghost = g;
     drag.el.classList.add("lifted");
     document.body.classList.add("isdragging");
   }
   e.preventDefault();
-  drag.ghost.style.transform = `translate(${e.clientX - drag.ox}px, ${e.clientY - drag.oy}px) rotate(${Math.max(-10, Math.min(10, dx / 25))}deg) scale(1.06)`;
+  const gz = UIZ(); drag.ghost.style.transform = `translate(${(e.clientX - drag.ox) / gz}px, ${(e.clientY - drag.oy) / gz}px) rotate(${Math.max(-10, Math.min(10, dx / 25))}deg) scale(1.06)`;
   const t = dropTarget(e.clientX, e.clientY);
   document.querySelectorAll(".dropon").forEach((x) => x !== t?.el && x.classList.remove("dropon"));
   if (t) t.el.classList.add("dropon");
@@ -1037,7 +1038,7 @@ function empText(u) {
   if (e.assault) bits.push(`Assault ${e.assault}`);
   if (e.shield) bits.push(`Shield ${e.shield}`);
   for (const k of ["tank", "ganking", "deflect"]) if (e[k]) bits.push(k[0].toUpperCase() + k.slice(1));
-  return bits.length ? "daje: " + bits.join(", ") : "";
+  return bits.length ? "gives: " + bits.join(", ") : "";
 }
 function tryCtx(target, x, y) {
   if (!G || screen !== "game" || G.phase === "over") return false;

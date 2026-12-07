@@ -22,6 +22,43 @@ const SET = {
   drag: store.get("rb-drag") !== "0",
 };
 let screen = "menu";
+// ------------------------------------------------------------------ display: UI scale + full screen
+// The table always spans the whole window; on big screens it is scaled up (CSS zoom) so the HUD, units and cards
+// keep the proportions of a ~1280x975 layout (so the whole table fits on screen). "auto" picks the factor from the window; the user can fix it.
+const DESIGN = { w: 1280, h: 975 }; // roughly the natural height of the table + action bar at scale 1
+let uiz = 1;
+const UIZ = () => (document.body.classList.contains("ingame") ? uiz : 1);
+function applyUiScale() {
+  const s = store.get("rb-uiscale") || "auto", w = innerWidth, h = innerHeight;
+  let z = 1;
+  if (s === "auto") { if (w >= 1100 && h >= 600) z = Math.max(1, Math.min(2.8, w / DESIGN.w, h / DESIGN.h)); }
+  else z = +s || 1;
+  uiz = Math.round(z * 100) / 100;
+  document.documentElement.style.setProperty("--uiz", uiz);
+}
+const FS = {
+  ok: () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled),
+  is: () => !!(document.fullscreenElement || document.webkitFullscreenElement),
+  toggle() {
+    const d = document, el = d.documentElement;
+    try {
+      if (FS.is()) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+      else { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: "hide" }); if (r && r.catch) r.catch(() => {}); }
+    } catch {}
+  },
+};
+function fsChanged() {
+  const b = document.getElementById("fsToggle"); if (b) b.textContent = FS.is() ? "Exit full screen" : "Full screen";
+  document.body.classList.toggle("fullscreen", FS.is());
+}
+let resizeT = null;
+addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { applyUiScale(); if (G && screen === "game") render(); }, 80); });
+document.addEventListener("fullscreenchange", fsChanged); document.addEventListener("webkitfullscreenchange", fsChanged);
+addEventListener("keydown", (e) => {
+  if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && FS.ok()) { e.preventDefault(); FS.toggle(); }
+});
+applyUiScale();
+
 function go(to) {
   if (to === "continue") to = G && G.phase !== "over" ? "game" : "menu";
   screen = to;
@@ -121,8 +158,8 @@ function buildDeckList() {
   const opt = (d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`;
   const uOpts = decks.filter((d) => d.json).map(opt).join("");
   const bOpts = decks.filter((d) => d.base).map(opt).join("");
-  const grouped = (uOpts ? `<optgroup label="Moje talie">${uOpts}</optgroup>` : "")
-    + `<optgroup label="Talie turniejowe (Radiance)">${bOpts}</optgroup>`;
+  const grouped = (uOpts ? `<optgroup label="My decks">${uOpts}</optgroup>` : "")
+    + `<optgroup label="Tournament decks (Radiance)">${bOpts}</optgroup>`;
   for (const sel of ["deckA", "deckB", "myDeck", "botDeck"]) {
     const el = $(sel), prev = el.value || store.get("rb-sel-" + sel);
     el.innerHTML = grouped;

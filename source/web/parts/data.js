@@ -42,6 +42,11 @@ $("sfxOn").checked = SFX.S.on; $("sfxVol").value = SFX.S.vol;
 $("sfxOn").addEventListener("change", () => SFX.setOn($("sfxOn").checked));
 $("sfxVol").addEventListener("input", () => SFX.setVol(+$("sfxVol").value));
 $("sfxTest").addEventListener("click", () => { let i = 0; for (const n of ["card", "spell", "clash", "hit", "death", "score"]) SFX.play(n, 150 + i++ * 450); });
+$("displayPanel").hidden = false;
+$("fsToggle").hidden = !FS.ok(); fsChanged();
+$("fsToggle").addEventListener("click", () => FS.toggle());
+$("uiScale").value = store.get("rb-uiscale") || "auto";
+$("uiScale").addEventListener("change", () => { store.set("rb-uiscale", $("uiScale").value); applyUiScale(); });
 $("pace").value = store.get("rb-pace") || "900";
 $("pace").addEventListener("change", () => store.set("rb-pace", $("pace").value));
 function renderDiff() { document.querySelectorAll("[data-diff]").forEach((b) => b.setAttribute("aria-checked", b.dataset.diff === SET.diff)); }

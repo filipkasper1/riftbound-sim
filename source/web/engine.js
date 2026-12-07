@@ -310,8 +310,8 @@ const RB = (() => {
       if (ch) {
         const opts = ch[1].split(/\.(?=\S)|\.\s*$/).map((x) => x.trim()).filter(Boolean);
         const modes = [];
-        for (const o of opts) { const e = readEffects(normText(o), "play"); if (e) modes.push({ label: o, effects: e }); else p.unsupported.push("tryb: " + normText(o)); }
-        if (modes.length >= 2 || (modes.length && !p.unsupported.some((x) => x.startsWith("tryb")))) p.modes = modes;
+        for (const o of opts) { const e = readEffects(normText(o), "play"); if (e) modes.push({ label: o, effects: e }); else p.unsupported.push("mode: " + normText(o)); }
+        if (modes.length >= 2 || (modes.length && !p.unsupported.some((x) => x.startsWith("mode: ")))) p.modes = modes;
         else p.unsupported.push("choose one");
         continue;
       }
