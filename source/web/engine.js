@@ -1278,7 +1278,7 @@ const RB = (() => {
       const u = this.spawn(p.idx, makeCard({ name: nm, type: "Unit", might, supertype: "Token", tags: name ? [nm] : [] }), loc, !(ready || this.unitsOf(p.idx).some((s) => s.prof.tokensReady)));
       if (kw) u.tokenKw = kw;
       for (const s of this.unitsOf(p.idx)) if (s.prof.onToken && s !== u) s.prof.onToken(this, s, u);
-      if (nm === "Sand Soldier" && this.legendsOf(p).some((L) => profile(L).sandWM)) { if (p.agent.human) (this._wmQ ||= []).push([p, u]); else this.weaponmaster(p, u); } // Azir - Emperor of the Sands
+      if (nm === "Sand Soldier" && this.legendsOf(p).some((L) => profile(L).sandWM)) this.weaponmaster(p, u); // Azir - Emperor of the Sands
       const z = !this._zil && this.unitsOf(p.idx).find((s) => s.prof.zilean && s.loc !== BASE && s._zT !== this.turn);
       if (z) { z._zT = this.turn; this._zil = true; try { const c2 = this.token(p, might, name, loc, ready, kw); c2.temporary = u.temporary; this.log(`Zilean: extra copy of ${nm}`, "play", { p: p.idx }); } finally { this._zil = false; } } // "When you play a token unit"
       return u;
@@ -1355,8 +1355,9 @@ const RB = (() => {
     weaponCost(card) { const [e, pw] = profile(card).equipCost || [0, 0]; return { ...card, energy: e, power: Math.max(0, pw - 1) }; }
     weaponOptions(p) { return [...new Set(p.gear)].filter((c) => profile(c).equip != null && this.canPay(p, this.weaponCost(c))); }
     weaponmaster(p, u, choice) {
+      if (choice === undefined && p.agent.human) { (this._wmQ ||= []).push([p, u]); return; } // a person picks the Equipment (or none) at the next cleanup
       const opts = this.weaponOptions(p);
-      const c = choice === false ? null : opts.includes(choice) ? choice : maxBy(opts, (x) => profile(x).equip);
+      const c = choice === false ? null : choice !== undefined ? (opts.includes(choice) ? choice : null) : maxBy(opts, (x) => profile(x).equip);
       if (!c) return;
       this.pay(p, this.weaponCost(c));
       this.attach(p, c, u, "Weaponmaster");

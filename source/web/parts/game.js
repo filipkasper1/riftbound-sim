@@ -322,14 +322,7 @@ async function finishPlay(card, target, accel, inSd, loc = RB.BASE, extra = {}) 
   if (prof.optCost && extra.fromHidden == null && !extra.flow && G.canOptCost(me, card)) {
     opts.optCost = await askYesNo(`Additional cost: ${esc(card.name)}`, `Pay an extra ${costTxt(prof.optCost)}? Then the “if you paid the additional cost” effects apply.`, "Yes, pay", "No");
   }
-  // Weaponmaster (rule 821): pick the Equipment to attach (cost: its Equip cost minus 1 Power).
-  if (prof.weaponmaster && card.type === "Unit") {
-    const ws = G.weaponOptions(me);
-    if (ws.length) {
-      const pick = await pickFrom(`Weaponmaster: ${esc(card.name)}`, "Choose equipment to attach (Equip cost minus 1 Power) or skip.", ws);
-      opts.weapon = pick || false;
-    }
-  }
+  // Weaponmaster (rule 821): asked by the engine after the unit is paid for, so only Equipment you can still afford is offered.
   if (n && others.length) {
     const picked = await pickDiscard(card, Math.min(n, others.length), others);
     if (!picked) { render(); return; }
