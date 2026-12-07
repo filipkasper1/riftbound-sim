@@ -323,3 +323,22 @@ h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btn
 .cf.rb .ty { gap: 0; }
 .cf.rb .ty b, .cf.rb .ty i { outline: calc(var(--w) * .008) solid #0c0c0d; margin-right: calc(var(--w) * .008); }
 .cf.rb.t-gear .tx { background: linear-gradient(180deg, rgba(10,10,12,.96), rgba(10,10,12,.98)); }
+
+/* Context menu (right click / long press on a card) */
+.ctxmenu { position: fixed; z-index: 80; min-width: 210px; max-width: min(320px, 92vw); padding: 6px; display: grid; gap: 4px;
+  background: linear-gradient(180deg, #152033, #0c121d); border: 1px solid #c8aa6e; border-radius: 8px; box-shadow: 0 12px 30px rgba(0,0,0,.6); animation: ctxIn .12s ease-out; }
+@keyframes ctxIn { from { opacity: 0; transform: scale(.96); } }
+.ctxmenu .ctxh { font-family: var(--rb-title); font-weight: 700; font-size: .8rem; color: #c8aa6e; padding: 2px 6px 4px; border-bottom: 1px solid rgba(200,170,110,.3); }
+.ctxmenu button { display: grid; gap: 1px; text-align: left; padding: 8px 10px; border-radius: 5px; border: 1px solid transparent; background: transparent; color: #f0e6d2;
+  font-family: var(--rb-text); font-weight: 700; font-size: .95rem; box-shadow: none; }
+.ctxmenu button:hover:not([disabled]), .ctxmenu button:focus-visible { background: rgba(200,170,110,.16); border-color: rgba(200,170,110,.5); }
+.ctxmenu button[disabled] { opacity: .5; cursor: not-allowed; }
+.ctxmenu button small { font-weight: 400; font-size: .75rem; color: #a9b4c0; }
+.ctxmenu .ic, .ctxmenu .pi { vertical-align: -.2em; }
+/* Empower markers on units */
+.unit .tags i.emp { background: #0b1622; border-color: #f0c64a; color: #ffd86b; }
+.unit .tags i.emp.can { animation: empPulse 1.2s ease-in-out infinite; }
+@keyframes empPulse { 50% { box-shadow: 0 0 10px #ffd86b; } }
+.unit:has(.emp.on) .body { box-shadow: 0 0 0 1.5px #ffd86b, 0 0 0 3.5px var(--side), 0 0 14px rgba(255,216,107,.55), 0 6px 12px rgba(0,0,0,.6); }
+.ctxmenu .ctxl { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.ctxmenu .ctxl .ic { display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; }

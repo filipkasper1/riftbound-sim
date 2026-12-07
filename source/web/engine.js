@@ -94,8 +94,36 @@ const RB = (() => {
     const key = card.type + "|" + card.text;
     if (profCache.has(key)) return profCache.get(key);
     const p = { accelerate: false, assault: 0, shield: 0, tank: false, ganking: false, deflect: false, hidden: false,
-      temporary: false, timing: "normal", equip: 0, effects: [], unsupported: [] };
-    let t = (card.text || "").replace(/\([^)]*\)/g, " ").toLowerCase().replace(/[\[\]]/g, " ");
+      temporary: false, timing: "normal", equip: 0, effects: [], unsupported: [], empower: null,
+      emp: { might: 0, assault: 0, shield: 0, tank: false, ganking: false, deflect: false } };
+    // Rule 827: "[Empower] cost" = "[cost]: Empower this. Play only if not Empowered."
+    // Rule 828: "[Empowered][>] text" is only active while this has the Empowered status.
+    const segs = [];
+    for (const raw of (card.text || "").split(/\s+\/\s+/)) {
+      if (/^\[Empower\]/i.test(raw)) {
+        const c = raw.replace(/^\[Empower\]\s*[—-]?\s*/i, "");
+        const head = c.split(".")[0], rest = head.replace(/:rb_energy_\d+:|\{\w+\}|[,\s—]/g, "");
+        const pw = head.match(/\{(Fury|Calm|Mind|Body|Chaos|Order|Rainbow)\}/g) || [];
+        if (rest) { p.unsupported.push("empower cost: " + head.toLowerCase()); continue; }
+        p.empower = { energy: [...head.matchAll(/:rb_energy_(\d+):/g)].reduce((a, x) => a + +x[1], 0), power: pw.length,
+          domains: pw.some((x) => x === "{Rainbow}") ? [] : [...new Set(pw.map((x) => x.slice(1, -1)))], exhaust: /\{T\}/.test(head) };
+        if (c.includes(".") && c.split(".")[1].trim()) p.unsupported.push("empower cost change: " + c.split(".").slice(1).join(".").trim().toLowerCase());
+        continue;
+      }
+      const em = raw.match(/^\[Empowered\]\[>\]\s*(.*)$/i);
+      if (em) {
+        let x = em[1].replace(/\([^)]*\)/g, " ").toLowerCase().replace(/[\[\]]/g, " ");
+        let mm = x.match(/\+(\d+) might/); if (mm) { p.emp.might += +mm[1]; x = x.replace(mm[0], " "); }
+        mm = x.match(/\bassault\s*(\d*)/); if (mm) { p.emp.assault = mm[1] ? +mm[1] : 1; x = x.replace(mm[0], " "); }
+        mm = x.match(/\bshield\s*(\d*)/); if (mm) { p.emp.shield = mm[1] ? +mm[1] : 1; x = x.replace(mm[0], " "); }
+        for (const k of ["tank", "ganking", "deflect"]) if (new RegExp(`\\b${k}\\b`).test(x)) { p.emp[k] = true; x = x.replace(new RegExp(`\\b${k}\\b`), " "); }
+        x = x.replace(/\b(i have|and)\b|[.,]/g, " ").trim();
+        if (x) p.unsupported.push("empowered: " + x);
+        continue;
+      }
+      segs.push(raw);
+    }
+    let t = segs.join(" / ").replace(/\([^)]*\)/g, " ").toLowerCase().replace(/[\[\]]/g, " ");
     for (const kw of KEYWORDS) {
       const rx = new RegExp(`\\b${kw}\\b`);
       if (rx.test(t)) { p[kw] = true; t = t.replace(rx, " "); }
@@ -247,10 +275,12 @@ const RB = (() => {
   class GameOver extends Error {}
 
   function mkUnit(card, owner, loc, exhausted, uid) {
-    return { card, owner, loc, exhausted, damage: 0, buffed: false, temp: 0, gear: 0, stunned: false, uid,
+    return { card, owner, loc, exhausted, damage: 0, buffed: false, temp: 0, gear: 0, stunned: false, empowered: false, uid,
       get prof() { return profile(this.card); },
-      get might() { return Math.max(0, this.card.might + (this.buffed ? 1 : 0) + this.temp + this.gear); },
-      combat(att) { return this.stunned ? 0 : this.might + (att ? this.prof.assault : this.prof.shield); },
+      get emp() { return this.empowered ? this.prof.emp : null; },
+      get might() { return Math.max(0, this.card.might + (this.buffed ? 1 : 0) + this.temp + this.gear + (this.emp ? this.emp.might : 0)); },
+      get tank() { return this.prof.tank || !!(this.emp && this.emp.tank); },
+      combat(att) { return this.stunned ? 0 : this.might + (att ? this.prof.assault + (this.emp ? this.emp.assault : 0) : this.prof.shield + (this.emp ? this.emp.shield : 0)); },
       get lethal() { return Math.max(1, this.might - this.damage); },
       toString() { return `${this.card.name} (${this.might})`; } };
   }
@@ -334,7 +364,8 @@ const RB = (() => {
     }
     // Where a unit may be played: your base, or a battlefield you control.
     deployLocs(p) { return [BASE, ...this.battlefields.filter((b) => b.controller === p.idx).map((b) => b.idx)]; }
-    playCard(p, card, target = null, accel = false, loc = BASE) {
+    playCard(p, card, target = null, accel = false, loc = BASE, opts = {}) {
+      this._discard = opts.discard || null; // cards the player chose for "discard N" (rule: the player picks)
       this.pay(p, card, accel);
       if (card === p.championZone) p.championZone = null; else p.hand.splice(p.hand.indexOf(card), 1);
       const prof = profile(card);
@@ -347,12 +378,12 @@ const RB = (() => {
         // Rule 149: gear enters the base ready. Equipment is attached later with its Equip ability (rule 818).
         p.gear.push(card);
         this.log(`${this.pname(p)} zagrywa ekwipunek ${card.name}`, "play", { card, p: p.idx });
-        if (prof.equip && this.canEquip(p, card)) this.equip(p, card, target);
       } else {
         this.log(`${this.pname(p)} rzuca ${card.name}${target ? " na " + target : ""}`, "spell", { card, p: p.idx });
         this.resolve(p, prof.effects, "play", target);
         p.trash.push(card);
       }
+      this._discard = null;
       this.cleanup();
     }
     // Equip: pay the Equip cost and attach the gear to a unit you control (rule 818.1.c.2).
@@ -371,6 +402,23 @@ const RB = (() => {
       holder.gear += prof.equip; (holder.equipment ||= []).push(card);
       this.log(`${this.pname(p)} zakłada ${card.name} na ${holder.card.name} (Equip)`, "play", { card, p: p.idx });
       this.cleanup();
+    }
+    // Empower (rules 441, 827): pay the cost, the unit gets the Empowered status (kept until it leaves the board).
+    // SIMPLIFIED: used like Equip, in your own main phase; non-resource costs other than {T} are not modelled.
+    empowerCost(u) { const e = u.prof.empower; return e ? { name: u.card.name, energy: e.energy, power: e.power, domains: e.domains } : null; }
+    canEmpower(p, u) {
+      const e = u && u.prof.empower;
+      if (!e || u.empowered || u.owner !== p.idx || !this.units.includes(u) || (e.exhaust && u.exhausted)) return false;
+      return this.canPay(p, this.empowerCost(u));
+    }
+    empower(p, u) {
+      if (!this.canEmpower(p, u)) return false;
+      this.pay(p, this.empowerCost(u));
+      if (u.prof.empower.exhaust) u.exhausted = true;
+      u.empowered = true;
+      this.log(`${this.pname(p)} wzmacnia ${u.card.name} (Empower) → ${u.might}`, "play", { card: u.card, p: p.idx });
+      this.cleanup();
+      return true;
     }
     spawn(owner, card, loc, exhausted = true) { const u = mkUnit(card, owner, loc, exhausted, ++this.uid); this.units.push(u); return u; }
     resolve(p, effects, trigger, target = null, source = null) {
@@ -392,7 +440,10 @@ const RB = (() => {
           case "pump_all": this.unitsOf(p.idx).forEach((u) => (u.temp += e.amount)); break;
           case "ready_unit": if (t) t.exhausted = false; break;
           case "discard": for (let i = 0; i < e.amount && p.hand.length; i++) {
-            const c = [...p.hand].sort((a, b) => (a.energy + a.power) - (b.energy + b.power))[0]; // discards the cheapest card
+            // The player chooses; a bot (or a choice that is no longer in hand) discards the cheapest card.
+            const pick = (this._discard || []).find((x) => p.hand.includes(x));
+            if (pick) this._discard.splice(this._discard.indexOf(pick), 1);
+            const c = pick || [...p.hand].sort((a, b) => (a.energy + a.power) - (b.energy + b.power))[0];
             p.hand.splice(p.hand.indexOf(c), 1); p.trash.push(c); } break;
           case "draw": this.draw(p, e.amount); break;
           case "buff": if (t) t.buffed = true; break;
@@ -494,7 +545,7 @@ const RB = (() => {
       else bf.controller = null;
     }
     static assign(total, targets) {
-      const order = [...targets].sort((a, b) => (b.prof.tank - a.prof.tank) || (a.lethal - b.lethal));
+      const order = [...targets].sort((a, b) => (b.tank - a.tank) || (a.lethal - b.lethal));
       order.forEach((u, i) => {
         if (total <= 0) return;
         const amt = i === order.length - 1 ? total : Math.min(total, u.lethal);
@@ -620,6 +671,10 @@ const RB = (() => {
         yield null;
       }
       for (const gc of [...p.gear]) if (g.canEquip(p, gc)) { g.equip(p, gc); yield null; }
+      for (const u of g.unitsOf(p.idx).sort((a, b) => b.might - a.might)) {
+        const e = u.prof.emp;
+        if ((e.might || e.assault || e.shield || e.tank) && g.canEmpower(p, u)) { g.empower(p, u); yield null; }
+      }
       yield* this.planMoves(g, p);
     }
     // Guard a battlefield we hold but nobody defends; otherwise keep the unit in base to attack later.
@@ -756,7 +811,7 @@ const RB = (() => {
         this.showdownTurn = cur;
         let ch = null;
         if (this.playable(pl, "showdown").length) ch = pl.agent.human ? await pl.agent.ui.showdown(this, pl, loc) : pl.agent.showdownPlay(this, pl, loc);
-        if (ch) { this.playCard(pl, ch[0], ch[1]); passes = 0; await this.pause(); } else passes++;
+        if (ch) { this.playCard(pl, ch[0], ch[1], false, BASE, ch[2] || {}); passes = 0; await this.pause(); } else passes++;
         cur = this.opp(cur);
       }
       this.showdownLoc = null; this.showdownTurn = null;
@@ -764,7 +819,7 @@ const RB = (() => {
     // Which units a person must pick for a card: "enemy", "friendly" or null.
     targetKind(card) {
       const prof = profile(card), ks = prof.effects.filter((e) => e.trigger === "play").map((e) => e.kind);
-      if (card.type === "Gear") return prof.equip ? "friendly" : null;
+      if (card.type === "Gear") return null; // gear goes to the base; Equip is a separate, optional action (818)
       if (ks.some((k) => ["damage", "kill", "stun", "bounce", "recall"].includes(k))) return "enemy";
       if (card.type !== "Unit" && ks.some((k) => ["buff", "pump"].includes(k))) return "friendly";
       return null;

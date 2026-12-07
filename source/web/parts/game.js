@@ -169,9 +169,38 @@ function beginPlay(card, accel, loc = RB.BASE) {
   if (cands.length) { ui.pending = { card, accel, cands, back: ui.mode, loc }; ui.mode = "target"; render(); return; }
   finishPlay(card, null, accel, inSd, loc);
 }
-function finishPlay(card, target, accel, inSd, loc = RB.BASE) {
-  if (inSd) { ui.sdRes([card, target]); render(); return; }
-  act(() => G.playCard(G.players[ME], card, target, accel, loc));
+async function finishPlay(card, target, accel, inSd, loc = RB.BASE) {
+  // "Discard N": you choose which cards from your hand go to the trash.
+  const me = G.players[ME];
+  const n = RB.profile(card).effects.filter((e) => e.trigger === "play" && e.kind === "discard").reduce((a, e) => a + e.amount, 0);
+  const others = me.hand.filter((c) => c !== card);
+  let opts = {};
+  if (n && others.length) {
+    const picked = await pickDiscard(card, Math.min(n, others.length), others);
+    if (!picked) { render(); return; }
+    opts = { discard: picked };
+  }
+  if (inSd) { ui.sdRes([card, target, opts]); render(); return; }
+  act(() => G.playCard(me, card, target, accel, loc, opts));
+}
+function pickDiscard(card, n, cards) {
+  return new Promise((res) => {
+    const sel = new Set();
+    const draw = () => openSheet(`<h3>Odrzuć ${n === 1 ? "kartę" : n + " karty"}</h3>
+      <p class="note">${esc(card.name)} każe odrzucić ${n} z ręki. Wybierz ${n === 1 ? "którą" : "które"}.</p>
+      <div class="mull">${cards.map((c, i) => cardFrame(c, `data-disc="${i}"`, sel.has(i) ? "picked" : "")).join("")}</div>
+      <div class="btns"><button data-disc-cancel="1">Anuluj</button><button class="primary" data-disc-ok="1" ${sel.size === n ? "" : "disabled"}>Odrzuć (${sel.size}/${n})</button></div>`);
+    const h = (e) => {
+      const b = e.target.closest("[data-disc], [data-disc-ok], [data-disc-cancel]");
+      if (!b) return;
+      e.stopPropagation(); e.preventDefault();
+      if (b.dataset.disc !== undefined) { const i = +b.dataset.disc; if (sel.has(i)) sel.delete(i); else if (sel.size < n) sel.add(i); else if (n === 1) { sel.clear(); sel.add(i); } draw(); return; }
+      document.removeEventListener("click", h, true); closeSheet();
+      res(b.dataset.discOk ? [...sel].map((i) => cards[i]) : null);
+    };
+    document.addEventListener("click", h, true);
+    draw();
+  });
 }
 
 const ICON = {
@@ -187,7 +216,9 @@ function unitHtml(u, myMain, tgt) {
   const fl = fx.float.get(u.uid);
   const float = fl && live(fl.t0, 1100) ? `<span class="float" style="${delay(fl.t0)}">${fl.txt}</span>` : "";
   const boosted = u.buffed || u.temp > 0 || u.gear > 0;
-  const tags = [u.prof.tank ? `<i title="Tank" style="color:#9ad3ff">${ICON.tank}</i>` : "", u.stunned ? '<i title="Ogłuszona" style="color:#ffd257">✶</i>' : "",
+  const canEmp = myMain && u.owner === ME && G.canEmpower(G.players[ME], u);
+  const tags = [u.tank ? `<i title="Tank" style="color:#9ad3ff">${ICON.tank}</i>` : "",
+    u.empowered ? '<i class="emp on" title="Empowered">⚡</i>' : canEmp ? '<i class="emp can" title="Możesz użyć Empower: prawy przycisk lub przytrzymaj">⚡</i>' : "", u.stunned ? '<i title="Ogłuszona" style="color:#ffd257">✶</i>' : "",
     u.damage ? `<i title="Obrażenia" style="background:#7a120a;color:#fff">−${u.damage}</i>` : ""].join("");
   return `<button class="unit o${u.owner} ${u.exhausted ? "ex" : ""} ${sel ? "sel" : movable ? "can" : ""} ${tgt.has(u) ? "tgt" : ""} ${anim}" style="${style}" data-unit="${u.uid}"
     aria-label="${esc(u.card.name)}, Might ${u.might}${u.exhausted ? ", wyczerpana" : ""}">
@@ -406,7 +437,12 @@ function cardSheet(card, { fromHand = false, unit = null } = {}) {
     else if (!myMain) info = "Karty zagrywasz w swojej fazie głównej.";
     else info = `Za mało run: potrzeba ${card.energy} Energii${card.power ? ` i ${card.power} Mocy (${card.domains.map((d) => DOMPL[d]).join("/")})` : ""}.`;
   }
-  if (unit) info = `${unit.owner === ME ? "Twoja" : "Bota"} jednostka w: ${esc(locName(unit.loc))} · Might teraz ${unit.might}${unit.damage ? ` · obrażenia ${unit.damage}` : ""}${unit.exhausted ? " · wyczerpana" : " · gotowa"}${unit.buffed ? " · wzmocniona" : ""}${unit.stunned ? " · ogłuszona" : ""}`;
+  if (unit) {
+    info = `${unit.owner === ME ? "Twoja" : "Bota"} jednostka w: ${esc(locName(unit.loc))} · Might teraz ${unit.might}${unit.damage ? ` · obrażenia ${unit.damage}` : ""}${unit.exhausted ? " · wyczerpana" : " · gotowa"}${unit.buffed ? " · wzmocniona (buff)" : ""}${unit.empowered ? " · Empowered" : ""}${unit.stunned ? " · ogłuszona" : ""}`;
+    const st = empowerState(unit);
+    if (st) actions += st.ok ? `<button class="primary" data-empower="${unit.uid}">Empower · ${empCostHtml(unit)}</button>` : "";
+    if (st && !st.ok && unit.owner === ME) info += ` · Empower: ${st.why}`;
+  }
   openSheet(`<div class="bigcard">${card.type === "Battlefield" ? bfCardHtml(card, 'style="width:min(420px,92vw)"') : cardFrame(card, 'tabindex="-1"', "big")}</div>
     <div class="note">${TYPEPL[card.type] || card.type}${card.isChampion ? " · bohater" : ""}${card.signature ? " · sygnatura" : ""}${card.domains.length ? " · " + card.domains.map((d) => DOMPL[d] || d).join(", ") : ""}${card.tags.length ? " · " + esc(card.tags.join(", ")) : ""}</div>
     ${t.unsup.length ? `<div class="warn">Silnik pomija: ${esc(t.unsup.join("; "))}</div>` : ""}
@@ -469,6 +505,7 @@ document.addEventListener("click", (e) => {
     if (c) { ui.pending = { card: c, equip: true, cands: G.unitsOf(ME), back: ui.mode }; ui.mode = "target"; render(); }
     return;
   }
+  if (d.empower !== undefined) { const u = unitById(d.empower); closeSheet(); if (u) act(() => G.empower(G.players[ME], u)); return; }
   if (d.gearview !== undefined) { const [pi, i] = d.gearview.split(":").map(Number); const c = G.players[pi].gear[i]; if (c) cardSheet(c); return; }
   if (d.play !== undefined) { const c = $("sheet")._card; if (c) beginPlay(c, d.play === "1", d.loc !== undefined ? +d.loc : RB.BASE); return; }
   if (ui.mode === "target" && !d.unit) return;
@@ -599,3 +636,122 @@ addEventListener("pointerup", (e) => {
 });
 addEventListener("pointercancel", (e) => { if (drag.el && e.pointerId === drag.pid) dragEnd(); });
 document.addEventListener("click", (e) => { if (suppressClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+
+// ------------------------------------------------------------------ Empower + context menu (right click / long press)
+// Empower [cost] (rules 441, 827): an activated ability of a unit on the board; used in your main phase, once until it leaves play.
+function empCostHtml(u) {
+  const e = u.prof.empower; if (!e) return "";
+  const pw = Array.from({ length: e.power }, () => e.domains.length ? `<i class="ri ri-${e.domains[0].toLowerCase()} pi"></i>` : '<i class="ri ri-wild pi"></i>').join("");
+  return `${e.energy ? `<span class="ic">${e.energy}</span>` : ""}${pw}${e.exhaust ? '<span class="ic dk"><i class="ri ri-exhaust"></i></span>' : ""}`;
+}
+function empowerState(u) {
+  if (!G || !u.prof.empower) return null;
+  if (u.owner !== ME) return { ok: false, why: "jednostka bota" };
+  if (u.empowered) return { ok: false, why: "już wzmocniona (Empowered)" };
+  if (!(ui.mode === "main" && G.active === ME && !ui.busy)) return { ok: false, why: "tylko w Twojej fazie głównej" };
+  if (u.prof.empower.exhaust && u.exhausted) return { ok: false, why: "jednostka musi być gotowa" };
+  if (!G.canEmpower(G.players[ME], u)) return { ok: false, why: "za mało run" };
+  return { ok: true };
+}
+const ctx = { el: null, items: [] };
+function closeCtx() { if (ctx.el) ctx.el.remove(); ctx.el = null; ctx.items = []; }
+function openCtx(x, y, title, items) {
+  closeCtx();
+  const el = document.createElement("div");
+  el.className = "ctxmenu"; el.setAttribute("role", "menu");
+  el.innerHTML = `<div class="ctxh">${title}</div>` + items.map((it, i) =>
+    `<button role="menuitem" data-ctx="${i}" ${it.disabled ? "disabled" : ""}><span class="ctxl">${it.label}</span>${it.sub ? `<small>${it.sub}</small>` : ""}</button>`).join("");
+  document.body.appendChild(el);
+  const r = el.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+  el.style.left = Math.max(8, Math.min(x, vw - r.width - 8)) + "px";
+  el.style.top = Math.max(8, Math.min(y, vh - r.height - 8)) + "px";
+  ctx.el = el; ctx.items = items;
+  el.querySelector("button:not([disabled])")?.focus({ preventScroll: true });
+}
+function ctxItemsFor(target) {
+  const me = G.players[ME], myMain = ui.mode === "main" && G.active === ME && !ui.busy, sd = ui.mode === "showdown";
+  const hand = target.closest(".hand .cf, [data-champ]"), un = target.closest(".unit[data-unit]"), gear = target.closest("[data-equip], [data-gearview]");
+  const bf = target.closest("[data-bfcard]"), leg = target.closest("[data-legend]");
+  if (hand) {
+    const card = hand.dataset.champ ? me.championZone : me.hand[+hand.dataset.hand];
+    if (!card) return null;
+    const ok = sd ? G.playable(me, "showdown").includes(card) : myMain && G.playable(me).includes(card);
+    const items = [];
+    const locs = !sd && card.type === "Unit" ? G.deployLocs(me) : [RB.BASE];
+    for (const l of locs) {
+      const where = locs.length < 2 ? "" : l === RB.BASE ? " do bazy" : ` na ${esc(G.battlefields[l].card.name)}`;
+      items.push({ label: `Zagraj${where}`, disabled: !ok, sub: ok ? "" : sd ? "w starciu tylko Action/Reaction" : !myMain ? "nie Twoja faza" : "za mało run", fn: () => beginPlay(card, false, l) });
+      if (!sd && card.type === "Unit" && RB.profile(card).accelerate && ok && G.canPay(me, card, true)) items.push({ label: `Zagraj${where} z przyspieszeniem`, fn: () => beginPlay(card, true, l) });
+    }
+    items.push({ label: "Pokaż kartę", fn: () => cardSheet(card, { fromHand: true }) });
+    return [esc(shortName(card)), items];
+  }
+  if (un) {
+    const u = unitById(un.dataset.unit); if (!u) return null;
+    const items = [];
+    const st = empowerState(u);
+    if (st && u.owner === ME) items.push({ label: `Empower · ${empCostHtml(u)}`, disabled: !st.ok, sub: st.ok ? empText(u) : st.why, fn: () => act(() => G.empower(me, u)) });
+    if (u.owner === ME && myMain && !u.exhausted) items.push({ label: ui.sel.has(u.uid) ? "Odznacz" : "Zaznacz do ruchu", fn: () => { if (ui.sel.has(u.uid)) ui.sel.delete(u.uid); else ui.sel.add(u.uid); render(); } });
+    for (const gc of u.owner === ME ? me.gear : []) if (myMain && G.canEquip(me, gc)) items.push({ label: `Załóż ${esc(gc.name)}`, fn: () => act(() => G.equip(me, gc, u)) });
+    items.push({ label: "Pokaż kartę", fn: () => cardSheet(u.card, { unit: u }) });
+    return [esc(shortName(u.card)) + (u.empowered ? " ⚡" : ""), items];
+  }
+  if (gear) {
+    const [pi, i] = gear.dataset.gearview ? gear.dataset.gearview.split(":").map(Number) : [ME, +gear.dataset.equip];
+    const c = G.players[pi].gear[i]; if (!c) return null;
+    const items = [];
+    if (pi === ME && RB.profile(c).equip) items.push({ label: "Załóż (Equip)", disabled: !(myMain && G.canEquip(me, c)), sub: myMain ? (G.canEquip(me, c) ? "" : "za mało run lub brak jednostek") : "nie Twoja faza",
+      fn: () => { ui.pending = { card: c, equip: true, cands: G.unitsOf(ME), back: ui.mode }; ui.mode = "target"; render(); } });
+    items.push({ label: "Pokaż kartę", fn: () => cardSheet(c) });
+    return [esc(c.name), items];
+  }
+  if (bf) { const c = G.battlefields[+bf.dataset.bfcard].card; return [esc(c.name), [{ label: "Pokaż pole bitwy", fn: () => cardSheet(c) }]]; }
+  if (leg) { const c = G.players[+leg.dataset.legend].deck.legend; return [esc(c.name), [{ label: "Pokaż legendę", fn: () => cardSheet(c) }]]; }
+  return null;
+}
+function empText(u) {
+  const e = u.prof.emp, bits = [];
+  if (e.might) bits.push(`+${e.might} Might`);
+  if (e.assault) bits.push(`Assault ${e.assault}`);
+  if (e.shield) bits.push(`Shield ${e.shield}`);
+  for (const k of ["tank", "ganking", "deflect"]) if (e[k]) bits.push(k[0].toUpperCase() + k.slice(1));
+  return bits.length ? "daje: " + bits.join(", ") : "";
+}
+function tryCtx(target, x, y) {
+  if (!G || screen !== "game" || G.phase === "over") return false;
+  const r = ctxItemsFor(target);
+  if (!r) return false;
+  openCtx(x, y, r[0], r[1]);
+  return true;
+}
+document.addEventListener("contextmenu", (e) => {
+  if (ctx.el && ctx.el.contains(e.target)) { e.preventDefault(); return; }
+  if (Date.now() - (lp.fired || 0) < 800) { e.preventDefault(); return; }
+  if (tryCtx(e.target, e.clientX, e.clientY)) e.preventDefault();
+});
+// Long press (touch): the same menu. Cancelled by moving the finger, so dragging still works.
+const lp = { t: null, x: 0, y: 0, fired: 0 };
+document.addEventListener("pointerdown", (e) => {
+  if (ctx.el && !ctx.el.contains(e.target)) closeCtx();
+  if (e.pointerType === "mouse" || !G || screen !== "game") return;
+  const tgt = e.target.closest(".hand .cf, [data-champ], .unit[data-unit], [data-equip], [data-gearview], [data-bfcard], [data-legend]");
+  if (!tgt) return;
+  clearTimeout(lp.t); lp.x = e.clientX; lp.y = e.clientY;
+  lp.t = setTimeout(() => {
+    lp.t = null;
+    if (drag.on) return;
+    if (tryCtx(tgt, lp.x, lp.y)) { lp.fired = Date.now(); if (drag.el) dragEnd(); suppressClick = true; setTimeout(() => (suppressClick = false), 500); navigator.vibrate?.(15); }
+  }, 480);
+}, true);
+addEventListener("pointermove", (e) => { if (lp.t && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) { clearTimeout(lp.t); lp.t = null; } }, true);
+addEventListener("pointerup", () => { clearTimeout(lp.t); lp.t = null; }, true);
+addEventListener("pointercancel", () => { clearTimeout(lp.t); lp.t = null; }, true);
+document.addEventListener("click", (e) => {
+  if (!ctx.el) return;
+  const b = e.target.closest("[data-ctx]");
+  if (b && ctx.el.contains(b)) { e.stopPropagation(); e.preventDefault(); const it = ctx.items[+b.dataset.ctx]; closeCtx(); if (it && !it.disabled) it.fn(); return; }
+  if (!ctx.el.contains(e.target)) closeCtx();
+}, true);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && ctx.el) closeCtx(); });
+addEventListener("scroll", () => closeCtx(), { passive: true, capture: true });
