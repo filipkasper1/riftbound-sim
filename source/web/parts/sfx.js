@@ -21,15 +21,21 @@ const SFX = (() => {
     const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = bufs[ks[Math.floor(Math.random() * ks.length)]]; src.playbackRate.value = r[2] || 1; g.gain.value = r[1] * (PACK_GAIN[S.style] || 1);
     src.connect(g); g.connect(master); src.start(); return true; };
   const init = () => {
-    if (ctx) { if (ctx.state === "suspended") ctx.resume(); return true; }
+    if (ctx) { if (ctx.state !== "running" && ctx.state !== "closed") ctx.resume().catch(() => {}); return true; } // iOS also uses "interrupted"
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {} // iOS 17+: play even with the ring/silent switch on
     try { ctx = new AC(); } catch (e) { return false; }
     master = ctx.createGain(); master.gain.value = S.vol; master.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     loadRec();
     return true;
   };
-  ["pointerdown", "keydown"].forEach((ev) => window.addEventListener(ev, init, { capture: true, passive: true })); // browsers only start audio after a gesture
+  // Browsers only start audio inside a user gesture. iOS Safari ignores pointerdown for this, so also listen to touchend / click,
+  // and play one silent sample in that gesture (the classic iOS unlock).
+  const unlock = () => { if (!init()) return; try { const b = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource(); src.buffer = b; src.connect(ctx.destination); src.start(0); } catch (e) {}
+    if (ctx.state === "running") ["touchstart", "touchend", "click"].forEach((ev) => window.removeEventListener(ev, unlock, true)); };
+  ["pointerdown", "keydown", "touchstart", "touchend", "click"].forEach((ev) => window.addEventListener(ev, unlock, { capture: true, passive: true }));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && ctx && ctx.state !== "running") ctx.resume().catch(() => {}); }); // back from another app
   const env = (g, t, a, d, v) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
   // A tone: freq (Hz), dur (s); o: type, vol, at (delay), slide (end freq), a (attack)
   const tone = (f, dur, o = {}) => {
@@ -70,7 +76,8 @@ const SFX = (() => {
     error: () => { tone(200, 0.08, { type: "square", vol: 0.04 }); tone(160, 0.1, { type: "square", vol: 0.04, at: 0.1 }); },
   };
   const play = (name, delay = 0) => {
-    if (!S.on || !SOUNDS[name] || !init() || ctx.state !== "running") return;
+    if (!S.on || !SOUNDS[name] || !init()) return;
+    if (ctx.state !== "running") { ctx.resume().then(() => play(name, delay)).catch(() => {}); return; }
     const t = performance.now(); if (t - (last.get(name) || 0) < 70) return; last.set(name, t);
     const go = () => { try { if (!playRec(name)) SOUNDS[name](); } catch (e) {} };
     if (delay) setTimeout(go, delay); else go();
