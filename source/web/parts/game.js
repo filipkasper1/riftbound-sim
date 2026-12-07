@@ -145,7 +145,7 @@ const humanUi = {
     return new Promise((res) => {
       const sel = new Set();
       const draw = () => {
-        openSheet(`<h3>Predict ${cards.length}</h3><p class="note">Top of your deck (first = on top). Tap the cards you want to put on the bottom.</p><div class="mull">${cards.map((c, i) => `<button class="mcard ${sel.has(i) ? "picked" : ""}" data-pr="${i}">${cardFrame(c, 'tabindex="-1"')}${sel.has(i) ? '<span class="tag">to bottom</span>' : ""}</button>`).join("")}</div><div class="btns"><button class="primary" id="prOk">Done</button></div>`, true);
+        openSheet(`<h3>Predict ${cards.length}</h3><p class="note">Top of your deck (first = on top). Tap the cards you want to put on the bottom.</p><div class="mull">${cards.map((c, i) => `<div role="button" tabindex="0" class="mcard ${sel.has(i) ? "picked" : ""}" data-pr="${i}">${cardFrame(c, 'tabindex="-1"')}${sel.has(i) ? '<span class="tag">to bottom</span>' : ""}</div>`).join("")}</div><div class="btns"><button class="primary" id="prOk">Done</button></div>`, true);
         $("sheet").querySelectorAll("[data-pr]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const i = +b.dataset.pr; if (sel.has(i)) sel.delete(i); else sel.add(i); draw(); }));
         $("prOk").onclick = () => { closeSheet(); res([...sel]); };
       };
@@ -159,7 +159,7 @@ const humanUi = {
     return new Promise((res) => {
       const sel = new Set();
       const draw = () => {
-        openSheet(`<h3>${esc(title)}</h3><p class="note">${min === max ? `Choose ${max}.` : `Choose ${min} to ${max}.`}</p><div class="mull">${cards.map((c, i) => `<button class="mcard ${sel.has(i) ? "picked" : ""}" data-pc="${i}">${cardFrame(c, 'tabindex="-1"')}${sel.has(i) ? '<span class="tag">picked</span>' : ""}</button>`).join("")}</div><div class="btns"><button class="primary" id="pcOk" ${sel.size < Math.min(min, cards.length) ? "disabled" : ""}>Done</button></div>`, true);
+        openSheet(`<h3>${esc(title)}</h3><p class="note">${min === max ? `Choose ${max}.` : `Choose ${min} to ${max}.`}</p><div class="mull">${cards.map((c, i) => `<div role="button" tabindex="0" class="mcard ${sel.has(i) ? "picked" : ""}" data-pc="${i}">${cardFrame(c, 'tabindex="-1"')}${sel.has(i) ? '<span class="tag">picked</span>' : ""}</div>`).join("")}</div><div class="btns"><button class="primary" id="pcOk" ${sel.size < Math.min(min, cards.length) ? "disabled" : ""}>Done</button></div>`, true);
         $("sheet").querySelectorAll("[data-pc]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const i = +b.dataset.pc; if (sel.has(i)) sel.delete(i); else if (sel.size < max) sel.add(i); else if (max === 1) { sel.clear(); sel.add(i); } draw(); }));
         $("pcOk").onclick = () => { closeSheet(); res([...sel].map((i) => cards[i])); };
       };
@@ -173,9 +173,33 @@ const humanUi = {
   // A unit chosen by an effect that is resolving (a trigger, "here", "up to N").
   pickUnit(g, p, cands, e, source, optional) {
     return new Promise((res) => {
-      openSheet(`<h3>${source ? esc(source.card.name) + ": c" : "C"}hoose a unit</h3><p class="note">Effect: ${esc(EFF_PL[e.kind] || e.kind)}${e.amount ? " " + e.amount : ""}.</p><div class="mull">${cands.map((u, i) => `<button class="mcard" data-pu="${i}">${cardFrame(u.card, 'tabindex="-1"')}<span class="tag">${u.owner === ME ? "Yours" : "Bot's"} · ${esc(locName(u.loc))} · ${u.might}</span></button>`).join("")}</div><div class="btns">${optional ? '<button id="puNo">Done</button>' : ""}</div>`, true);
+      openSheet(`<h3>${source ? esc(source.card.name) + ": c" : "C"}hoose a unit</h3><p class="note">Effect: ${esc(EFF_PL[e.kind] || e.kind)}${e.amount ? " " + e.amount : ""}.</p><div class="mull">${cands.map((u, i) => `<div role="button" tabindex="0" class="mcard" data-pu="${i}">${cardFrame(u.card, 'tabindex="-1"')}<span class="tag">${u.owner === ME ? "Yours" : "Bot's"} · ${esc(locName(u.loc))} · ${u.might}</span></div>`).join("")}</div><div class="btns">${optional ? '<button id="puNo">Done</button>' : ""}</div>`, true);
       $("sheet").querySelectorAll("[data-pu]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); closeSheet(); res(cands[+b.dataset.pu]); }));
       if (optional) $("puNo").onclick = () => { closeSheet(); res(null); };
+    });
+  },
+  // Combat damage: tap enemy units in the order they take damage. Each gets lethal damage before the next;
+  // Tank units must come first and Backline units last; leftover damage goes to the last unit.
+  assignDamage(g, p, total, targets, noTank) {
+    const tier = (u) => RB.Game.dmgTier(u, noTank);
+    const def = [...targets].sort((a, b) => tier(a) - tier(b) || a.lethal - b.lethal);
+    return new Promise((res) => {
+      let order = [];
+      const plan = () => { const m = new Map(); let left = total;
+        order.forEach((u, i) => { const amt = i === targets.length - 1 ? left : Math.min(left, u.lethal); if (amt > 0) m.set(u, amt); left -= amt; }); return [m, left]; };
+      const allowed = (u) => !order.includes(u) && plan()[1] > 0 && targets.filter((v) => !order.includes(v)).every((v) => tier(v) >= tier(u));
+      const draw = () => {
+        const [m, left] = plan();
+        openSheet(`<h3>Assign ${total} combat damage</h3><p class="note">Tap enemy units in the order they take damage. Each one gets lethal damage before the next${targets.some((u) => !noTank && u.tank) ? "; Tank units first" : ""}${targets.some((u) => u.backline) ? "; Backline units last" : ""}.</p>
+          <div class="mull">${targets.map((u, i) => { const n = m.get(u) || 0, k = order.indexOf(u); return `<div role="button" tabindex="0" class="mcard${k >= 0 ? " sel" : ""}" data-ad="${i}" ${allowed(u) ? "" : 'aria-disabled="true"'}>${cardFrame(u.card, 'tabindex="-1"')}<span class="tag">${k >= 0 ? "#" + (k + 1) + " · " : ""}${n} dmg${n >= u.lethal ? " ☠" : ""} · lethal ${u.lethal}${!noTank && u.tank ? " · Tank" : ""}${u.backline ? " · Backline" : ""}</span></div>`; }).join("")}</div>
+          <p class="note">${left > 0 ? `${left} damage still to assign.` : "All damage assigned."}</p>
+          <div class="btns"><button id="adReset">Reset</button><button id="adAuto">Suggested</button><button class="primary" id="adOk" ${left > 0 ? "disabled" : ""}>Confirm</button></div>`, true);
+        $("sheet").querySelectorAll("[data-ad]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const u = targets[+b.dataset.ad]; if (allowed(u)) { order.push(u); draw(); } }));
+        $("adReset").onclick = () => { order = []; draw(); };
+        $("adAuto").onclick = () => { order = [...def]; draw(); };
+        $("adOk").onclick = () => { if (plan()[1] > 0) return; closeSheet(); res(order); };
+      };
+      draw();
     });
   },
   // A spell or ability of the bot is on the chain: respond with a Reaction (e.g. counter it) or pass.
@@ -328,7 +352,7 @@ async function finishPlay(card, target, accel, inSd, loc = RB.BASE, extra = {}) 
 // Pick one card from a list (or skip). Resolves the card or null.
 function pickFrom(title, text, cards) {
   return new Promise((res) => {
-    openSheet(`<h3>${title}</h3><p class="note">${text}</p><div class="mull">${cards.map((c, i) => `<button class="mcard" data-pf="${i}">${cardFrame(c, 'tabindex="-1"')}</button>`).join("")}</div><div class="btns"><button id="pfNo">Skip</button></div>`);
+    openSheet(`<h3>${title}</h3><p class="note">${text}</p><div class="mull">${cards.map((c, i) => `<div role="button" tabindex="0" class="mcard" data-pf="${i}">${cardFrame(c, 'tabindex="-1"')}</div>`).join("")}</div><div class="btns"><button id="pfNo">Skip</button></div>`);
     $("sheet").querySelectorAll("[data-pf]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); closeSheet(); res(cards[+b.dataset.pf]); }));
     $("pfNo").onclick = () => { closeSheet(); res(null); };
   });
@@ -594,13 +618,13 @@ function render() {
           <div class="bfu"><div class="half top" data-drop="${bf.idx}">${here.filter((u) => u.owner === BOTI).map(U).join("")}${ghostsAt(bf.idx, BOTI)}</div>
             <div class="half" data-drop="${bf.idx}">${here.filter((u) => u.owner === ME).map(U).join("")}${ghostsAt(bf.idx, ME)}</div></div>
           ${sendBtn(bf.idx)}${G.showdownLoc === bf.idx ? '<span class="sdtag">SHOWDOWN</span>' : ""}${clash}</div>
-        ${slot("m-leg", "Legend", `<button class="mcard" data-legend="${pi}">${cardFrame(p.deck.legend, 'tabindex="-1"')}</button>`)}
-        ${slot("m-champ", "Chosen champion", p.championZone ? (mine ? cardFrame(p.championZone, 'data-champ="1"', okSet.has(p.championZone) ? "ok" : "") : `<button class="mcard" data-champview="1">${cardFrame(p.championZone, 'tabindex="-1"')}</button>`) : "")}
+        ${slot("m-leg", "Legend", `<div role="button" tabindex="0" class="mcard" data-legend="${pi}">${cardFrame(p.deck.legend, 'tabindex="-1"')}</div>`)}
+        ${slot("m-champ", "Chosen champion", p.championZone ? (mine ? cardFrame(p.championZone, 'data-champ="1"', okSet.has(p.championZone) ? "ok" : "") : `<div role="button" tabindex="0" class="mcard" data-champview="1">${cardFrame(p.championZone, 'tabindex="-1"')}</div>`) : "")}
         ${slot("m-base zone", "Base", `${mine ? sendBtn(RB.BASE, "base") : ""}<div class="units">${G.unitsOf(pi, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, pi)}</div>`, mine ? `data-drop="${RB.BASE}"` : "")}
         ${slot("m-deck", "Deck", back(p.library.length, "main"))}
         ${slot("m-rdeck", "Rune deck", back(p.runeDeck.length, "rune"))}
         ${slot("m-runes", `Runes · ready ${p.runes.filter((r) => !r.exhausted).length}/${p.runes.length}`, `<span class="runes">${runesHtml(p)}</span>`)}
-        ${slot("m-trash", `Trash · ${p.trash.length}`, top ? `<button class="mcard" data-trash="${pi}">${cardFrame(top, 'tabindex="-1"')}</button>` : "")}
+        ${slot("m-trash", `Trash · ${p.trash.length}`, top ? `<div role="button" tabindex="0" class="mcard" data-trash="${pi}">${cardFrame(top, 'tabindex="-1"')}</div>` : "")}
         ${mine ? "" : `<div class="m-hand"><span class="cardback">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span> ${p.hand.length} in hand</div>`}
       </div>`;
     };

@@ -407,3 +407,9 @@ body.ingame .clash b { zoom: 1; }
 }
 body.fullscreen.ingame .wrap { padding-top: 4px; }
 body.ingame .wrap { padding-bottom: calc(var(--abh, 64px) / var(--uiz, 1) + 10px); }
+/* card pickers in sheets (div wrappers: cardFrame is itself a button) */
+.mcard[role=button] { display: inline-block; cursor: pointer; }
+.mcard.sel .cf { outline: 3px solid #e8b04a; outline-offset: 2px; }
+.mcard[aria-disabled="true"]:not(.sel) { opacity: .55; cursor: default; }
+.mull .mcard .tag { bottom: -10px; }
+.mull:has(.tag) { row-gap: 22px; }

@@ -1817,13 +1817,22 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       for (const u of this.units) if (u.ctk) { for (const k of Object.keys(u.ctk)) delete u.tk[k]; u.ctk = null; } // "... this combat"
       for (const u of inC) if (u.prof.afterCombat && this.units.includes(u)) await u.prof.afterCombat(this, u); // "When a combat that I was in ends"
     }
+    async dmgOrder(p, total, targets, noTank) {
+      if (!p.agent.human || !p.agent.ui || !p.agent.ui.assignDamage || total <= 0 || targets.length < 2) return null;
+      const tiers = new Map(); for (const u of targets) tiers.set(Game.dmgTier(u, noTank), (tiers.get(Game.dmgTier(u, noTank)) || 0) + 1);
+      if ([...tiers.values()].every((n) => n === 1) || targets.reduce((s, u) => s + u.lethal, 0) <= total) return null; // order forced, or every unit dies anyway
+      return await p.agent.ui.assignDamage(this, p, total, targets, noTank);
+    }
     async fight(att, loc) {
       const def = this.opp(att), bf = this.battlefields[loc];
       let A = this.unitsAt(loc).filter((u) => u.owner === att), D = this.unitsAt(loc).filter((u) => u.owner === def);
       const ad = A.reduce((s, u) => s + u.combat(true), 0), dd = D.reduce((s, u) => s + u.combat(false), 0);
       this.lastExcess = { turn: this.turn, att, loc, n: Math.max(0, ad - D.reduce((s2, u) => s2 + u.lethal, 0)) };
       const a0 = this._actor;
-      this._actor = att; Game.assign(ad, D, this, A.some((u) => u.prof.ignoreTank)); this._actor = def; Game.assign(dd, A, this, D.some((u) => u.prof.ignoreTank)); this._actor = a0;
+      const nta = A.some((u) => u.prof.ignoreTank), ntd = D.some((u) => u.prof.ignoreTank);
+      // Each player decides how their units' damage is split among the enemy units (asked before any damage is dealt).
+      const oa = await this.dmgOrder(this.players[att], ad, D, nta), od = await this.dmgOrder(this.players[def], dd, A, ntd);
+      this._actor = att; Game.assign(ad, D, this, nta, oa); this._actor = def; Game.assign(dd, A, this, ntd, od); this._actor = a0;
       this.log(`Combat at ${bf.card.name}: ${A.join(", ")} [${ad}] vs ${D.join(", ")} [${dd}]`, "combat", { loc, ad, dd, att });
       await this.killDead(true);
       A = this.unitsAt(loc).filter((u) => u.owner === att); D = this.unitsAt(loc).filter((u) => u.owner === def);
@@ -1843,9 +1852,12 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       await this.fire(p, "youwin");
       for (const dg of this.battlefields[loc].gear) if (dg.owner === p.idx && profile(dg.card).effects.some((e) => e.trigger === "youwin")) { this._restrictLoc = loc; await this.resolve(p, profile(dg.card).effects, "youwin"); this._restrictLoc = null; }
     }
-    static assign(total, targets, g = null, noTank = false) {
-      // Tank first (rule 815), Backline last (rule 826), otherwise the attacker's sensible order.
-      const order = [...targets].sort((a, b) => (noTank ? 0 : b.tank - a.tank) || (a.backline - b.backline) || (a.lethal - b.lethal));
+    // Damage tiers: Tank units must be dealt lethal damage first (rule 815), Backline units last (rule 826).
+    static dmgTier(u, noTank) { return (!noTank && u.tank ? 0 : 1) + (u.backline ? 1 : 0); }
+    // Combat damage: lethal damage to one unit before the next (in the chosen order); what is left over goes to the last one.
+    static assign(total, targets, g = null, noTank = false, chosen = null) {
+      const order = chosen && chosen.length ? [...chosen, ...targets.filter((u) => !chosen.includes(u))]
+        : [...targets].sort((a, b) => (Game.dmgTier(a, noTank) - Game.dmgTier(b, noTank)) || (a.lethal - b.lethal));
       order.forEach((u, i) => {
         if (total <= 0) return;
         const amt = i === order.length - 1 ? total : Math.min(total, u.lethal);
