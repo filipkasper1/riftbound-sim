@@ -616,7 +616,7 @@ const RB = (() => {
       },
       bsum(k) { return this.bonuses.reduce((a, x) => a + (x[k] || 0), 0); },
       bany(k) { return !!this.prof[k] || this.bonuses.some((x) => x[k]); },
-      get might() { return Math.max(0, this.card.might + (this.buffed ? 1 : 0) + this.temp + this.gear + this.bsum("might")); },
+      get might() { return Math.max(0, this.card.might + (this.buffed ? 1 + (this.pl && this.pl.game && this.pl.buffBonus === this.pl.game.turn ? 1 : 0) : 0) + this.temp + this.gear + this.bsum("might")); },
       get tank() { return this.bany("tank"); },
       get ganking() { return this.bany("ganking"); },
       get deflect() { return this.bany("deflect"); },
@@ -1066,8 +1066,9 @@ const RB = (() => {
     takeFromDeck(p, c) { const i = p.library.lastIndexOf(c); if (i >= 0) p.library.splice(i, 1); return c; }
     recycleCards(p, cards) { for (const c of cards) { this.takeFromDeck(p, c); p.library.unshift(c); } }
     // All damage goes through here: prevention, doubling, "kill it when it takes damage" and per-turn hooks.
-    dmg(u, k) {
+    dmg(u, k, combat = false) {
       if (!u || !this.units.includes(u) || k <= 0) return;
+      if (!combat && this.noSpellDmg === this.turn) return; // Unyielding Spirit
       if (u.dmgMul) k *= u.dmgMul;
       if (u.prevent) { u.prevent = false; return; }
       if (u.preventN) { const x = Math.min(u.preventN, k); u.preventN -= x; k -= x; }
@@ -1213,7 +1214,7 @@ const RB = (() => {
         }
         if (harmful && !t) {
           const noDefl = ["play", "playbf", "act"].includes(trigger) && !this.canPay(p, { energy: 0, power: 1, domains: [] });
-          t = await this.pickTarget(p, e, source, this.unitsOf(o).filter((u) => !(noDefl && u.deflect)), p.agent.enemyTarget(this, p, e));
+          t = await this.pickTarget(p, e, source, this.unitsOf(o).filter((u) => !(noDefl && u.deflect) && !u.prof.untargetable && !u.tk.untargetable), p.agent.enemyTarget(this, p, e));
         }
         // Deflect (rule 812): an opponent's spell or ability that chooses this unit costs 1 more Power of any domain.
         if (t && harmful && t.owner !== p.idx && t.deflect && ["play", "playbf", "act"].includes(trigger) && !(this._deflected || new Set()).has(t)) {
@@ -1425,7 +1426,7 @@ const RB = (() => {
         if (u.saveOnce) { u.saveOnce = false; u.damage = 0; u.loc = BASE; u.exhausted = true; this.log(`${u.card.name} wraca do bazy zamiast zginąć`, "move"); continue; }
         this.units.splice(this.units.indexOf(u), 1);
         const owner = this.players[u.owner];
-        if (!u.card.isToken) owner.trash.push(u.card);
+        if (!u.card.isToken) (u.banishOnDie === this.turn ? owner.banished : owner.trash).push(u.card);
         if (u.equipment) owner.gear.push(...u.equipment); // its equipment stays on the board, unattached, in the base
         this.log(`${u.card.name} ginie${inCombat ? " w walce" : ""}`, "death", { p: u.owner });
         (this.deaths ||= []).push(u.owner);
@@ -1467,6 +1468,7 @@ const RB = (() => {
       }
       p.points++;
       this.stats[how === "conquer" ? "conquers" : "holds"][p.idx]++;
+      if (how === "conquer") for (const c of [...p.trash]) { const f = profile(c).onConquerTrash; if (f) await f(this, p, c); }
       this.log(`${this.pname(p)} ${how === "conquer" ? "zdobywa (Conquer)" : "utrzymuje (Hold)"} ${bf.card.name} → ${p.points} pkt`, "score", { p: p.idx, loc: bf.idx });
       await this.resolve(p, profile(bf.card).effects, how);
       for (const u of this.unitsOf(p.idx, bf.idx)) await this.resolve(p, u.prof.effects.map((e) => e.trigger === "conqhold" ? { ...e, trigger: how } : e), how, null, u);
@@ -1560,7 +1562,7 @@ const RB = (() => {
       order.forEach((u, i) => {
         if (total <= 0) return;
         const amt = i === order.length - 1 ? total : Math.min(total, u.lethal);
-        if (g) g.dmg(u, amt); else u.damage += amt; total -= amt;
+        if (g) g.dmg(u, amt, true); else u.damage += amt; total -= amt;
       });
     }
     // Players alternate Action/Reaction plays, mover first, until both pass in a row (rules 313, 316.8.c).
@@ -1586,7 +1588,7 @@ const RB = (() => {
           this.turn++;
           if (this.turn > MAX_TURNS) this.end(null, "Limit tur");
           await this.takeTurn(this.players[this.active]);
-          this.active = this.opp(this.active);
+          if (this.extraTurn === this.active) this.extraTurn = null; else this.active = this.opp(this.active); // Time Warp: take another turn
         }
       } catch (e) { if (!(e instanceof GameOver)) throw e; }
       return this;
@@ -1942,7 +1944,7 @@ const RB = (() => {
           if (p.agent.human) await p.agent.ui.main(this, p);
           else for await (const st of p.agent.steps(this, p)) { if (st) await this.move(p, st[0], st[1]); await this.pause(); }
           this.phase = "end"; await this.endTurn(p);
-          this.active = this.opp(this.active);
+          if (this.extraTurn === this.active) this.extraTurn = null; else this.active = this.opp(this.active); // Time Warp: take another turn
         }
       } catch (e) { if (!(e instanceof GameOver)) { this.error = e; this.endReason = "Błąd: " + e.message; } }
       this.phase = "over"; this.onUpdate();
