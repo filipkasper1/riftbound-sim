@@ -38,6 +38,10 @@ $("imgOn").checked = IMG.on;
 $("imgOn").addEventListener("change", () => { IMG.on = $("imgOn").checked; store.set("rb-img", IMG.on ? "1" : "0"); });
 $("dragOn").checked = SET.drag;
 $("dragOn").addEventListener("change", () => { SET.drag = $("dragOn").checked; store.set("rb-drag", SET.drag ? "1" : "0"); });
+$("sfxOn").checked = SFX.S.on; $("sfxVol").value = SFX.S.vol;
+$("sfxOn").addEventListener("change", () => SFX.setOn($("sfxOn").checked));
+$("sfxVol").addEventListener("input", () => SFX.setVol(+$("sfxVol").value));
+$("sfxTest").addEventListener("click", () => { let i = 0; for (const n of ["card", "spell", "clash", "hit", "death", "score"]) SFX.play(n, 150 + i++ * 450); });
 $("pace").value = store.get("rb-pace") || "900";
 $("pace").addEventListener("change", () => store.set("rb-pace", $("pace").value));
 function renderDiff() { document.querySelectorAll("[data-diff]").forEach((b) => b.setAttribute("aria-checked", b.dataset.diff === SET.diff)); }

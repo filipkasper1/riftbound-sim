@@ -17,7 +17,7 @@
       <button class="mtile" data-go="continue" id="mContinue" hidden><span class="mi-ic">▶</span><b>Wróć do partii</b><small id="mContinueInfo"></small></button>
       <button class="mtile" data-go="builder"><span class="mi-ic">❖</span><b>Kreator talii</b><small>Złóż własną talię z prawdziwych kart</small></button>
       <button class="mtile" data-go="sim"><span class="mi-ic">⚙</span><b>Bot kontra bot</b><small>Setki partii i statystyki talii</small></button>
-      <button class="mtile" data-go="settings"><span class="mi-ic">☰</span><b>Ustawienia</b><small>Grafiki, tempo, przeciąganie</small></button>
+      <button class="mtile" data-go="settings"><span class="mi-ic">☰</span><b>Ustawienia</b><small>Grafiki, tempo, dźwięk</small></button>
       <button class="mtile" data-go="rules"><span class="mi-ic">?</span><b>Jak grać</b><small>Sterowanie i zasady</small></button>
       <button class="mtile" data-go="data"><span class="mi-ic">⇅</span><b>Dane kart</b><small>Import i eksport talii, inna pula kart</small></button>
     </nav>
@@ -107,6 +107,14 @@
         <label for="pace">Tempo ruchów bota<select id="pace"><option value="400">Szybkie</option><option value="900" selected>Normalne</option><option value="1500">Wolne</option></select></label>
         <label class="chk"><input type="checkbox" id="imgOn"> Oficjalne grafiki kart</label>
         <label class="chk"><input type="checkbox" id="dragOn"> Przeciąganie kart i jednostek</label>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>Dźwięk</h2>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="sfxOn"> Efekty dźwiękowe (bez muzyki)</label>
+        <label for="sfxVol">Głośność<input type="range" id="sfxVol" min="0" max="1" step="0.05"></label>
+        <button type="button" id="sfxTest">Posłuchaj</button>
       </div>
     </section>
   </div>

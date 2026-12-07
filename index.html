@@ -1013,7 +1013,7 @@ h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btn
       <button class="mtile" data-go="continue" id="mContinue" hidden><span class="mi-ic">▶</span><b>Wróć do partii</b><small id="mContinueInfo"></small></button>
       <button class="mtile" data-go="builder"><span class="mi-ic">❖</span><b>Kreator talii</b><small>Złóż własną talię z prawdziwych kart</small></button>
       <button class="mtile" data-go="sim"><span class="mi-ic">⚙</span><b>Bot kontra bot</b><small>Setki partii i statystyki talii</small></button>
-      <button class="mtile" data-go="settings"><span class="mi-ic">☰</span><b>Ustawienia</b><small>Grafiki, tempo, przeciąganie</small></button>
+      <button class="mtile" data-go="settings"><span class="mi-ic">☰</span><b>Ustawienia</b><small>Grafiki, tempo, dźwięk</small></button>
       <button class="mtile" data-go="rules"><span class="mi-ic">?</span><b>Jak grać</b><small>Sterowanie i zasady</small></button>
       <button class="mtile" data-go="data"><span class="mi-ic">⇅</span><b>Dane kart</b><small>Import i eksport talii, inna pula kart</small></button>
     </nav>
@@ -1103,6 +1103,14 @@ h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btn
         <label for="pace">Tempo ruchów bota<select id="pace"><option value="400">Szybkie</option><option value="900" selected>Normalne</option><option value="1500">Wolne</option></select></label>
         <label class="chk"><input type="checkbox" id="imgOn"> Oficjalne grafiki kart</label>
         <label class="chk"><input type="checkbox" id="dragOn"> Przeciąganie kart i jednostek</label>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>Dźwięk</h2>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="sfxOn"> Efekty dźwiękowe (bez muzyki)</label>
+        <label for="sfxVol">Głośność<input type="range" id="sfxVol" min="0" max="1" step="0.05"></label>
+        <button type="button" id="sfxTest">Posłuchaj</button>
       </div>
     </section>
   </div>
@@ -5182,6 +5190,75 @@ function replay() {
   $("log").hidden = false;
 }
 
+
+// ------------------------------------------------------------------ sound effects
+// Every sound is synthesised live with the Web Audio API (oscillators + filtered noise): no audio files, no music, nothing to license.
+const SFX = (() => {
+  let ctx = null, master = null, noiseBuf = null;
+  const last = new Map();
+  const S = { on: store.get("rb-sfx") !== "0", vol: +(store.get("rb-vol") || 0.6) };
+  const init = () => {
+    if (ctx) { if (ctx.state === "suspended") ctx.resume(); return true; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    try { ctx = new AC(); } catch (e) { return false; }
+    master = ctx.createGain(); master.gain.value = S.vol; master.connect(ctx.destination);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return true;
+  };
+  ["pointerdown", "keydown"].forEach((ev) => window.addEventListener(ev, init, { capture: true, passive: true })); // browsers only start audio after a gesture
+  const env = (g, t, a, d, v) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+  // A tone: freq (Hz), dur (s); o: type, vol, at (delay), slide (end freq), a (attack)
+  const tone = (f, dur, o = {}) => {
+    const t = ctx.currentTime + (o.at || 0), osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = o.type || "sine"; osc.frequency.setValueAtTime(f, t); if (o.slide) osc.frequency.exponentialRampToValueAtTime(o.slide, t + dur);
+    if (o.det) osc.detune.value = o.det;
+    env(g, t, o.a || 0.005, dur, o.vol || 0.2); osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + (o.a || 0.005) + dur + 0.05);
+  };
+  // Filtered noise: o: ft (filter type), f (cutoff), f2 (end cutoff), q, vol, at, a
+  const noise = (dur, o = {}) => {
+    const t = ctx.currentTime + (o.at || 0), src = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = noiseBuf; src.loop = true; fl.type = o.ft || "bandpass"; fl.frequency.setValueAtTime(o.f || 1000, t); if (o.f2) fl.frequency.exponentialRampToValueAtTime(o.f2, t + dur); fl.Q.value = o.q || 1;
+    env(g, t, o.a || 0.005, dur, o.vol || 0.2); src.connect(fl); fl.connect(g); g.connect(master); src.start(t, Math.random() * 0.5); src.stop(t + (o.a || 0.005) + dur + 0.05);
+  };
+  const bell = (f, at = 0, vol = 0.12, dur = 0.9) => { tone(f, dur, { at, vol }); tone(f * 2.76, dur * 0.4, { at, vol: vol * 0.25 }); tone(f * 5.4, dur * 0.2, { at, vol: vol * 0.1 }); };
+  const SOUNDS = {
+    click: () => { tone(1100, 0.035, { vol: 0.07, type: "triangle" }); noise(0.02, { ft: "highpass", f: 4000, vol: 0.03 }); },
+    select: () => tone(1500, 0.05, { vol: 0.06, slide: 1900 }),
+    card: () => { noise(0.18, { f: 1800, f2: 400, q: 0.8, vol: 0.12, a: 0.02 }); tone(150, 0.16, { type: "triangle", vol: 0.22, slide: 70, at: 0.12 }); },
+    botcard: () => { noise(0.18, { f: 1400, f2: 350, q: 0.8, vol: 0.09, a: 0.02 }); tone(120, 0.16, { type: "triangle", vol: 0.18, slide: 60, at: 0.12 }); },
+    spell: () => { [660, 990, 1320, 1760].forEach((f, i) => tone(f, 0.35, { at: i * 0.05, vol: 0.06, det: (i % 2 ? 8 : -8) })); noise(0.4, { ft: "highpass", f: 5000, vol: 0.04, a: 0.05 }); },
+    gear: () => { tone(1250, 0.3, { type: "square", vol: 0.03 }); tone(1870, 0.25, { vol: 0.06 }); tone(2890, 0.15, { vol: 0.04 }); noise(0.05, { ft: "highpass", f: 3000, vol: 0.06 }); },
+    draw: () => noise(0.09, { f: 2500, f2: 5000, q: 1.5, vol: 0.08, a: 0.01 }),
+    move: () => noise(0.28, { ft: "lowpass", f: 500, f2: 1800, vol: 0.12, a: 0.06 }),
+    hit: () => { noise(0.12, { ft: "lowpass", f: 900, vol: 0.25 }); tone(95, 0.15, { vol: 0.25, slide: 45 }); },
+    death: () => { tone(220, 0.55, { type: "sawtooth", vol: 0.05, slide: 55 }); noise(0.45, { ft: "lowpass", f: 400, f2: 80, vol: 0.18, a: 0.01 }); tone(70, 0.4, { vol: 0.2, slide: 40, at: 0.05 }); },
+    clash: () => { noise(0.08, { ft: "highpass", f: 2500, vol: 0.12 }); tone(1800, 0.4, { type: "triangle", vol: 0.06 }); tone(2430, 0.35, { vol: 0.05, at: 0.01 }); tone(3100, 0.25, { vol: 0.03, at: 0.02 }); tone(110, 0.2, { vol: 0.15, slide: 60 }); },
+    score: () => [784, 988, 1175, 1568].forEach((f, i) => bell(f, i * 0.09, 0.09, 0.7)),
+    scoreBot: () => [523, 466, 392].forEach((f, i) => bell(f, i * 0.12, 0.08, 0.6)),
+    turnMe: () => { bell(523, 0, 0.12, 1.2); bell(784, 0.08, 0.08, 1.0); },
+    turnBot: () => { bell(330, 0, 0.1, 1.0); bell(311, 0.1, 0.06, 0.8); },
+    rune: () => { tone(1400, 0.08, { vol: 0.05 }); tone(2100, 0.06, { vol: 0.03, at: 0.02 }); },
+    buff: () => { tone(400, 0.3, { vol: 0.07, slide: 1200, a: 0.02 }); tone(800, 0.25, { vol: 0.04, slide: 2000, at: 0.05 }); },
+    stun: () => { tone(1200, 0.4, { type: "square", vol: 0.025, slide: 300 }); tone(900, 0.3, { vol: 0.05, slide: 1300, at: 0.05 }); },
+    point: () => bell(1320, 0, 0.06, 0.3),
+    win: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.5, { type: "triangle", at: i * 0.13, vol: 0.12 })); [1047, 1319, 1568].forEach((f) => bell(f, 0.55, 0.07, 1.6)); },
+    lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, 0.55, { type: "triangle", at: i * 0.22, vol: 0.1, slide: f * 0.97 })),
+    error: () => { tone(200, 0.08, { type: "square", vol: 0.04 }); tone(160, 0.1, { type: "square", vol: 0.04, at: 0.1 }); },
+  };
+  const play = (name, delay = 0) => {
+    if (!S.on || !SOUNDS[name] || !init() || ctx.state !== "running") return;
+    const t = performance.now(); if (t - (last.get(name) || 0) < 70) return; last.set(name, t);
+    if (delay) setTimeout(() => { try { SOUNDS[name](); } catch (e) {} }, delay); else try { SOUNDS[name](); } catch (e) {}
+  };
+  // A burst of game events: play the distinct sounds a little apart, the most important first.
+  const ORDER = ["win", "lose", "turnMe", "turnBot", "score", "scoreBot", "clash", "death", "hit", "spell", "gear", "card", "botcard", "stun", "buff", "move", "draw", "rune", "point"];
+  const burst = (names) => { [...new Set(names)].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)).slice(0, 4).forEach((n, i) => play(n, i * 90)); };
+  const setOn = (v) => { S.on = v; store.set("rb-sfx", v ? "1" : "0"); if (v) play("click"); };
+  const setVol = (v) => { S.vol = v; store.set("rb-vol", String(v)); if (master) master.gain.value = v; };
+  return { play, burst, setOn, setVol, S, names: Object.keys(SOUNDS) };
+})();
+// Quiet click on every button press (game events have their own sounds).
+document.addEventListener("click", (e) => { if (e.target.closest("button, [role=button], .mtile, select, input[type=checkbox]")) SFX.play("click"); }, true);
 // ------------------------------------------------------------------ card art (procedural, no images)
 const hash = (s) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 const dcol = (d) => DOMCOL[d] || "#6b7280";
@@ -5268,26 +5345,33 @@ function resetFx() {
 }
 
 function diffFx() {
-  const t = now(), alive = new Set();
+  const t = now(), alive = new Set(), snd = [];
   for (const u of G.units) {
     alive.add(u.uid);
     const p = fx.prev.get(u.uid);
-    if (!p) fx.enter.set(u.uid, t);
+    if (!p) { fx.enter.set(u.uid, t); snd.push(u.owner === ME ? "card" : "botcard"); }
     else {
-      if (u.damage > p.dmg) { fx.hit.set(u.uid, t); fx.float.set(u.uid, { txt: "−" + (u.damage - p.dmg), t0: t }); }
-      if (u.loc !== p.loc) fx.moved.set(u.uid, t);
+      if (u.damage > p.dmg) { fx.hit.set(u.uid, t); fx.float.set(u.uid, { txt: "−" + (u.damage - p.dmg), t0: t }); snd.push("hit"); }
+      if (u.loc !== p.loc) { fx.moved.set(u.uid, t); snd.push("move"); }
+      if ((u.buffed && !p.buffed) || (u.empowered && !p.emp)) snd.push("buff");
+      if (u.stunned && !p.stun) snd.push("stun");
     }
   }
-  for (const [uid, p] of fx.prev) if (!alive.has(uid)) fx.ghosts.push({ ...p, uid, t0: t });
+  for (const [uid, p] of fx.prev) if (!alive.has(uid)) { fx.ghosts.push({ ...p, uid, t0: t }); snd.push("death"); }
   fx.ghosts = fx.ghosts.filter((g) => live(g.t0, 800));
-  fx.prev = new Map(G.units.map((u) => [u.uid, { dmg: u.damage, loc: u.loc, card: u.card, owner: u.owner, might: u.might }]));
-  G.players.forEach((p, i) => { if (p.points > fx.ptsPrev[i]) { fx.ptsFrom[i] = fx.ptsPrev[i]; fx.ptsT[i] = t; } fx.ptsPrev[i] = p.points; });
+  fx.prev = new Map(G.units.map((u) => [u.uid, { dmg: u.damage, loc: u.loc, card: u.card, owner: u.owner, might: u.might, buffed: u.buffed, emp: u.empowered, stun: u.stunned }]));
+  G.players.forEach((p, i) => { if (p.points > fx.ptsPrev[i]) { fx.ptsFrom[i] = fx.ptsPrev[i]; fx.ptsT[i] = t; snd.push(i === ME ? "score" : "scoreBot"); } fx.ptsPrev[i] = p.points; });
+  { const me = G.players[ME], h = me.hand.length, r = me.runes.length; if (fx.sndHand != null && h > fx.sndHand) snd.push("draw"); if (fx.sndRunes != null && r > fx.sndRunes) snd.push("rune"); fx.sndHand = h; fx.sndRunes = r; }
   for (; fx.lineIdx < G.lines.length; fx.lineIdx++) {
     const l = G.lines[fx.lineIdx];
     if (l.kind === "combat") fx.clash = { loc: l.loc, txt: `${l.ad} : ${l.dd}`, t0: t };
     if ((l.kind === "play" || l.kind === "spell") && l.card && l.p === BOTI) fx.spot = { card: l.card, t0: t };
-    if (l.kind === "turn") fx.banner = { me: l.p === ME, t0: t };
+    if (l.kind === "turn") { fx.banner = { me: l.p === ME, t0: t }; snd.push(l.p === ME ? "turnMe" : "turnBot"); }
+    if (l.kind === "combat") snd.push("clash");
+    if (l.kind === "spell" || (l.kind === "play" && l.card && l.card.type === "Spell")) snd.push("spell");
+    if (l.kind === "play" && l.card && l.card.type === "Gear") snd.push("gear");
   }
+  if (snd.length) SFX.burst(snd);
 }
 
 function rerollPlay() {
@@ -5923,13 +6007,14 @@ function openGameMenu() {
   openSheet(`<h3>Menu gry</h3>
     <div class="btns"><button class="primary" data-act="close">Wróć do gry</button></div>
     <div class="note">Tura ${G.turn} · Ty ${G.players[ME].points} : ${G.players[BOTI].points} Bot · bot: ${DIFFPL[G.players[BOTI].agent.constructor.name] || ""}</div>
-    <div class="btns"><button data-act="showlog">Dziennik partii</button><button data-go="rules">Jak grać</button></div>
+    <div class="btns"><button data-act="showlog">Dziennik partii</button><button data-go="rules">Jak grać</button><button data-act="sfx">Dźwięki: ${SFX.S.on ? "włączone" : "wyłączone"}</button></div>
     <div class="btns"><button data-act="tomenu">Menu główne</button>${G.phase !== "over" ? '<button data-act="concede" style="color:#ff9b8c">Poddaj się</button>' : ""}</div>`);
 }
 const DIFFPL = { RandomAgent: "łatwy", MediumAgent: "średni", GreedyAgent: "trudny" };
 function openOver() {
   const w = G.winner;
   const title = G.error ? "Błąd silnika" : w === null ? "Remis" : w === ME ? "Zwycięstwo!" : "Porażka";
+  if (!G._overSnd) { G._overSnd = 1; SFX.play(w === ME ? "win" : "lose"); }
   openSheet(`<div class="over ${w === ME ? "" : "lose"}"><h2>${title}</h2><p class="bigpts" style="font-size:1.4rem">Ty ${G.players[ME].points} : ${G.players[BOTI].points} Bot</p>
     <p class="note">${G.turn} tur · ${esc(G.endReason)}</p>
     <div class="btns" style="width:100%"><button data-act="newgame">Zmień talie</button><button data-act="view">Zobacz stół</button><button class="primary" data-act="rematch">Rewanż</button></div></div>`);
@@ -5953,6 +6038,7 @@ document.addEventListener("click", (e) => {
       case "mullok": { const me = G.players[ME]; const back = [...ui.mullPick].map((i) => me.hand[i]); closeSheet(); ui.mode = "busy"; const r = ui.mullRes; ui.mullRes = null; r(back); break; }
       case "newgame": closeSheet(); G = null; go("setup"); break;
       case "gamemenu": openGameMenu(); break;
+      case "sfx": SFX.setOn(!SFX.S.on); openGameMenu(); break;
       case "tomenu": closeSheet(); go("menu"); break;
       case "concede": if (G && G.phase !== "over") { G.winner = BOTI; G.endReason = "Poddanie"; G.phase = "over"; G.lines.push({ turn: G.turn, p: ME, msg: "Ty poddajesz partię", kind: "score" }); closeSheet(); render(); } break;
       case "rematch": startGame(); break;
@@ -6490,6 +6576,10 @@ $("imgOn").checked = IMG.on;
 $("imgOn").addEventListener("change", () => { IMG.on = $("imgOn").checked; store.set("rb-img", IMG.on ? "1" : "0"); });
 $("dragOn").checked = SET.drag;
 $("dragOn").addEventListener("change", () => { SET.drag = $("dragOn").checked; store.set("rb-drag", SET.drag ? "1" : "0"); });
+$("sfxOn").checked = SFX.S.on; $("sfxVol").value = SFX.S.vol;
+$("sfxOn").addEventListener("change", () => SFX.setOn($("sfxOn").checked));
+$("sfxVol").addEventListener("input", () => SFX.setVol(+$("sfxVol").value));
+$("sfxTest").addEventListener("click", () => { let i = 0; for (const n of ["card", "spell", "clash", "hit", "death", "score"]) SFX.play(n, 150 + i++ * 450); });
 $("pace").value = store.get("rb-pace") || "900";
 $("pace").addEventListener("change", () => store.set("rb-pace", $("pace").value));
 function renderDiff() { document.querySelectorAll("[data-diff]").forEach((b) => b.setAttribute("aria-checked", b.dataset.diff === SET.diff)); }

@@ -84,26 +84,33 @@ function resetFx() {
 }
 
 function diffFx() {
-  const t = now(), alive = new Set();
+  const t = now(), alive = new Set(), snd = [];
   for (const u of G.units) {
     alive.add(u.uid);
     const p = fx.prev.get(u.uid);
-    if (!p) fx.enter.set(u.uid, t);
+    if (!p) { fx.enter.set(u.uid, t); snd.push(u.owner === ME ? "card" : "botcard"); }
     else {
-      if (u.damage > p.dmg) { fx.hit.set(u.uid, t); fx.float.set(u.uid, { txt: "−" + (u.damage - p.dmg), t0: t }); }
-      if (u.loc !== p.loc) fx.moved.set(u.uid, t);
+      if (u.damage > p.dmg) { fx.hit.set(u.uid, t); fx.float.set(u.uid, { txt: "−" + (u.damage - p.dmg), t0: t }); snd.push("hit"); }
+      if (u.loc !== p.loc) { fx.moved.set(u.uid, t); snd.push("move"); }
+      if ((u.buffed && !p.buffed) || (u.empowered && !p.emp)) snd.push("buff");
+      if (u.stunned && !p.stun) snd.push("stun");
     }
   }
-  for (const [uid, p] of fx.prev) if (!alive.has(uid)) fx.ghosts.push({ ...p, uid, t0: t });
+  for (const [uid, p] of fx.prev) if (!alive.has(uid)) { fx.ghosts.push({ ...p, uid, t0: t }); snd.push("death"); }
   fx.ghosts = fx.ghosts.filter((g) => live(g.t0, 800));
-  fx.prev = new Map(G.units.map((u) => [u.uid, { dmg: u.damage, loc: u.loc, card: u.card, owner: u.owner, might: u.might }]));
-  G.players.forEach((p, i) => { if (p.points > fx.ptsPrev[i]) { fx.ptsFrom[i] = fx.ptsPrev[i]; fx.ptsT[i] = t; } fx.ptsPrev[i] = p.points; });
+  fx.prev = new Map(G.units.map((u) => [u.uid, { dmg: u.damage, loc: u.loc, card: u.card, owner: u.owner, might: u.might, buffed: u.buffed, emp: u.empowered, stun: u.stunned }]));
+  G.players.forEach((p, i) => { if (p.points > fx.ptsPrev[i]) { fx.ptsFrom[i] = fx.ptsPrev[i]; fx.ptsT[i] = t; snd.push(i === ME ? "score" : "scoreBot"); } fx.ptsPrev[i] = p.points; });
+  { const me = G.players[ME], h = me.hand.length, r = me.runes.length; if (fx.sndHand != null && h > fx.sndHand) snd.push("draw"); if (fx.sndRunes != null && r > fx.sndRunes) snd.push("rune"); fx.sndHand = h; fx.sndRunes = r; }
   for (; fx.lineIdx < G.lines.length; fx.lineIdx++) {
     const l = G.lines[fx.lineIdx];
     if (l.kind === "combat") fx.clash = { loc: l.loc, txt: `${l.ad} : ${l.dd}`, t0: t };
     if ((l.kind === "play" || l.kind === "spell") && l.card && l.p === BOTI) fx.spot = { card: l.card, t0: t };
-    if (l.kind === "turn") fx.banner = { me: l.p === ME, t0: t };
+    if (l.kind === "turn") { fx.banner = { me: l.p === ME, t0: t }; snd.push(l.p === ME ? "turnMe" : "turnBot"); }
+    if (l.kind === "combat") snd.push("clash");
+    if (l.kind === "spell" || (l.kind === "play" && l.card && l.card.type === "Spell")) snd.push("spell");
+    if (l.kind === "play" && l.card && l.card.type === "Gear") snd.push("gear");
   }
+  if (snd.length) SFX.burst(snd);
 }
 
 function rerollPlay() {
@@ -739,13 +746,14 @@ function openGameMenu() {
   openSheet(`<h3>Menu gry</h3>
     <div class="btns"><button class="primary" data-act="close">Wróć do gry</button></div>
     <div class="note">Tura ${G.turn} · Ty ${G.players[ME].points} : ${G.players[BOTI].points} Bot · bot: ${DIFFPL[G.players[BOTI].agent.constructor.name] || ""}</div>
-    <div class="btns"><button data-act="showlog">Dziennik partii</button><button data-go="rules">Jak grać</button></div>
+    <div class="btns"><button data-act="showlog">Dziennik partii</button><button data-go="rules">Jak grać</button><button data-act="sfx">Dźwięki: ${SFX.S.on ? "włączone" : "wyłączone"}</button></div>
     <div class="btns"><button data-act="tomenu">Menu główne</button>${G.phase !== "over" ? '<button data-act="concede" style="color:#ff9b8c">Poddaj się</button>' : ""}</div>`);
 }
 const DIFFPL = { RandomAgent: "łatwy", MediumAgent: "średni", GreedyAgent: "trudny" };
 function openOver() {
   const w = G.winner;
   const title = G.error ? "Błąd silnika" : w === null ? "Remis" : w === ME ? "Zwycięstwo!" : "Porażka";
+  if (!G._overSnd) { G._overSnd = 1; SFX.play(w === ME ? "win" : "lose"); }
   openSheet(`<div class="over ${w === ME ? "" : "lose"}"><h2>${title}</h2><p class="bigpts" style="font-size:1.4rem">Ty ${G.players[ME].points} : ${G.players[BOTI].points} Bot</p>
     <p class="note">${G.turn} tur · ${esc(G.endReason)}</p>
     <div class="btns" style="width:100%"><button data-act="newgame">Zmień talie</button><button data-act="view">Zobacz stół</button><button class="primary" data-act="rematch">Rewanż</button></div></div>`);
@@ -769,6 +777,7 @@ document.addEventListener("click", (e) => {
       case "mullok": { const me = G.players[ME]; const back = [...ui.mullPick].map((i) => me.hand[i]); closeSheet(); ui.mode = "busy"; const r = ui.mullRes; ui.mullRes = null; r(back); break; }
       case "newgame": closeSheet(); G = null; go("setup"); break;
       case "gamemenu": openGameMenu(); break;
+      case "sfx": SFX.setOn(!SFX.S.on); openGameMenu(); break;
       case "tomenu": closeSheet(); go("menu"); break;
       case "concede": if (G && G.phase !== "over") { G.winner = BOTI; G.endReason = "Poddanie"; G.phase = "over"; G.lines.push({ turn: G.turn, p: ME, msg: "Ty poddajesz partię", kind: "score" }); closeSheet(); render(); } break;
       case "rematch": startGame(); break;
