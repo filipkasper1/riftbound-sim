@@ -1400,7 +1400,8 @@ const RB = (() => {
           continue;
         }
         const hereLoc = e.here && source ? source.loc : this._restrictLoc != null ? this._restrictLoc : null;
-        if (hereLoc !== null && (harmful || ["buff", "pump", "ready_unit"].includes(e.kind) || e.here)) {
+        const needsTgt = harmful || ["buff", "pump", "ready_unit", "move_friend"].includes(e.kind) || (e.kind === "grant" && ["friendly", "other"].includes(e.who)); // "me" / XP / draw choose nobody
+        if (hereLoc !== null && needsTgt) {
           // Restricted to units at one location ("here", or the battlefield a hidden card was played from, rule 811.1.d.2).
           const near = this.unitsOf(harmful ? o : p.idx, hereLoc).filter((u) => !harmful || u !== source);
           if (!near.includes(t)) t = null;
