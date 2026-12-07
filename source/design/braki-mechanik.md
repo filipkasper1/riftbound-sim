@@ -4,6 +4,8 @@ Stan na 2026-12-07. Źródła: oficjalne Core Rules (wersja 2026-07-16, rozdzia�
 
 Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **941 z 941** (wszystkie czary, jednostki i ekwipunek). Od pakietu 9 karty z nietypowym tekstem mają ręcznie napisane skrypty w `web/scripts.js`.
 
+Legendy: **58 z 58** mają pełne skrypty (sekcja „legends” w `web/scripts.js`). Działają ich wyzwalacze (Conquer/Hold legendy, atak na twoje pole, wybór jednostki, Mighty, ogłuszenie, wygnanie, śmierć wroga, recykling runy, zagranie spoza ręki), zdolności z {T}, Empower legendy oraz stałe efekty (aury, tańsze karty, jednostki wchodzące gotowe). Bot używa zdolności legend w fazie głównej i w starciu. Test scenariuszowy: 78 sprawdzeń, wszystkie przechodzą.
+
 ## Pakiet 1 (zrobione)
 
 | Mechanika | Zasada | Jak działa w symulatorze |

@@ -1311,4 +1311,149 @@
     const i = await g.option(p, "Neeko: dodaj legendę do strefy legend", L.map((c) => c.name), 0); const leg = L[i];
     x.src.neekoLeg = leg; g.log(`${g.pname(p)} dodaje legendę ${leg.name} (Neeko)`, "play", { p: p.idx });
   } });
+
+  // ------------------------------------------------------------------ legends
+  // Legend abilities: LG(x, p) is the legend (also Neeko's extra legend); g._ev carries the event ({ loc, unit, card }).
+  const LG = (x, p) => (x.card && x.card.type === "Legend" ? x.card : p && p.deck.legend);
+  const EV = (g) => g._ev || {};
+  const LA = (text, run, o = {}) => ({ exhaust: true, text, run, val: 1, ...o });
+  const mayEx = async (g, p, x, q, cost = null, def = true) => { // "you may exhaust me (and pay ...) to ..."
+    const L = LG(x, p); if (!L || !g.legReady(p, L)) return false;
+    const c = cost && { energy: 0, power: 0, domains: [], use: "other", ...cost };
+    if (c && !g.canPay(p, c)) return false;
+    if (!await g.yes(p, `${L.name}: ${q}`, def)) return false;
+    g.legExhaust(p, L); if (c) g.pay(p, c);
+    g.log(`${g.pname(p)} wyczerpuje legendę ${L.name}`, "play", { p: p.idx });
+    return true;
+  };
+  const chanEx = (g, p, n) => { const k = p.runes.length; g.channel(p, n); p.runes.slice(k).forEach((r) => (r.exhausted = true)); };
+  const legEmpAb = (cost, text) => LA(`[Empower] ${text}`, async (g, p, x) => g.setLegEmp(p, LG(x, p), true), { exhaust: false, val: 0.7 + 0.3 * ((cost.energy || 0) + (cost.power || 0)), ...cost, canUse: (g, p, a) => !g.legEmp(p, a.card) });
+  const empOther = async (g, p, x) => { const L = LG(x, p); if (L && EV(g).unit && !g.legEmp(p, L)) g.setLegEmp(p, L, true); }; // "When you empower something else, empower me"
+  const lastUnit = (g, p) => { const c = g._lastPlayed; return [...g.units].reverse().find((u) => u.owner === p.idx && (u.card === c || u.card.name === (c && c.name))); };
+  const gearExhausted = (p) => [...p.gearExh.keys()].filter((c) => (p.gearExh.get(c) || 0) > 0);
+  const readyGearN = async (g, p, n) => { for (let i = 0; i < n; i++) { const gs = gearExhausted(p); if (!gs.length) return; const [c] = await g.pickCards(p, gs, { min: 1, max: 1, title: "Przygotuj ekwipunek", def: [maxBy(gs, (c) => c.energy + c.power)] }); if (!c) return; p.gearExh.set(c, p.gearExh.get(c) - 1); g.log(`${g.pname(p)} przygotowuje ${c.name}`, "play", { p: p.idx }); } };
+  const tokOrBf = (g, loc) => (loc == null ? null : g.battlefields[loc]);
+
+  S("Ahri - Nine-Tailed Fox", { full: true, foeattack: async (g, p) => { const loc = EV(g).loc; if (loc == null) return; for (const u of g.unitsAt(loc).filter((v) => v.owner !== p.idx)) { const d = Math.min(1, u.might - 1); if (d > 0) { u.temp -= d; g.log(`Ahri: ${u.card.name} -1 Might`, "combat", { p: p.idx }); } } } });
+  S("Akali - Rogue Assassin", { full: true, abilities: [
+    legEmpAb({ energy: 3, power: 1 }, ":rb_energy_3:{Rainbow}"),
+    LA("[Action] {T}: Jeśli to twoja tura, przenieś przyjazną jednostkę z pojedynku do bazy; jeśli jestem wzmocniona, przygotuj ją.", async (g, p, x) => {
+      const u = await g.choose(p, g.mine(p).filter((v) => v.loc === g.showdownLoc), { score: (v) => -v.might, label: "do bazy" }); if (!u) return;
+      await g.moveBy(p, u, BASE); if (g.legEmp(p, LG(x, p))) u.exhausted = false;
+    }, { timing: "action", val: (g, p) => { const l = g.showdownLoc; if (l == null) return 0; const m = g.mine(p).filter((v) => v.loc === l).reduce((a, v) => a + v.might, 0), e = g.foes(p, l).reduce((a, v) => a + v.might, 0); return m < e ? 1 : 0; }, canUse: (g, p) => g.active === p.idx && g.showdownLoc != null && g.mine(p).some((v) => v.loc === g.showdownLoc) }) ] });
+  S("Ambessa - Matriarch of War", { full: true, youempower: empOther, abilities: [
+    LA("Odbierz mi wzmocnienie, {Rainbow}, {T}: Przygotuj jednostkę.", async (g, p, x) => { g.setLegEmp(p, LG(x, p), false); const u = await g.choose(p, g.units.filter((v) => v.exhausted), { score: (v) => (v.owner === p.idx ? 100 : 0) + v.might, label: "przygotuj" }); if (u) u.exhausted = false; },
+      { power: 1, val: 0.8, canUse: (g, p, a) => g.legEmp(p, a.card) && g.mine(p).some((v) => v.exhausted) }) ] });
+  S("Mel - Soul's Reflection", { full: true, youempower: empOther, abilities: [
+    LA("Odbierz mi wzmocnienie, {T}: Daj jednostce na polu bitwy -2 Might w tej turze.", async (g, p, x) => { g.setLegEmp(p, LG(x, p), false); const u = await g.choose(p, anyAt(g, p, atBf), { score: (v) => (v.owner !== p.idx ? 100 : 0) + v.might, label: "-2 Might" }); if (!u) return; await g.chosen(p, u); if (u.owner !== p.idx) await g.reduceMight(u, 2, p.idx); else u.temp -= 2; },
+      { val: 0.8, canUse: (g, p, a) => g.legEmp(p, a.card) && g.foes(p).some(atBf) }) ] });
+  S("Azir - Emperor of the Sands", { full: true, prof: { sandWM: true }, abilities: [
+    LA(":rb_energy_1:, {T}: Zagraj żeton Sand Soldier (2 Might) do bazy. Tylko jeśli w tej turze zagrałeś ekwipunek.", async (g, p) => { g.token(p, 2, "Sand Soldier"); }, { energy: 1, val: 1.5, canUse: (g, p) => p.eqPlayedT === g.turn }) ] });
+  S("Ekko - Boy Who Shattered Time", { full: true, prof: { legDiscount: (g, p, card) => (card.type === "Unit" && p.ekkoT === g.turn ? { energy: 2, power: 1 } : null) },
+    cast_unit: async (g, p) => { if (p.ekkoT !== g.turn) return; p.ekkoT = null; const u = lastUnit(g, p); if (!u) return; g.log(`${u.card.name}: zginie na koniec tury (Ekko)`, "play", { p: p.idx }); (g.endFns ||= []).push(async (gg) => { if (gg.units.includes(u)) { gg.killU(u); await gg.cleanup(); } }); },
+    abilities: [legEmpAb({ energy: 1, exhaust: true }, ":rb_energy_1:, {T}"),
+      LA("Odbierz mi wzmocnienie, {T}: Następna jednostka w tej turze kosztuje :rb_energy_2:{Rainbow} mniej i ginie na koniec tury.", async (g, p, x) => { g.setLegEmp(p, LG(x, p), false); p.ekkoT = g.turn; }, { val: (g, p) => (p.hand.some((c) => c.type === "Unit" && !g.canPay(p, c) && g.canPay(p, { ...c, energy: Math.max(0, c.energy - 2), power: Math.max(0, c.power - 1) })) ? 2 : 0), canUse: (g, p, a) => g.legEmp(p, a.card) && p.ekkoT !== g.turn && p.hand.some((c) => c.type === "Unit") }) ] });
+  S("Evelynn - Agony's Embrace", { full: true, cast_hidden: async (g, p) => { if (p.evT === g.turn) return; p.evT = g.turn; g.draw(p, 1); if (g.active !== p.idx) await discard(g, p, 1); } });
+  S("Ezreal - Prodigal Explorer", { full: true, abilities: [LA("{T}: [Reaction] Dobierz 1. Tylko jeśli w tej turze dwa razy wybrałeś wrogie jednostki/ekwipunek.", async (g, p) => g.draw(p, 1), { timing: "reaction", val: 1, canUse: (g, p) => p.choseEnemyT === g.turn && p.choseEnemyN >= 2 }) ] });
+  S("Fiora - Grand Duelist", { full: true, mighty: async (g, p, x) => { if (await mayEx(g, p, x, "wyczerpać, by wprowadzić 1 runę (wyczerpaną)?")) chanEx(g, p, 1); } });
+  S("Garen - Might of Demacia - Starter", { full: true, conquer: async (g, p) => { if (EV(g).loc != null && g.unitsOf(p.idx, EV(g).loc).length >= 4) { g.draw(p, 2); g.log(`Garen: ${g.pname(p)} dobiera 2`, "play", { p: p.idx }); } } });
+  S("Irelia - Blade Dancer", { full: true,
+    choosefriend: async (g, p, x) => { const u = EV(g).unit; if (!u || !u.exhausted || !g.units.includes(u)) return; if (await mayEx(g, p, x, `wyczerpać i zapłacić {Rainbow}, by przygotować ${u.card.name}?`, { power: 1 })) u.exhausted = false; },
+    conquer: async (g, p, x) => { const L = LG(x, p); if (L && !g.legReady(p, L) && await payIf(g, p, { energy: 1 }, `${L.name}: zapłacić 1, by ją przygotować?`)) g.legExhaust(p, L, false); } });
+  const brushOk = (u) => ["Bird", "Cat", "Dog", "Poro"].some((t) => utag(u, t)) || /^Ivern\b/.test(u.card.name);
+  const ivern = async (g, p, x) => { const b = tokOrBf(g, EV(g).loc); if (!b || b.card.name === "Brush") return; if (!await mayEx(g, p, x, `wyczerpać, by zastąpić ${b.card.name} polem Brush?`, null, RB.profile(b.card).effects.length > 0 || g.mine(p).some(brushOk))) return;
+    const c = RB.makeCard({ name: "Brush", type: "Battlefield", supertype: "Token", text: "Bird, Cat, Dog, Poro, and Ivern units here have +1 Might. When you score here, you may replace this with the battlefield it replaced." });
+    b.prevCard = b.card; b.card = c; b._brushT = g.turn; g.log(`${b.prevCard.name} zostaje zastąpione polem Brush (Ivern)`, "play", { p: p.idx, loc: b.idx }); };
+  S("Ivern - Green Father", { full: true, conquer: ivern, hold: ivern });
+  const brushBack = async (g, p) => { const b = g._scoreBf; if (!b || !b.prevCard || b._brushT === g.turn) return; if (await g.yes(p, `Brush: przywrócić ${b.prevCard.name}?`, false)) { b.card = b.prevCard; b.prevCard = null; g.log(`Brush znika, wraca ${b.card.name}`, "play", { loc: b.idx }); } };
+  S("Brush", { full: true, prof: { bfAura: (g, b, u) => (brushOk(u) ? { might: 1 } : null) }, conquer: brushBack, hold: brushBack });
+  S("Jarvan IV - Exemplar of Demacia", { full: true, cast_gear: async (g, p, x) => { const c = g._lastPlayed, b = g.battlefields.find((bb) => bb.gear.some((d) => d.card === c)); if (!b) return;
+    const cands = g.mine(p).filter((u) => u.loc !== b.idx && !u.noMove); if (!cands.length) return;
+    if (!await mayEx(g, p, x, `wyczerpać i zapłacić {Rainbow}, by przenieść jednostkę na ${b.card.name}?`, { power: 1 }, g.foes(p, b.idx).reduce((a, u) => a + u.might, 0) < maxBy(cands, (u) => u.might).might)) return;
+    const u = await g.choose(p, cands, { score: (v) => v.might, label: `przenieś na ${b.card.name}` }); if (u) await g.moveBy(p, u, b.idx); } });
+  const detachedEq = (p) => [...new Set(p.gear)].filter((c) => RB.profile(c).equip);
+  const attachedEq = (g, p) => g.mine(p).flatMap((u) => (u.equipment || []).map((c) => ({ c, u })));
+  S("Jax - Grandmaster at Arms", { full: true, abilities: [
+    LA(":rb_energy_1:, {T}: Załóż odłożony ekwipunek na swoją jednostkę.", async (g, p) => { const eq = detachedEq(p); const [c] = await g.pickCards(p, eq, { min: 1, max: 1, title: "Ekwipunek do założenia", def: [maxBy(eq, (c) => RB.profile(c).equip)] }); if (!c) return; const u = await g.choose(p, g.mine(p), { score: (v) => v.might + (atBf(v) ? 3 : 0), label: `załóż ${c.name}` }); if (u) g.attach(p, c, u, "Jax"); },
+      { energy: 1, val: 1.5, canUse: (g, p) => detachedEq(p).length > 0 && g.mine(p).length > 0 }),
+    LA("{T}: Przełóż założony ekwipunek na inną swoją jednostkę.", async (g, p) => { const at = attachedEq(g, p); const [c] = await g.pickCards(p, at.map((a) => a.c), { min: 1, max: 1, title: "Ekwipunek do przełożenia" }); if (!c) return; const from = at.find((a) => a.c === c).u; const u = await g.choose(p, g.mine(p).filter((v) => v !== from), { score: (v) => v.might, label: `przełóż ${c.name}` }); if (!u) return; g.removeGear(c); p.gear.push(c); g.attach(p, c, u, "Jax"); },
+      { val: 0.1, canUse: (g, p) => attachedEq(g, p).length > 0 && g.mine(p).length > 1 }) ] });
+  S("Jayce - Defender of Tomorrow", { full: true, abilities: [legEmpAb({ energy: 2, power: 2 }, ":rb_energy_2:{Rainbow}{Rainbow}"),
+    LA(":rb_energy_1:, {T}: Przygotuj ekwipunek (wzmocniony: 2).", async (g, p, x) => readyGearN(g, p, g.legEmp(p, LG(x, p)) ? 2 : 1), { energy: 1, val: 0.5, canUse: (g, p) => gearExhausted(p).length > 0 }) ] });
+  S("Jhin - Virtuoso", { full: true, cast_spell: async (g, p) => { const c = g._lastPlayed; if (!c || (p.lastSpellE || 0) < 4 || !p.trash.includes(c)) return;
+    if (!await g.yes(p, `Jhin: wygnać ${c.name}?`, true)) return; p.trash.splice(p.trash.indexOf(c), 1); p.banished.push(c); (p.jhinB ||= []).push(c);
+    g.log(`Jhin: ${c.name} wygnane (${p.jhinB.length}/4)`, "play", { p: p.idx });
+    if (p.jhinB.length >= 4) { for (const k of p.jhinB.splice(0)) { const i = p.banished.indexOf(k); if (i >= 0) { p.banished.splice(i, 1); p.trash.push(k); } } g.channel(p, 4); g.draw(p, 1); g.log(`Jhin: 4 zaklęcia → kanałuje 4 runy i dobiera 1`, "play", { p: p.idx }); } } });
+  S("Jinx - Loose Cannon", { full: true, beginning: async (g, p) => { if (p.hand.length <= 1) g.draw(p, 1); } });
+  S("K'Sante - Pride of Nazumah", { full: true, prof: { legAura: (g, L, u) => { if (u._ksT !== g.turn || u._ksG) return null; u._ksG = 1; try { const s2 = u.prof.shield + u.bsum("shield"); return s2 ? { assault: s2 } : null; } finally { u._ksG = 0; } } },
+    abilities: [LA(":rb_energy_1:, {T}: Jednostka ma w tej turze [Assault] równy swojej [Shield].", async (g, p) => { const u = await g.choose(p, g.mine(p), { score: (v) => v.prof.shield + v.bsum("shield"), label: "Assault = Shield" }); if (u) u._ksT = g.turn; },
+      { energy: 1, val: (g, p) => (g.mine(p).some((v) => v.prof.shield + v.bsum("shield") > 0) ? 1 : 0), canUse: (g, p) => g.mine(p).length > 0 }) ] });
+  S("Kennen - Heart of the Tempest", { full: true, nothand: async (g, p, x) => { if (!g.legEmp(p, LG(x, p))) g.setLegEmp(p, LG(x, p), true); }, abilities: [
+    LA("[Action] Odbierz mi wzmocnienie, {T}: Daj jednostce [Assault 2] w tej turze.", async (g, p, x) => { g.setLegEmp(p, LG(x, p), false); const u = await g.choose(p, g.mine(p), { score: (v) => (atBf(v) ? 10 : 0) + v.might, label: "Assault 2" }); if (u) u.tk.assault = (u.tk.assault || 0) + 2; },
+      { timing: "action", val: 0.7, canUse: (g, p, a) => g.legEmp(p, a.card) && g.mine(p).length > 0 }) ] });
+  S("Kha'Zix - Voidreaver", { full: true, youwin: async (g, p) => { p.xp += 1; g.log(`${g.pname(p)} zdobywa 1 XP (Kha'Zix)`, "play", { p: p.idx }); }, abilities: [
+    LA("Wydaj 1 XP, {T}: [Buff] jednostkę.", async (g, p) => { const u = await g.choose(p, g.mine(p).filter((v) => !v.buffed), { score: (v) => v.might, label: "buff" }); if (u) u.buffed = true; }, { xp: 1, val: 1, canUse: (g, p) => g.mine(p).some((v) => !v.buffed) }),
+    LA("Wydaj 2 XP, {T}: Przenieś wyczerpaną przyjazną jednostkę z pola bitwy do bazy.", async (g, p) => { const u = await g.choose(p, g.mine(p).filter((v) => v.exhausted && atBf(v)), { score: (v) => v.damage, label: "do bazy" }); if (u) await g.moveBy(p, u, BASE); }, { xp: 2, val: 0.1, canUse: (g, p) => g.mine(p).some((v) => v.exhausted && atBf(v)) }) ] });
+  const leblanc = async (g, p, x) => { const loc = EV(g).loc; if (loc == null) return; const others = g.unitsAt(loc); if (!others.length || !p.hand.length) return;
+    if (!await mayEx(g, p, x, "odrzucić 1 i wyczerpać, by zagrać Reflection (kopia jednostki tutaj)?", null, p.hand.length > 2)) return;
+    await discard(g, p, 1); const t = await g.choose(p, g.unitsAt(loc), { score: (v) => v.card.might + (v.card.energy || 0), label: "skopiuj" }); if (!t) return;
+    const u = g.token(p, 0, "Reflection", loc, true); u.card = { ...t.card, isToken: true }; u.temporary = true; g.log(`Reflection staje się kopią ${t.card.name}`, "play", { p: p.idx, loc }); };
+  S("LeBlanc - Deceiver", { full: true, conquer: leblanc, hold: leblanc });
+  S("Leona - Radiant Dawn", { full: true, stun: async (g, p) => { const u = await g.choose(p, g.mine(p).filter((v) => !v.buffed), { score: (v) => v.might, label: "buff (Leona)" }); if (u) { u.buffed = true; g.log(`Leona: ${u.card.name} dostaje buff`, "play", { p: p.idx }); } } });
+  S("Lillia - Bashful Bloom", { full: true, abilities: [LA(":rb_energy_4:, {T}: Zagraj gotowy żeton Sprite (3 Might) z [Temporary]. Kosztuje 1 mniej za każdą przyjazną jednostkę z [Temporary].", async (g, p) => sprite(g, p),
+    { energy: 4, val: 2, costFn: (g, p) => Math.max(0, 4 - g.unitsOf(p.idx).filter((u) => u.temporary).length) }) ] });
+  S("Lucian - Purifier", { full: true, prof: { legAura: (g, L, u) => { const n = (u.equipment || []).length; return n ? { assault: n } : null; } } });
+  S("Lux - Lady of Luminosity - Starter", { full: true, cast_spell: async (g, p) => { const c = g._lastPlayed; if (c && c.energy >= 5) g.draw(p, 1); } });
+  S("Master Yi - Wuju Bladesman - Starter", { full: true, prof: { legAura: (g, L, u) => (g.combatLoc != null && u.loc === g.combatLoc && g.attacker != null && g.attacker !== u.owner && g.unitsAt(u.loc).filter((v) => v.owner === u.owner).length === 1 ? { might: 2 } : null) } });
+  S("Master Yi - Wuju Master", { full: true, prof: { legAura: (g, L, u) => (g.players[u.owner].xp >= 6 ? { might: 1 } : null), readyPlay: (g, p) => p.xp >= 11 } });
+  const mordeBanish = (g, p) => { const cs = p.trash.filter((c) => c.type === "Unit" || c.type === "Gear"); const c = cs.sort((a, b) => (a.energy + a.power) - (b.energy + b.power))[0]; if (!c) return null; p.trash.splice(p.trash.indexOf(c), 1); p.banished.push(c); g.log(`Mordekaiser: ${g.pname(p)} wygania ${c.name} z cmentarza`, "play", { p: p.idx }); return c; };
+  S("Mordekaiser - Iron Revenant", { full: true, abilities: [LA("[Reaction] Wygnaj jednostkę lub ekwipunek z cmentarza, {T}: [Add] {Rainbow} (tylko na jednostki i ekwipunek).", async (g, p) => { if (mordeBanish(g, p)) p.pool.push({ dom: null, only: ["unit", "gear"] }); },
+    { timing: "reaction", val: 0, canUse: (g, p) => p.trash.some((c) => c.type === "Unit" || c.type === "Gear"), autoAdd: [{ dom: null, only: ["unit", "gear"] }], autoPre: mordeBanish }) ] });
+  const nasus = async (g, p, x) => { if (!p.runes.some((r) => r.exhausted)) return; if (await mayEx(g, p, x, "wyczerpać, by przygotować do 2 run?")) readyRunes(p, 2); };
+  S("Nasus - Curator of the Sands", { full: true, cast_unit: async (g, p, x) => { if ((g._lastPlayed || {}).energy >= 7) await nasus(g, p, x); }, cast_gear: async (g, p, x) => { if ((g._lastPlayed || {}).energy >= 7) await nasus(g, p, x); }, bigability: nasus });
+  S("Orianna - Lady of Clockwork", { full: true, mainstart: async (g, p) => {
+    const gs = [...new Set(p.gear)].filter((c) => !RB.profile(c).equip || true); if (!gs.length) return;
+    const best = maxBy(gs, (c) => c.energy); if (!await payIf(g, p, { energy: 1 }, "Orianna: zapłacić 1, by ekwipunek stał się jednostką?", p.agent.human || best.energy >= 2)) return;
+    const [c] = await g.pickCards(p, gs, { min: 1, max: 1, title: "Orianna: wybierz ekwipunek", def: [best] }); if (!c) return;
+    const prev = p.oriU; if (prev && g.units.includes(prev)) { g.units.splice(g.units.indexOf(prev), 1); if (prev.equipment) p.gear.push(...prev.equipment); p.gear.push(prev.card._ori); g.log(`${prev.card.name} znów jest tylko ekwipunkiem`, "play", { p: p.idx }); }
+    const ex = (p.gearExh.get(c) || 0) > 0; g.removeGear(c); if (ex) p.gearExh.set(c, Math.min(p.gearExh.get(c) - 1, p.gear.filter((y) => y === c).length));
+    const u = g.spawn(p.idx, { ...c, type: "Unit", might: c.energy, isToken: true, _ori: c }, BASE, ex); u.onDie = (gg) => { if (!c.isToken) p.trash.push(c); }; p.oriU = u;
+    g.log(`Orianna: ${c.name} staje się jednostką (${c.energy} Might)`, "play", { p: p.idx }); } });
+  S("Pyke - Bloodharbor Ripper", { full: true, abilities: [LA(":rb_energy_1:, {T}: Zwróć przyjazną jednostkę z pola bitwy do ręki. Zagraj wyczerpany żeton Gold.", async (g, p) => { const u = await g.choose(p, g.mine(p).filter(atBf), { score: (v) => v.damage * 10 - v.might + (v.card.isToken ? -100 : 0), label: "do ręki" }); if (!u) return; g.bounceU(u); g.log(`${u.card.name} wraca do ręki (Pyke)`, "play", { p: p.idx }); g.gainGold(p, false); },
+    { energy: 1, val: (g, p) => (g.mine(p).some((v) => atBf(v) && v.damage > 0 && !v.card.isToken) ? 1 : 0), canUse: (g, p) => g.mine(p).some(atBf) }) ] });
+  S("Rek'Sai - Void Burrower", { full: true, conquer: async (g, p, x) => { if (!p.library.length || !await mayEx(g, p, x, "wyczerpać, by odkryć 2 wierzchnie karty?")) return;
+    const top = g.top(p, 2); g.log(`${g.pname(p)} odkrywa ${top.map((c) => c.name).join(", ")}`, "play", { p: p.idx }); onRevealed(g, p, top);
+    const ok = top.filter((c) => c.type !== "Rune" && g.canPay(p, c)); const [c] = ok.length ? await g.pickCards(p, ok, { min: 0, max: 1, title: "Zagraj jedną (płacąc koszt)", def: [maxBy(ok, (k) => k.energy + k.power)] }) : [];
+    if (c) { g.takeFromDeck(p, c); g.pay(p, c); await g.playFree(p, c, BASE); }
+    g.recycleCards(p, top.filter((k) => k !== c && p.library.includes(k))); } });
+  S("Renata Glasc - Chem-Baroness", { full: true, prof: { goldBonus: true }, hold: async (g, p, x) => { if (await mayEx(g, p, x, "wyczerpać, by dostać wyczerpany Gold?")) g.gainGold(p, false); } });
+  S("Rengar - Pridestalker", { full: true, cast_unit: async (g, p) => { const u = await g.choose(p, g.units, { score: (v) => (v.owner === p.idx ? 100 : 0) + (atBf(v) ? 10 : 0) + v.might, label: "+1 Might" }); if (u) { u.temp += 1; g.log(`Rengar: ${u.card.name} +1 Might`, "play", { p: p.idx }); } } });
+  S("Riven - The Exile", { full: true, prof: { readyPlay: (g, p, at) => at !== BASE && at != null && g.battlefields[at] && g.battlefields[at].controller === p.idx } });
+  S("Rumble - Mechanized Menace", { full: true, prof: { legAura: (g, L, u) => (utag(u, "Mech") ? { shield: 1 } : null) } });
+  S("Seraphine - Starry-Eyed Songstress", { full: true, prof: {
+    seraCut: { avail: (g, p, L) => g.legReady(p, L) && g.mine(p).filter((u) => !u.exhausted).length >= 3,
+      pay: async (g, p, L) => { g.legExhaust(p, L); for (let i = 0; i < 3; i++) { const u = await g.choose(p, g.mine(p).filter((v) => !v.exhausted), { score: (v) => -v.might, label: `wyczerpaj (${i + 1}/3)` }); if (u) u.exhausted = true; } g.log(`Seraphine: zaklęcie kosztuje 2 mniej`, "play", { p: p.idx }); } },
+    legDiscount: (g, p, card, L) => { if (card.type !== "Spell") return null; if (g._seraCut && g._seraCut.card === card) return g._seraCut.use ? { energy: 2 } : null; return RB.profile(L).seraCut.avail(g, p, L) ? { energy: 2 } : null; } } });
+  S("Sett - The Boss", { full: true, conquer: async (g, p, x) => { if (LG(x, p) && !g.legReady(p, LG(x, p))) { g.legExhaust(p, LG(x, p), false); g.log(`${LG(x, p).name} zostaje przygotowany`, "play", { p: p.idx }); } },
+    prof: { legSave: async (g, p, L, u) => { if (!u.buffed || !g.legReady(p, L)) return false; const c = { energy: 0, power: 1, domains: [], use: "other" }; if (!g.canPay(p, c) || !await g.yes(p, `${L.name}: zapłacić {Rainbow} i wyczerpać, by ${u.card.name} wróciło do bazy zamiast zginąć?`, true)) return false;
+      g.legExhaust(p, L); g.pay(p, c); await g.spendBuff(u); u.buffed = false; u.damage = 0; u.loc = BASE; u.exhausted = true; g.log(`Sett ratuje ${u.card.name}: wraca do bazy`, "move"); return true; } } });
+  S("Sivir - Battle Mistress", { full: true, runerecycle: async (g, p, x) => { if (await mayEx(g, p, x, "wyczerpać, by dostać wyczerpany Gold?")) g.gainGold(p, false); },
+    enemydies: async (g, p, x) => { if (LG(x, p) && !g.legReady(p, LG(x, p))) { g.legExhaust(p, LG(x, p), false); g.log(`${LG(x, p).name} zostaje przygotowana`, "play", { p: p.idx }); } } });
+  const teemos = (g, p) => [...(p.championZone && /^Teemo\b/.test(p.championZone.name) ? [p.championZone] : []), ...g.mine(p).filter((u) => /^Teemo\b/.test(u.card.name) && !u.card.isToken)];
+  S("Teemo - Swift Scout", { full: true, prof: { hideEnergy: true }, abilities: [LA(":rb_energy_1:, {T}: Weź do ręki swoją jednostkę Teemo ze strefy czempiona lub z planszy.", async (g, p) => {
+    const t = teemos(g, p); const pickU = t.length > 1 ? await g.option(p, "Którego Teemo?", t.map((k) => (k.card ? `${k.card.name} (plansza)` : `${k.name} (strefa czempiona)`)), 0) : 0; const k = t[pickU]; if (!k) return;
+    if (k.card) g.bounceU(k); else { p.hand.push(k); p.championZone = null; } g.log(`${g.pname(p)} bierze Teemo do ręki`, "play", { p: p.idx }); },
+    { energy: 1, val: (g, p) => (p.championZone && /^Teemo\b/.test(p.championZone.name) ? 1.2 : 0), canUse: (g, p) => teemos(g, p).length > 0 }) ] });
+  S("Vex - Gloomist", { full: true, hold: async (g, p, x) => { if (await mayEx(g, p, x, "wyczerpać, by dobrać 1?")) g.draw(p, 1); } });
+  S("Vi - Piltover Enforcer", { full: true, conquer: async (g, p, x) => { const le = g.lastExcess; if (!le || le.turn !== g.turn || le.att !== p.idx || le.loc !== EV(g).loc || le.n < 3) return;
+    if (!g.mine(p).some((u) => u.exhausted) || !await mayEx(g, p, x, "wyczerpać, by przygotować jednostkę?")) return; const u = await g.choose(p, g.units.filter((v) => v.exhausted), { score: (v) => (v.owner === p.idx ? 100 : 0) + v.might, label: "przygotuj" }); if (u) u.exhausted = false; } });
+  S("Volibear - Relentless Storm", { full: true, cast_unit: async (g, p, x) => { const u = lastUnit(g, p); if (u && u.might >= 5 && await mayEx(g, p, x, "wyczerpać, by wprowadzić 1 runę (wyczerpaną)?")) chanEx(g, p, 1); } });
+  S("Yasuo - Unforgiven", { full: true, abilities: [LA(":rb_energy_2:, {T}: Przenieś przyjazną jednostkę do lub z bazy.", async (g, p) => {
+    const u = await g.choose(p, g.mine(p).filter((v) => !v.noMove), { score: (v) => (atBf(v) ? v.damage * 5 : v.might + 3), label: "przenieś" }); if (!u) return;
+    if (atBf(u)) await g.moveBy(p, u, BASE); else { let d = await p.agent.moveDest(g, p, u); if (d == null || d === BASE) { const b = await battlefieldOpt(g, p, "Na które pole?"); d = b && b.idx; } if (d != null) await g.moveBy(p, u, d); } },
+    { energy: 2, val: (g, p) => (!p.agent.human && g.mine(p, BASE).some((u) => u.exhausted && u.might >= 2 && p.agent.moveDest(g, p, u) != null) ? 1.5 : g.mine(p).some((u) => atBf(u) && u.exhausted && u.damage > 0 && g.foes(p, u.loc).length) ? 0.8 : 0), canUse: (g, p) => g.mine(p).some((v) => !v.noMove) }) ] });
+  S("Zed - Master of Shadows", { full: true, banish: async (g, p, x) => { if (!g.legEmp(p, LG(x, p))) g.setLegEmp(p, LG(x, p), true); }, abilities: [
+    LA("[Action] Odbierz mi wzmocnienie, {T}: Odrzuć 1, potem dobierz 1.", async (g, p, x) => { g.setLegEmp(p, LG(x, p), false); await discard(g, p, 1); g.draw(p, 1); }, { timing: "action", val: 0.5, canUse: (g, p, a) => g.legEmp(p, a.card) && p.hand.length > 0 }) ] });
+  S("Ziggs - Hexplosives Expert", { full: true, abilities: [LA(":rb_energy_1:{Rainbow}, {T}: Zagraj żeton Bomb na pole bitwy.", async (g, p) => { const b = await battlefieldOpt(g, p, "Bomb: na które pole?", g.battlefields, g.battlefields.findIndex((bb) => g.foes(p, bb.idx).length > 0) >= 0 ? g.battlefields.findIndex((bb) => g.foes(p, bb.idx).length > 0) : 0); if (b) bomb(g, p, b.idx); },
+    { energy: 1, power: 1, val: 1.5 }) ] });
 })(typeof module !== "undefined" ? require("./engine.js") : RB);

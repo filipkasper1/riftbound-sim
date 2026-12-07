@@ -340,6 +340,7 @@ function abilityWhy(a) {
   if (ab.exhaust && (a.kind === "unit" ? a.unit.exhausted : a.kind === "gear" ? G.readyGear(me, a.card) <= 0 : a.kind === "xlegend" ? (me.xLegExh || new Set()).has(a.card) : me.legendExh)) return "już wyczerpane";
   if (ab.xp > me.xp) return `potrzeba ${ab.xp} XP`;
   if (!G.canPay(me, G.abilityCost(a))) return "za mało run";
+  if (ab.canUse && !ab.canUse(G, me, a)) return "warunek z tekstu niespełniony";
   return "brak celu";
 }
 function abilityItems(filter) {
@@ -506,14 +507,28 @@ function hudHtml(p, isMe) {
     : `<span class="cardback" title="Karty w ręce bota">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span><b>${p.hand.length}</b>
        <span>Talia <b>${p.library.length}</b></span>${p.championZone ? `<button class="chip" data-champview="1">Bohater: ${esc(shortName(p.championZone))}</button>` : ""}`;
   return `<div class="hud ${isMe ? "me" : "bot"} ${G.active === pi && G.phase !== "over" ? "active" : ""}">
-    <span class="avwrap"><button class="avatar" style="${artBg(leg)}; border:none; padding:0" data-legend="${pi}" aria-label="Legenda ${esc(leg.name)}">${glyph(leg)}<span>${ini(leg)}</span>${scan(leg, "crop")}</button></span>
+    <span class="avwrap ${p.legendExh ? "lex" : ""} ${isMe && legAbOk(p) ? "lok" : ""}"><button class="avatar" style="${artBg(leg)}; border:none; padding:0" data-legend="${pi}" aria-label="Legenda ${esc(leg.name)}${p.legendExh ? ", wyczerpana" : ""}${G.legEmp(p, leg) ? ", wzmocniona" : ""}">${glyph(leg)}<span>${ini(leg)}</span>${scan(leg, "crop")}</button>${G.legEmp(p, leg) ? '<i class="lemp" title="Legenda wzmocniona (Empowered)">⚡</i>' : ""}${p.legendExh ? '<i class="lzz" title="Legenda wyczerpana">zZ</i>' : ""}</span>
     <div style="min-width:0"><div class="nm">${isMe ? "Ty" : "Bot"}<small>${esc(shortName(leg))}</small></div><div class="track" aria-label="${p.points} z ${RB.VICTORY_SCORE} punktów">${track}</div></div>
     <div class="bigpts">${p.points}<small>/ ${RB.VICTORY_SCORE} PKT</small></div>
-    <div class="hudrow">${extra}${gearChips(p, isMe)}</div>
+    <div class="hudrow">${extra}</div>
     <div class="runerow"><span class="energy" title="Gotowe runy"><b>${ready}</b>/${p.runes.length}<small>run</small></span><span class="runes">${runesHtml(p)}</span>${p.pool.length ? `<span class="pool" title="Pula run (Add): przepada na koniec tury">+${p.pool.filter((t) => t.e).length}E ${p.pool.filter((t) => !t.e).length ? "+" + p.pool.filter((t) => !t.e).length + "M" : ""}</span>` : ""}</div></div>`;
 }
 
-// Gear in the base. Unattached Equipment can be attached by paying its Equip cost (rule 818).
+const legAbOk = (p) => G.abilitiesOf(p).some((a) => a.kind === "legend" && abilityOk(a));
+// Gear in the base, shown on the board as small cards next to the units. Unattached Equipment can be attached by paying its Equip cost (rule 818).
+function gearTiles(p) {
+  const isMe = p.idx === ME, seen = new Map();
+  return p.gear.map((c, i) => {
+    const k = seen.get(c) || 0; seen.set(c, k + 1);
+    const ex = k < (p.gearExh.get(c) || 0), prof = RB.profile(c), myMain = isMe && ui.mode === "main" && G.active === ME && !ui.busy;
+    const can = myMain && G.canEquip(p, c), [e, pw] = prof.equipCost || [0, 0];
+    const abl = isMe && G.abilitiesOf(p).some((a) => a.kind === "gear" && a.card === c && abilityOk(a));
+    const badge = prof.equip ? (can ? `Załóż ${e}${pw ? "+" + pw : ""}` : `+${prof.equip}`) : "⚙";
+    return `<button class="unit gtile o${p.idx} ${ex ? "ex" : ""} ${can || abl ? "gok" : ""}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}${can ? " · kliknij, by założyć" : ""}" aria-label="Ekwipunek ${esc(c.name)}${ex ? ", wyczerpany" : ""}">
+      <span class="body"><span class="art" style="${artBg(c)}">${glyph(c)}<span class="ini">${ini(c)}</span>${scan(c, "crop")}</span><span class="un">${esc(shortName(c))}</span></span>
+      ${ex ? '<span class="zz">zZ</span>' : ""}<span class="gk ${prof.equip ? "eq" : ""}">${badge}</span></button>`;
+  }).join("");
+}
 function gearChips(p, isMe) {
   return p.gear.map((c, i) => {
     const prof = RB.profile(c), myMain = isMe && ui.mode === "main" && G.active === ME && !ui.busy;
@@ -590,9 +605,9 @@ function render() {
   {
   board.innerHTML = `<div class="arena">
     <div class="a-bothud">${hudHtml(bot, false)}</div>
-    <div class="a-botbase zone"><span class="zl">Baza bota</span>${G.unitsOf(BOTI, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, BOTI) || empty}</div>
+    <div class="a-botbase zone"><span class="zl">Baza bota</span>${G.unitsOf(BOTI, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, BOTI) + gearTiles(bot) || empty}</div>
     <div class="a-bfs bfs">${G.battlefields.map(bfHtml).join("")}</div>
-    <div class="a-mybase zone" data-drop="${RB.BASE}"><span class="zl">Twoja baza</span>${sendBtn(RB.BASE, "base")}${G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME) || empty}</div>
+    <div class="a-mybase zone" data-drop="${RB.BASE}"><span class="zl">Twoja baza</span>${sendBtn(RB.BASE, "base")}${G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME) + gearTiles(me) || empty}</div>
     <div class="a-myhud">${hudHtml(me, true)}</div>
     <div class="a-hand handwrap"><span class="handlbl">Twoja ręka · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · przeciągnij kartę na stół" : ""}</span><div class="hand" aria-label="Twoja ręka" style="--n:${me.hand.length + (me.championZone ? 1 : 0)}">${champ}${hand || '<span class="emptyz">Pusta ręka</span>'}</div></div>
     <details class="a-log" ${keep.open || SET.layout === "panorama" ? "open" : ""}><summary>Dziennik partii</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}" style="${l.kind === "turn" || l.p < 0 ? "" : `border-left:3px solid var(--p${l.p + 1});padding-left:8px`}">${esc(l.msg)}</div>`).join("")}</div></details>
@@ -699,6 +714,7 @@ function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}
     if (unit.neekoLeg) info += ` · legenda Neeko: ${esc(unit.neekoLeg.name)}`;
     if (st && !st.ok && unit.owner === ME) info += ` · Empower: ${st.why}`;
   }
+  if (card.type === "Legend" && G) { const q = G.players.find((x) => G.legendsOf(x).includes(card)); if (q) info += `${info ? " · " : ""}Legenda ${q.idx === ME ? "twoja" : "bota"}: ${G.legReady(q, card) ? "gotowa" : "wyczerpana"}${G.legEmp(q, card) ? " · wzmocniona (Empowered)" : ""}`; }
   if (mineKind && G) for (const a of G.abilitiesOf(G.players[ME]).filter((a) => a.kind === mineKind && a.card === card)) {
     const ok = abilityOk(a);
     if (ok) actions += `<button class="primary" data-ability="${a.key}">${esc(String(a.ab.text || "Użyj zdolności").slice(0, 70))}</button>`;

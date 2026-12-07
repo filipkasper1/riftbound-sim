@@ -370,3 +370,20 @@ h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btn
 .mcard.picked .cf { opacity: .5; transform: translateY(6px); }
 .mcard .tag { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); white-space: nowrap; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(8,12,20,.85); color: #fff; z-index: 7; }
 .runerow .pool { font: 700 .72rem var(--card-font, sans-serif); color: #f2cf74; border: 1px solid rgba(242,207,116,.5); border-radius: 999px; padding: 1px 6px; white-space: nowrap; }
+
+/* Gear in the base: small cards on the board, next to the units */
+.unit.gtile { width: 62px; height: 80px; align-self: flex-end; }
+@media (min-width: 700px) { .unit.gtile { width: 78px; height: 100px; } }
+.unit.gtile .body { outline: 2px solid rgba(216,178,90,.6); outline-offset: -2px; border-radius: 6px; }
+.unit.gtile .body::before { content: "EKWIPUNEK"; position: absolute; top: 2px; right: 3px; z-index: 3; font: 700 .42rem/1 var(--body-font, sans-serif); letter-spacing: .06em; color: #f5dfa5; background: rgba(20,14,4,.75); padding: 1px 3px; border-radius: 3px; }
+.unit.gtile .gk { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 3; white-space: nowrap; background: #2a2010; border: 1px solid #d8b25a; color: #f5dfa5;
+  font: 700 .62rem/1.5 var(--body-font, sans-serif); padding: 0 6px; border-radius: 9px; }
+.unit.gtile .gk.eq { font-family: var(--rb-title, inherit); font-size: .8rem; color: #fff; }
+.unit.gtile.gok .body { outline-color: var(--glow-ok); box-shadow: 0 0 12px var(--glow-ok); }
+.unit.gtile.o1 .body { outline-color: rgba(255,120,110,.55); }
+/* Legend status on the avatar: exhausted / empowered / has a usable ability */
+.avwrap.lex .avatar { filter: grayscale(.75) brightness(.6); }
+.avwrap.lok .avatar { box-shadow: 0 0 0 2px var(--glow-ok), 0 0 14px var(--glow-ok); }
+.avwrap .lemp, .avwrap .lzz { position: absolute; z-index: 3; font-style: normal; font-weight: 700; line-height: 1; pointer-events: none; }
+.avwrap .lemp { top: -4px; right: -4px; background: #ffd257; color: #2a1a00; border-radius: 50%; width: 18px; height: 18px; display: grid; place-items: center; font-size: .7rem; box-shadow: 0 0 8px #ffd257; }
+.avwrap .lzz { bottom: -2px; left: -2px; font-size: .58rem; color: #fff; background: rgba(0,0,0,.7); padding: 1px 3px; border-radius: 4px; }
