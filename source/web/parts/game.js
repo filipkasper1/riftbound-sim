@@ -145,6 +145,20 @@ const humanUi = {
       draw();
     });
   },
+  // Card scripts: an option, a yes/no, or cards picked from a list.
+  async pickOpt(g, p, title, labels) { const i = await pickOption(esc(title), labels.map(esc), true); return i == null ? 0 : i; },
+  yesNo(g, p, title) { return askYesNo(esc(title), "", "Tak", "Nie", true); },
+  pickCards(g, p, cards, { min = 0, max = 1, title = "Wybierz karty" } = {}) {
+    return new Promise((res) => {
+      const sel = new Set();
+      const draw = () => {
+        openSheet(`<h3>${esc(title)}</h3><p class="note">${min === max ? `Wybierz ${max}.` : `Wybierz od ${min} do ${max}.`}</p><div class="mull">${cards.map((c, i) => `<button class="mcard ${sel.has(i) ? "picked" : ""}" data-pc="${i}">${cardFrame(c, 'tabindex="-1"')}${sel.has(i) ? '<span class="tag">wybrana</span>' : ""}</button>`).join("")}</div><div class="btns"><button class="primary" id="pcOk" ${sel.size < Math.min(min, cards.length) ? "disabled" : ""}>Gotowe</button></div>`, true);
+        $("sheet").querySelectorAll("[data-pc]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const i = +b.dataset.pc; if (sel.has(i)) sel.delete(i); else if (sel.size < max) sel.add(i); else if (max === 1) { sel.clear(); sel.add(i); } draw(); }));
+        $("pcOk").onclick = () => { closeSheet(); res([...sel].map((i) => cards[i])); };
+      };
+      draw();
+    });
+  },
   async pickMode(g, p, card) {
     const i = await pickOption(`Wybierz tryb: ${esc(card.name)}`, RB.profile(card).modes.map((m) => esc(m.label)), true);
     return i == null ? 0 : i;
@@ -217,7 +231,7 @@ function targetCandidates(card, loc = null, kind = G.targetKind(card)) {
   if (!kind) return [];
   // Deflect (rule 812): an enemy unit with Deflect can be chosen only if you can also pay 1 more Power.
   const defl = G.canPay(G.players[ME], { energy: card.energy || 0, power: (card.power || 0) + 1, domains: card.domains || [] });
-  return G.units.filter((u) => (kind === "enemy" ? u.owner !== ME && (defl || !u.deflect) : u.owner === ME) && (loc === null || u.loc === loc));
+  return G.units.filter((u) => (kind === "any" ? u.owner === ME || defl || !u.deflect : kind === "enemy" ? u.owner !== ME && (defl || !u.deflect) && !u.prof.untargetable : u.owner === ME) && (loc === null || u.loc === loc));
 }
 async function beginPlay(card, accel, loc = RB.BASE, extra = {}) {
   closeSheet();

@@ -28,6 +28,6 @@ js = read("app.js") + read("game.js") + read("builder.js") + read("data.js")
 tdecks = json.loads((root / "data" / "tournament_decks.json").read_text())  # data/tournament_decks.txt -> convert_tournament.py
 js = js.replace("__TDECKS__", json.dumps(tdecks, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
 js = js.replace("__POOL__", json.dumps(pool, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
-html = head + read("body.html") + "\n<script>\n" + (here / "engine.js").read_text() + "\n</script>\n" + js
+html = head + read("body.html") + "\n<script>\n" + (here / "engine.js").read_text() + "\n</script>\n<script>\n" + (here / "scripts.js").read_text() + "\n</script>\n" + js
 (here / "riftbound.html").write_text(html)
 print("built", here / "riftbound.html", len(html.encode()), "bytes")
