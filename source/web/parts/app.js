@@ -2,8 +2,8 @@
 "use strict";
 const DEFAULT_POOL = __POOL__;
 const DOMCOL = { Fury: "var(--fury)", Calm: "var(--calm)", Mind: "var(--mind)", Body: "var(--body)", Chaos: "var(--chaos)", Order: "var(--order)" };
-const DOMPL = { Fury: "Furia", Calm: "Spokój", Mind: "Umysł", Body: "Ciało", Chaos: "Chaos", Order: "Ład" };
-const TYPEPL = { Unit: "Jednostka", Spell: "Czar", Gear: "Ekwipunek", Legend: "Legenda", Battlefield: "Pole bitwy", Rune: "Runa" };
+const DOMPL = { Fury: "Fury", Calm: "Calm", Mind: "Mind", Body: "Body", Chaos: "Chaos", Order: "Order" };
+const TYPEPL = { Unit: "Unit", Spell: "Spell", Gear: "Gear", Legend: "Legend", Battlefield: "Battlefield", Rune: "Rune" };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const store = {
@@ -15,7 +15,7 @@ const dc = (c) => DOMCOL[c.domains[0]] || "var(--muted)";
 let G = null, playDecks = null, simDone = false;
 
 // ------------------------------------------------------------------ screens
-const TITLES = { setup: "Nowa partia", builder: "Kreator talii", sim: "Bot kontra bot", settings: "Ustawienia", rules: "Jak grać", data: "Dane kart" };
+const TITLES = { setup: "New game", builder: "Deck builder", sim: "Bot vs bot", settings: "Settings", rules: "How to play", data: "Card data" };
 const SET = {
   layout: "panorama",  // the only table layout (user decision 2026-12-06)
   diff: store.get("rb-diff") || "medium",
@@ -43,7 +43,7 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-go
 
 // ------------------------------------------------------------------ layouts (three table proposals)
 const LAYOUTS = [
-  { id: "panorama", name: "Panorama", desc: "Panel boczny z graczami, dużymi runami i dziennikiem; stół obok. Dla tabletu, komputera i telefonu w poziomie." },
+  { id: "panorama", name: "Panorama", desc: "Side panel with players, large runes and the log; table next to it. For tablet, desktop and landscape phone." },
 ];
 function setLayout(id) {
   SET.layout = id; store.set("rb-layout", id);
@@ -80,7 +80,7 @@ document.addEventListener("click", (e) => {
 function renderMenu() {
   const live = G && G.phase !== "over";
   $("mContinue").hidden = !live;
-  if (live) $("mContinueInfo").textContent = `Tura ${G.turn} · Ty ${G.players[0].points} : ${G.players[1].points} Bot`;
+  if (live) $("mContinueInfo").textContent = `Turn ${G.turn} · You ${G.players[0].points} : ${G.players[1].points} Bot`;
   // Fan of three legend cards behind the title.
   const legs = RB.legendsWithChampions(pool);
   if (legs.length && !$("heroArt").childElementCount) {
@@ -95,24 +95,25 @@ let pool = {}, decks = [];
 function loadPoolFrom(raw, label) {
   pool = RB.loadPool(raw, {});
   const cards = RB.uniqueCards(pool);
-  $("poolInfo").textContent = `Pula: ${label} · ${cards.length} kart · ${RB.legendsWithChampions(pool).length} legend z bohaterem. Zbanowane karty nie trafiają do losowych talii.`;
+  $("poolInfo").textContent = `Pool: ${label} · ${cards.length} cards · ${RB.legendsWithChampions(pool).length} legends with a champion. Banned cards are never put in random decks.`;
   buildDeckList();
 }
 
 // Tournament decklists (data/tournament_decks.txt): the base deck of each legend.
 const TDECKS = __TDECKS__;
-const placePL = (p) => /^\d+/.test(p) ? parseInt(p, 10) + ". miejsce" : p;
+const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+const placePL = (p) => /^\d+/.test(p) ? ordinal(parseInt(p, 10)) + " place" : p;
 const tdeckFor = (legendName) => TDECKS.find((t) => t.legend === legendName) || null;
 
 function buildDeckList() {
   decks = [];
-  JSON.parse(store.get("rb-decks") || "[]").forEach((d) => decks.push({ id: "u:" + d.name, label: d.name + " (twoja)", json: d }));
+  JSON.parse(store.get("rb-decks") || "[]").forEach((d) => decks.push({ id: "u:" + d.name, label: d.name + " (yours)", json: d }));
   // Only legends with a Radiance tournament list are offered (user's choice, 2026-12-07);
   // a custom pool without any of them falls back to all legends.
   const allLegends = RB.legendsWithChampions(pool);
   const legends = allLegends.filter((l) => tdeckFor(l.name)).length ? allLegends.filter((l) => tdeckFor(l.name)) : allLegends;
   const short = (n) => n.replace(/ - Starter$/, " (starter)");
-  decks.push({ id: "r:*", label: "Losowa talia turniejowa", legend: null, base: true });
+  decks.push({ id: "r:*", label: "Random tournament deck", legend: null, base: true });
   for (const l of legends) {
     const td = tdeckFor(l.name);
     decks.push({ id: "r:" + l.name, label: short(l.name) + (td ? ` · ${placePL(td.place)}, ${td.event}` : ""), legend: l, base: true, td });
@@ -136,7 +137,7 @@ function tournamentDeck(td) {
   deck.src = td;
   // Lists are kept exactly as played; cards banned after the event are reported, not removed.
   deck.bannedLater = [...new Set([deck.champion, ...deck.main].filter((c) => c.banned).map((c) => c.name))];
-  deck.errors = deck.errors.filter((e) => !/zbanowana$/.test(e));
+  deck.errors = deck.errors.filter((e) => !/is banned$/.test(e));
   return deck;
 }
 
@@ -153,16 +154,16 @@ function deckInfoHtml(deck) {
   const doms = deck.legend.domains.map((d) => `<span class="dom" style="background:${DOMCOL[d] || "var(--muted)"}">${esc(DOMPL[d] || d)}</span>`).join("");
   const units = deck.main.filter((c) => c.type === "Unit").length;
   const s = deck.src;
-  const src = s ? `<div class="tsrc">🏆 <b>${esc(placePL(s.place))}</b> · <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.event)}</a>${s.players ? ` (${s.players} graczy)` : ""} · gracz: ${esc(s.player)}</div>`
-    : `<div class="tsrc muted">Losowa talia (karty dobrane automatycznie)</div>`;
+  const src = s ? `<div class="tsrc">🏆 <b>${esc(placePL(s.place))}</b> · <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.event)}</a>${s.players ? ` (${s.players} players)` : ""} · player: ${esc(s.player)}</div>`
+    : `<div class="tsrc muted">Random deck (cards picked automatically)</div>`;
   return `<div class="doms">${doms}</div>
-    <div>Legenda: <b>${esc(deck.legend.name)}</b></div>
-    <div>Bohater: <b>${esc(deck.champion.name)}</b></div>
+    <div>Legend: <b>${esc(deck.legend.name)}</b></div>
+    <div>Champion: <b>${esc(deck.champion.name)}</b></div>
     ${src}
-    <div>${deck.main.length + 1} kart (${units + 1} jednostek) · pola: ${deck.battlefields.map((b) => esc(b.name)).join(", ")}</div>
-    ${deck.errors.length ? `<div class="legal bad">Nielegalna: ${esc(deck.errors[0])}</div>`
-      : deck.bannedLater && deck.bannedLater.length ? `<div class="legal warn">Legalna w dniu turnieju; później zbanowano: ${esc(deck.bannedLater.join(", "))}</div>`
-      : `<div class="legal ok">Talia legalna</div>`}`;
+    <div>${deck.main.length + 1} cards (${units + 1} units) · battlefields: ${deck.battlefields.map((b) => esc(b.name)).join(", ")}</div>
+    ${deck.errors.length ? `<div class="legal bad">Illegal: ${esc(deck.errors[0])}</div>`
+      : deck.bannedLater && deck.bannedLater.length ? `<div class="legal warn">Legal on the tournament day; banned later: ${esc(deck.bannedLater.join(", "))}</div>`
+      : `<div class="legal ok">Deck is legal</div>`}`;
 }
 
 function showInfo() {
@@ -187,10 +188,10 @@ function runSim() {
   const r = { n, wins: [0, 0], draws: 0, firstWins: 0, decided: 0, turns: [], pts: [0, 0], conq: [0, 0], hold: [0, 0], combats: 0, reasons: {} };
   $("run").disabled = true;
   let i = 0;
-  const step = () => {
-    const end = Math.min(n, i + 100);
+  const step = async () => {
+    const end = Math.min(n, i + 25);
     for (; i < end; i++) {
-      const g = new RB.Game(A, B, new RB.AGENTS[botA](), new RB.AGENTS[botB](), { seed: seed * 100003 + i, first: i % 2 }).run();
+      const g = new RB.Game(A, B, new RB.AGENTS[botA](), new RB.AGENTS[botB](), { seed: seed * 100003 + i, first: i % 2 }); await g.run();
       if (g.winner === null) r.draws++; else { r.wins[g.winner]++; r.decided++; if (g.winner === g.first) r.firstWins++; }
       r.turns.push(g.turn);
       g.players.forEach((p) => (r.pts[p.idx] += p.points));
@@ -204,9 +205,9 @@ function runSim() {
   };
   step();
 }
-const pct = (x) => (100 * x).toFixed(1).replace(".", ",") + "%";
-const num = (x, d = 1) => x.toFixed(d).replace(".", ",");
-const BOT = { greedy: "heurystyczny", random: "losowy" };
+const pct = (x) => (100 * x).toFixed(1) + "%";
+const num = (x, d = 1) => x.toFixed(d);
+const BOT = { greedy: "hard bot", random: "easy bot", hard: "hard bot", medium: "medium bot", easy: "easy bot" };
 function renderResults(r, A, B, botA, botB) {
   const wa = r.wins[0] / r.n, wb = r.wins[1] / r.n, dr = r.draws / r.n;
   const avgT = r.turns.reduce((a, b) => a + b, 0) / r.n;
@@ -217,40 +218,40 @@ function renderResults(r, A, B, botA, botB) {
   let bars = "";
   for (let t = lo; t <= hi; t++) {
     const h = ((hist[t] || 0) / mx) * (H - 40);
-    bars += `<rect x="${pad + (t - lo) * bw + 1}" y="${H - 20 - h}" width="${Math.max(1, bw - 2)}" height="${h}" rx="2" fill="var(--gold)"><title>${t} tur: ${hist[t] || 0} partii</title></rect>`;
+    bars += `<rect x="${pad + (t - lo) * bw + 1}" y="${H - 20 - h}" width="${Math.max(1, bw - 2)}" height="${h}" rx="2" fill="var(--gold)"><title>${t} turns: ${hist[t] || 0} games</title></rect>`;
     if ((t - lo) % Math.max(1, Math.ceil((hi - lo + 1) / 12)) === 0) bars += `<text x="${pad + (t - lo) * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${t}</text>`;
   }
   const reasons = Object.entries(r.reasons).map(([k, v]) => `${esc(k)}: ${v}`).join(" · ");
   $("results").innerHTML = `
     <div class="vs">
       <div class="names"><span style="color:var(--p1)">${esc(A.name)} <small style="color:var(--muted);font-weight:400">(${BOT[botA]})</small></span><span style="color:var(--p2)">${esc(B.name)} <small style="color:var(--muted);font-weight:400">(${BOT[botB]})</small></span></div>
-      <div class="bar" role="img" aria-label="Wygrane: gracz 1 ${pct(wa)}, gracz 2 ${pct(wb)}">
+      <div class="bar" role="img" aria-label="Wins: player 1 ${pct(wa)}, player 2 ${pct(wb)}">
         <div class="a" style="flex-basis:${wa * 100}%">${wa > 0.12 ? pct(wa) : ""}</div>
         ${dr > 0 ? `<div class="d" style="flex-basis:${dr * 100}%">${dr > 0.1 ? pct(dr) : ""}</div>` : ""}
         <div class="b" style="flex-basis:${wb * 100}%">${wb > 0.12 ? pct(wb) : ""}</div>
       </div>
-      <div class="note">${r.n} partii · ${r.wins[0]} : ${r.wins[1]}${r.draws ? ` · remisy ${r.draws}` : ""}</div>
+      <div class="note">${r.n} games · ${r.wins[0]} : ${r.wins[1]}${r.draws ? ` · draws ${r.draws}` : ""}</div>
     </div>
     <div class="stats">
-      <div class="stat"><span class="k">Wygrane gracza zaczynającego</span><span class="v">${r.decided ? pct(r.firstWins / r.decided) : "–"}</span></div>
-      <div class="stat"><span class="k">Średnia długość partii</span><span class="v">${num(avgT)} <small>tur</small></span></div>
-      <div class="stat"><span class="k">Średnie punkty G1 : G2</span><span class="v">${num(r.pts[0] / r.n)} : ${num(r.pts[1] / r.n)}</span></div>
-      <div class="stat"><span class="k">Conquer na partię G1 : G2</span><span class="v">${num(r.conq[0] / r.n)} : ${num(r.conq[1] / r.n)}</span></div>
-      <div class="stat"><span class="k">Hold na partię G1 : G2</span><span class="v">${num(r.hold[0] / r.n)} : ${num(r.hold[1] / r.n)}</span></div>
-      <div class="stat"><span class="k">Walki na partię</span><span class="v">${num(r.combats / r.n)}</span></div>
+      <div class="stat"><span class="k">First player win rate</span><span class="v">${r.decided ? pct(r.firstWins / r.decided) : "–"}</span></div>
+      <div class="stat"><span class="k">Average game length</span><span class="v">${num(avgT)} <small>turns</small></span></div>
+      <div class="stat"><span class="k">Average points P1 : P2</span><span class="v">${num(r.pts[0] / r.n)} : ${num(r.pts[1] / r.n)}</span></div>
+      <div class="stat"><span class="k">Conquers per game P1 : P2</span><span class="v">${num(r.conq[0] / r.n)} : ${num(r.conq[1] / r.n)}</span></div>
+      <div class="stat"><span class="k">Holds per game P1 : P2</span><span class="v">${num(r.hold[0] / r.n)} : ${num(r.hold[1] / r.n)}</span></div>
+      <div class="stat"><span class="k">Combats per game</span><span class="v">${num(r.combats / r.n)}</span></div>
     </div>
     <div class="chart">
-      <div class="note">Długość partii (liczba tur)</div>
-      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Histogram długości partii">${bars}<line x1="${pad}" x2="${W - pad}" y1="${H - 20}" y2="${H - 20}" stroke="var(--line)"/></svg>
+      <div class="note">Game length (turns)</div>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Game length histogram">${bars}<line x1="${pad}" x2="${W - pad}" y1="${H - 20}" y2="${H - 20}" stroke="var(--line)"/></svg>
     </div>
-    <div class="note">Koniec partii: ${reasons}</div>`;
+    <div class="note">Game end: ${reasons}</div>`;
 }
-function replay() {
+async function replay() {
   let A, B;
   try { [A, B] = currentDecks(); } catch (e) { return; }
-  const g = new RB.Game(A, B, new RB.AGENTS[$("botA").value](), new RB.AGENTS[$("botB").value](), { seed: Math.floor(Math.random() * 1e9), log: true }).run();
-  const who = g.winner === null ? "Remis" : `Wygrywa gracz ${g.winner + 1} (${esc(g.players[g.winner].deck.name)})`;
-  $("logSummary").innerHTML = `<b>${who}</b> · wynik ${g.players[0].points} : ${g.players[1].points} · ${g.turn} tur · zaczynał gracz ${g.first + 1} · ${esc(g.endReason)}`;
+  const g = new RB.Game(A, B, new RB.AGENTS[$("botA").value](), new RB.AGENTS[$("botB").value](), { seed: Math.floor(Math.random() * 1e9), log: true }); await g.run();
+  const who = g.winner === null ? "Draw" : `Player ${g.winner + 1} wins (${esc(g.players[g.winner].deck.name)})`;
+  $("logSummary").innerHTML = `<b>${who}</b> · score ${g.players[0].points} : ${g.players[1].points} · ${g.turn} turns · player ${g.first + 1} went first · ${esc(g.endReason)}`;
   $("log").innerHTML = g.lines.map((l) => `<div class="${l.kind} ${l.kind === "turn" ? "" : "p" + l.p}">${esc(l.msg)}</div>`).join("");
   $("log").hidden = false;
 }

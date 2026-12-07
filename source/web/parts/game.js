@@ -31,10 +31,10 @@ function ini(c) {
 
 function prettyText(card) {
   let h = esc(card.text || "");
-  h = h.replace(/:rb_energy_(\d+):/g, '<span class="ic" title="Energia">$1</span>')
-    .replace(/\{T\}/g, '<span class="ic dk" title="Wyczerpaj"><i class="ri ri-exhaust"></i></span>')
-    .replace(/\{(Fury|Calm|Mind|Body|Chaos|Order)\}/g, (m, d) => `<i class="ri ri-${d.toLowerCase()} pi" title="Moc: ${DOMPL[d]}"></i>`)
-    .replace(/\{Rainbow\}/g, '<i class="ri ri-wild pi" title="Moc dowolnej domeny"></i>')
+  h = h.replace(/:rb_energy_(\d+):/g, '<span class="ic" title="Energy">$1</span>')
+    .replace(/\{T\}/g, '<span class="ic dk" title="Exhaust"><i class="ri ri-exhaust"></i></span>')
+    .replace(/\{(Fury|Calm|Mind|Body|Chaos|Order)\}/g, (m, d) => `<i class="ri ri-${d.toLowerCase()} pi" title="Power: ${DOMPL[d]}"></i>`)
+    .replace(/\{Rainbow\}/g, '<i class="ri ri-wild pi" title="Power of any domain"></i>')
     .replace(/:rb_might:/g, '<span class="ic dk" title="Might"><i class="ri ri-might"></i></span>').replace(/\[([A-Za-z ]+\d*)\](\[&gt;\])?/g, (m, k) => `<span class="kw k-${k.split(" ")[0].toLowerCase()}">${k}</span>`)
     .replace(/ \/ /g, "<br>");
   return { html: h, unsup: RB.profile(card).unsupported };
@@ -42,8 +42,8 @@ function prettyText(card) {
 function costGems(c) {
   // Power pips use the official domain icons; a dual-domain card alternates its two domains.
   const ds = c.domains.length ? c.domains : ["Rune"];
-  return `<span class="e" title="Energia">${c.energy}</span>` + Array.from({ length: c.power }, (_, i) => { const d = ds[i % ds.length];
-    return `<span class="pw ri ri-${DOMCOL[d] ? d.toLowerCase() : "rune"}" title="Moc: ${DOMPL[d] || d}"></span>`; }).join("");
+  return `<span class="e" title="Energy">${c.energy}</span>` + Array.from({ length: c.power }, (_, i) => { const d = ds[i % ds.length];
+    return `<span class="pw ri ri-${DOMCOL[d] ? d.toLowerCase() : "rune"}" title="Power: ${DOMPL[d] || d}"></span>`; }).join("");
 }
 const shortName = (c) => c.name.replace(/ - Starter$/, "");
 function cardFrame(c, attrs = "", cls = "") {
@@ -122,22 +122,22 @@ function rerollPlay() {
   $("startGame").disabled = false;
 }
 
-const EFF_PL = { add: "dodaj do puli", burn: "spal karty z talii", counter: "kontra", draw: "dobierz", grant: "premia do Might / słowo kluczowe", pump: "+Might", xp: "XP", token: "żeton", ready_unit: "przygotuj jednostkę", ready_self: "przygotuj", damage: "obrażenia", damage_multi: "obrażenia", kill: "zabij", stun: "ogłusz", debuff: "-Might", bounce: "na rękę", recall: "do bazy", move_friend: "przesuń", move_enemy: "przesuń wroga", point: "1 punkt", buff: "buff", channel: "runa", kill_gear: "zniszcz ekwipunek" };
+const EFF_PL = { add: "add to pool", burn: "burn cards from the deck", counter: "counter", draw: "draw", grant: "Might bonus / keyword", pump: "+Might", xp: "XP", token: "token", ready_unit: "ready a unit", ready_self: "ready", damage: "damage", damage_multi: "damage", kill: "kill", stun: "stun", debuff: "-Might", bounce: "to hand", recall: "to base", move_friend: "move", move_enemy: "move an enemy", point: "1 point", buff: "buff", channel: "rune", kill_gear: "destroy gear" };
 const humanUi = {
   mulligan() { ui.mode = "mulligan"; ui.mullPick = new Set(); render(); return new Promise((res) => (ui.mullRes = res)); },
   main() { ui.mode = "main"; ui.sel.clear(); render(); return new Promise((res, rej) => { ui.turnRes = res; ui.turnRej = rej; }); },
   // "You may pay X (to / if you do) Y" while an ability resolves. The engine needs the answer at once.
   mayPay(g, p, cost, effs, source, trigger) {
-    if (trigger === "tax") return askYesNo("Kontra", `Bot kontruje Twój czar, chyba że zapłacisz ${costTxt(cost)}. Zapłacić?`, "Tak, zapłać", "Nie", true);
+    if (trigger === "tax") return askYesNo("Counter", `The bot counters your spell unless you pay ${costTxt(cost)}. Pay?`, "Yes, pay", "No", true);
     const what = effs.map((e) => EFF_PL[e.kind] || e.kind).join(", ");
-    return askYesNo(`${source ? esc(source.card.name) + ": d" : "D"}opłata`, `Zapłacić ${costTxt(cost)}? Efekt: ${esc(what)}.`, "Tak, zapłać", "Nie", true);
+    return askYesNo(`${source ? esc(source.card.name) + ": a" : "A"}dditional payment`, `Pay ${costTxt(cost)}? Effect: ${esc(what)}.`, "Yes, pay", "No", true);
   },
   // Where a unit moved by an effect goes. enemy: its base or a battlefield; friendly: a battlefield.
   async moveDest(g, p, u, enemy) {
     const opts = [...(enemy && u.loc !== RB.BASE ? [RB.BASE] : []), ...g.battlefields.filter((b) => b.idx !== u.loc).map((b) => b.idx)];
     if (!opts.length) return null;
-    const lab = (l) => l === RB.BASE ? "Do bazy" : `${esc(g.battlefields[l].card.name)}${g.battlefields[l].controller === ME ? " (Twoje)" : g.battlefields[l].controller === BOTI ? " (bota)" : ""}`;
-    const i = await pickOption(`Dokąd przesunąć ${esc(u.card.name)}${enemy ? " (wroga)" : ""}?`, opts.map(lab), true);
+    const lab = (l) => l === RB.BASE ? "To base" : `${esc(g.battlefields[l].card.name)}${g.battlefields[l].controller === ME ? " (yours)" : g.battlefields[l].controller === BOTI ? " (bot's)" : ""}`;
+    const i = await pickOption(`Where to move ${esc(u.card.name)}${enemy ? " (enemy)" : ""}?`, opts.map(lab), true);
     return i == null ? null : opts[i];
   },
   // Predict (rule 436): choose which of the top cards go to the bottom.
@@ -145,7 +145,7 @@ const humanUi = {
     return new Promise((res) => {
       const sel = new Set();
       const draw = () => {
-        openSheet(`<h3>Predict ${cards.length}</h3><p class="note">Wierzch talii (pierwsza = na górze). Dotknij kart, które chcesz odłożyć na spód.</p><div class="mull">${cards.map((c, i) => `<button class="mcard ${sel.has(i) ? "picked" : ""}" data-pr="${i}">${cardFrame(c, 'tabindex="-1"')}${sel.has(i) ? '<span class="tag">na spód</span>' : ""}</button>`).join("")}</div><div class="btns"><button class="primary" id="prOk">Gotowe</button></div>`, true);
+        openSheet(`<h3>Predict ${cards.length}</h3><p class="note">Top of your deck (first = on top). Tap the cards you want to put on the bottom.</p><div class="mull">${cards.map((c, i) => `<button class="mcard ${sel.has(i) ? "picked" : ""}" data-pr="${i}">${cardFrame(c, 'tabindex="-1"')}${sel.has(i) ? '<span class="tag">to bottom</span>' : ""}</button>`).join("")}</div><div class="btns"><button class="primary" id="prOk">Done</button></div>`, true);
         $("sheet").querySelectorAll("[data-pr]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const i = +b.dataset.pr; if (sel.has(i)) sel.delete(i); else sel.add(i); draw(); }));
         $("prOk").onclick = () => { closeSheet(); res([...sel]); };
       };
@@ -154,12 +154,12 @@ const humanUi = {
   },
   // Card scripts: an option, a yes/no, or cards picked from a list.
   async pickOpt(g, p, title, labels) { const i = await pickOption(esc(title), labels.map(esc), true); return i == null ? 0 : i; },
-  yesNo(g, p, title) { return askYesNo(esc(title), "", "Tak", "Nie", true); },
-  pickCards(g, p, cards, { min = 0, max = 1, title = "Wybierz karty" } = {}) {
+  yesNo(g, p, title) { return askYesNo(esc(title), "", "Yes", "No", true); },
+  pickCards(g, p, cards, { min = 0, max = 1, title = "Choose cards" } = {}) {
     return new Promise((res) => {
       const sel = new Set();
       const draw = () => {
-        openSheet(`<h3>${esc(title)}</h3><p class="note">${min === max ? `Wybierz ${max}.` : `Wybierz od ${min} do ${max}.`}</p><div class="mull">${cards.map((c, i) => `<button class="mcard ${sel.has(i) ? "picked" : ""}" data-pc="${i}">${cardFrame(c, 'tabindex="-1"')}${sel.has(i) ? '<span class="tag">wybrana</span>' : ""}</button>`).join("")}</div><div class="btns"><button class="primary" id="pcOk" ${sel.size < Math.min(min, cards.length) ? "disabled" : ""}>Gotowe</button></div>`, true);
+        openSheet(`<h3>${esc(title)}</h3><p class="note">${min === max ? `Choose ${max}.` : `Choose ${min} to ${max}.`}</p><div class="mull">${cards.map((c, i) => `<button class="mcard ${sel.has(i) ? "picked" : ""}" data-pc="${i}">${cardFrame(c, 'tabindex="-1"')}${sel.has(i) ? '<span class="tag">picked</span>' : ""}</button>`).join("")}</div><div class="btns"><button class="primary" id="pcOk" ${sel.size < Math.min(min, cards.length) ? "disabled" : ""}>Gotowe</button></div>`, true);
         $("sheet").querySelectorAll("[data-pc]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const i = +b.dataset.pc; if (sel.has(i)) sel.delete(i); else if (sel.size < max) sel.add(i); else if (max === 1) { sel.clear(); sel.add(i); } draw(); }));
         $("pcOk").onclick = () => { closeSheet(); res([...sel].map((i) => cards[i])); };
       };
@@ -167,13 +167,13 @@ const humanUi = {
     });
   },
   async pickMode(g, p, card) {
-    const i = await pickOption(`Wybierz tryb: ${esc(card.name)}`, RB.profile(card).modes.map((m) => esc(m.label)), true);
+    const i = await pickOption(`Choose a mode: ${esc(card.name)}`, RB.profile(card).modes.map((m) => esc(m.label)), true);
     return i == null ? 0 : i;
   },
   // A unit chosen by an effect that is resolving (a trigger, "here", "up to N").
   pickUnit(g, p, cands, e, source, optional) {
     return new Promise((res) => {
-      openSheet(`<h3>${source ? esc(source.card.name) + ": w" : "W"}skaż jednostkę</h3><p class="note">Efekt: ${esc(EFF_PL[e.kind] || e.kind)}${e.amount ? " " + e.amount : ""}.</p><div class="mull">${cands.map((u, i) => `<button class="mcard" data-pu="${i}">${cardFrame(u.card, 'tabindex="-1"')}<span class="tag">${u.owner === ME ? "Twoja" : "bota"} · ${esc(locName(u.loc))} · ${u.might}</span></button>`).join("")}</div><div class="btns">${optional ? '<button id="puNo">Wystarczy</button>' : ""}</div>`, true);
+      openSheet(`<h3>${source ? esc(source.card.name) + ": c" : "C"}hoose a unit</h3><p class="note">Effect: ${esc(EFF_PL[e.kind] || e.kind)}${e.amount ? " " + e.amount : ""}.</p><div class="mull">${cands.map((u, i) => `<button class="mcard" data-pu="${i}">${cardFrame(u.card, 'tabindex="-1"')}<span class="tag">${u.owner === ME ? "Yours" : "Bot's"} · ${esc(locName(u.loc))} · ${u.might}</span></button>`).join("")}</div><div class="btns">${optional ? '<button id="puNo">Done</button>' : ""}</div>`, true);
       $("sheet").querySelectorAll("[data-pu]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); closeSheet(); res(cands[+b.dataset.pu]); }));
       if (optional) $("puNo").onclick = () => { closeSheet(); res(null); };
     });
@@ -185,7 +185,7 @@ const humanUi = {
     return new Promise((res) => (ui.sdRes = (v) => { ui.mode = prev; ui.sdLoc = pl; ui.sdTiming = pt; ui.sdItem = null; ui.sdRes = null; res(v); }));
   },
   async burnWho(g, p, k) {
-    const i = await pickOption(`Burn ${k}: kto pali karty z talii?`, ["Bot", "Ty"], true);
+    const i = await pickOption(`Burn ${k}: who burns cards from their deck?`, ["Bot", "You"], true);
     return i !== 1;
   },
   showdown(g, p, loc) {
@@ -200,7 +200,7 @@ function startGame() {
   closeSheet();
   const f = $("firstSel").value;
   const g = new RB.LiveGame(playDecks[0], playDecks[1], new RB.HumanAgent(humanUi), new RB.AGENTS[SET.diff](), {
-    seed: Math.floor(Math.random() * 1e9), first: f === "r" ? null : +f, names: ["Ty", "Bot"], delay: +$("pace").value, onUpdate: () => G === g && render() });
+    seed: Math.floor(Math.random() * 1e9), first: f === "r" ? null : +f, names: ["Player", "Bot"], delay: +$("pace").value, onUpdate: () => G === g && render() });
   G = g; resetFx();
   Object.assign(ui, { mode: "busy", sel: new Set(), pending: null, busy: false });
   go("game");
@@ -215,13 +215,13 @@ async function act(fn) {
   try { await fn(); }
   catch (e) {
     if (e instanceof RB.GameOver) { if (ui.turnRej) ui.turnRej(e); }
-    else { console.error(e); note("Błąd: " + e.message); }
+    else { console.error(e); note("Error: " + e.message); }
   } finally { ui.busy = false; if (G && G.phase !== "over") render(); }
 }
 
 // Timing of the open window: a showdown (Action + Reaction) or a response to a spell on the chain (Reaction only).
 const sdT = () => ui.sdTiming || "showdown";
-const locName = (loc) => (loc === RB.BASE ? "bazie" : loc == null || !G.battlefields[loc] ? "polu bitwy" : G.battlefields[loc].card.name);
+const locName = (loc) => (loc === RB.BASE ? "base" : loc == null || !G.battlefields[loc] ? "a battlefield" : G.battlefields[loc].card.name);
 const unitById = (uid) => G.units.find((u) => u.uid === +uid);
 
 function canMoveTo(u, dest) {
@@ -246,7 +246,7 @@ async function beginPlay(card, accel, loc = RB.BASE, extra = {}) {
   // "Choose one —": pick the mode first; the targets depend on it.
   const modes = RB.profile(card).modes;
   if (modes && extra.mode == null) {
-    const i = await pickOption(`Wybierz tryb: ${esc(card.name)}`, modes.map((m) => esc(m.label)));
+    const i = await pickOption(`Choose a mode: ${esc(card.name)}`, modes.map((m) => esc(m.label)));
     if (i == null) { render(); return; }
     extra = { ...extra, mode: i };
   }
@@ -258,13 +258,13 @@ async function beginPlay(card, accel, loc = RB.BASE, extra = {}) {
 // Pick one of several labelled options in a sheet. Resolves the index or null.
 function pickOption(title, labels, lock = false) {
   return new Promise((res) => {
-    openSheet(`<h3>${title}</h3><div class="btns" style="flex-direction:column;align-items:stretch">${labels.map((l, i) => `<button class="${i ? "" : "primary"}" data-opt="${i}">${l}</button>`).join("")}${lock ? "" : '<button id="optNo">Anuluj</button>'}</div>`, lock);
+    openSheet(`<h3>${title}</h3><div class="btns" style="flex-direction:column;align-items:stretch">${labels.map((l, i) => `<button class="${i ? "" : "primary"}" data-opt="${i}">${l}</button>`).join("")}${lock ? "" : '<button id="optNo">Cancel</button>'}</div>`, lock);
     $("sheet").querySelectorAll("[data-opt]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); closeSheet(); res(+b.dataset.opt); }));
     if (!lock) $("optNo").onclick = () => { closeSheet(); res(null); };
   });
 }
 // Yes / no question in a sheet. Resolves true / false.
-function askYesNo(title, text, yes = "Tak", no = "Nie", lock = false) {
+function askYesNo(title, text, yes = "Yes", no = "No", lock = false) {
   return new Promise((res) => {
     openSheet(`<h3>${title}</h3><p class="note">${text}</p><div class="btns"><button class="primary" id="ynYes">${yes}</button><button id="ynNo">${no}</button></div>`, lock);
     $("ynYes").onclick = () => { closeSheet(); res(true); };
@@ -280,25 +280,25 @@ async function finishPlay(card, target, accel, inSd, loc = RB.BASE, extra = {}) 
   let opts = { ...extra };
   // Repeat (rule 820): an optional extra cost; paid, the spell's effect happens twice.
   if (prof.repeat && extra.fromHidden == null && G.canRepeat(me, card, !!extra.flow)) {
-    opts.repeat = await askYesNo(`Repeat: ${esc(card.name)}`, `Zapłacić dodatkowo ${costTxt(prof.repeat)}, żeby efekt zadziałał drugi raz?`, "Tak, powtórz", "Nie");
+    opts.repeat = await askYesNo(`Repeat: ${esc(card.name)}`, `Pay an extra ${costTxt(prof.repeat)} to resolve the effect a second time?`, "Yes, repeat", "No");
   }
   // "Move a friendly unit": choose the battlefield it goes to.
   const pe = [...prof.effects, ...(prof.modes && extra.mode != null ? prof.modes[extra.mode].effects : [])];
   if (pe.some((e) => e.kind === "move_friend" && e.trigger === "play") && target && !inSd) {
     const dests = G.battlefields.filter((b) => b.idx !== target.loc);
-    const i = await pickOption(`Dokąd przesunąć ${esc(target.card.name)}?`, dests.map((b) => `${esc(b.card.name)}${b.controller === ME ? " (Twoje)" : b.controller === BOTI ? " (bota, walka)" : ""}`));
+    const i = await pickOption(`Where to move ${esc(target.card.name)}?`, dests.map((b) => `${esc(b.card.name)}${b.controller === ME ? " (yours)" : b.controller === BOTI ? " (bot's, combat)" : ""}`));
     if (i == null) { render(); return; }
     opts.dest = dests[i].idx;
   }
   // Optional additional cost ("You may pay … as an additional cost"): the "if you paid" effects need it.
   if (prof.optCost && extra.fromHidden == null && !extra.flow && G.canOptCost(me, card)) {
-    opts.optCost = await askYesNo(`Dodatkowy koszt: ${esc(card.name)}`, `Zapłacić dodatkowo ${costTxt(prof.optCost)}? Wtedy zadziałają efekty „if you paid the additional cost”.`, "Tak, zapłać", "Nie");
+    opts.optCost = await askYesNo(`Additional cost: ${esc(card.name)}`, `Pay an extra ${costTxt(prof.optCost)}? Then the “if you paid the additional cost” effects apply.`, "Yes, pay", "No");
   }
   // Weaponmaster (rule 821): pick the Equipment to attach (cost: its Equip cost minus 1 Power).
   if (prof.weaponmaster && card.type === "Unit") {
     const ws = G.weaponOptions(me);
     if (ws.length) {
-      const pick = await pickFrom(`Weaponmaster: ${esc(card.name)}`, "Wybierz ekwipunek do założenia (koszt Equip minus 1 Moc) albo pomiń.", ws);
+      const pick = await pickFrom(`Weaponmaster: ${esc(card.name)}`, "Choose equipment to attach (Equip cost minus 1 Power) or skip.", ws);
       opts.weapon = pick || false;
     }
   }
@@ -310,7 +310,7 @@ async function finishPlay(card, target, accel, inSd, loc = RB.BASE, extra = {}) 
   // Show Off (rule 832): you may reveal a matching card from your hand.
   if (prof.showOff) {
     const cs = G.showCands(me, card);
-    if (cs.length) { const pick = await pickFrom(`Show Off: ${esc(card.name)}`, "Możesz pokazać kartę z ręki. Wtedy działają efekty „if you showed off”.", cs); opts.showOff = pick || false; }
+    if (cs.length) { const pick = await pickFrom(`Show Off: ${esc(card.name)}`, "You may show a card from your hand. Then the “if you showed off” effects apply.", cs); opts.showOff = pick || false; }
   }
   // Mandatory additional cost ("As an additional cost to play me, ..."): you pick what pays it.
   const ac = RB.profile(card).addCost;
@@ -328,7 +328,7 @@ async function finishPlay(card, target, accel, inSd, loc = RB.BASE, extra = {}) 
 // Pick one card from a list (or skip). Resolves the card or null.
 function pickFrom(title, text, cards) {
   return new Promise((res) => {
-    openSheet(`<h3>${title}</h3><p class="note">${text}</p><div class="mull">${cards.map((c, i) => `<button class="mcard" data-pf="${i}">${cardFrame(c, 'tabindex="-1"')}</button>`).join("")}</div><div class="btns"><button id="pfNo">Pomiń</button></div>`);
+    openSheet(`<h3>${title}</h3><p class="note">${text}</p><div class="mull">${cards.map((c, i) => `<button class="mcard" data-pf="${i}">${cardFrame(c, 'tabindex="-1"')}</button>`).join("")}</div><div class="btns"><button id="pfNo">Skip</button></div>`);
     $("sheet").querySelectorAll("[data-pf]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); closeSheet(); res(cards[+b.dataset.pf]); }));
     $("pfNo").onclick = () => { closeSheet(); res(null); };
   });
@@ -341,20 +341,20 @@ function abilityOk(a) {
 }
 function abilityWhy(a) {
   const me = G.players[ME], ab = a.ab;
-  if (!(ui.mode === "main" && G.active === ME) && ui.mode !== "showdown") return "nie teraz";
-  if (ui.mode === "showdown" && ab.timing === "normal") return "w starciu tylko zdolności z Action/Reaction";
-  if (ui.mode === "showdown" && sdT() === "reaction" && ab.timing !== "reaction") return "w odpowiedzi tylko zdolności z Reaction";
-  if (ab.exhaust && (a.kind === "unit" ? a.unit.exhausted : a.kind === "gear" ? G.readyGear(me, a.card) <= 0 : a.kind === "xlegend" ? (me.xLegExh || new Set()).has(a.card) : me.legendExh)) return "już wyczerpane";
-  if (ab.xp > me.xp) return `potrzeba ${ab.xp} XP`;
-  if (!G.canPay(me, G.abilityCost(a))) return "za mało run";
-  if (ab.canUse && !ab.canUse(G, me, a)) return "warunek z tekstu niespełniony";
-  return "brak celu";
+  if (!(ui.mode === "main" && G.active === ME) && ui.mode !== "showdown") return "not now";
+  if (ui.mode === "showdown" && ab.timing === "normal") return "in a showdown only Action/Reaction abilities";
+  if (ui.mode === "showdown" && sdT() === "reaction" && ab.timing !== "reaction") return "as a response only Reaction abilities";
+  if (ab.exhaust && (a.kind === "unit" ? a.unit.exhausted : a.kind === "gear" ? G.readyGear(me, a.card) <= 0 : a.kind === "xlegend" ? (me.xLegExh || new Set()).has(a.card) : me.legendExh)) return "already exhausted";
+  if (ab.xp > me.xp) return `needs ${ab.xp} XP`;
+  if (!G.canPay(me, G.abilityCost(a))) return "not enough runes";
+  if (ab.canUse && !ab.canUse(G, me, a)) return "the card's condition is not met";
+  return "no target";
 }
 function abilityItems(filter) {
   const me = G.players[ME];
   return G.abilitiesOf(me).filter(filter).map((a) => {
     const ok = abilityOk(a);
-    return { label: `Użyj: ${esc(a.ab.text.replace(/\[(Action|Reaction)\]\[>\]\s*/g, ""))}`, disabled: !ok, sub: ok ? (a.ab.timing !== "normal" ? a.ab.timing : "") : abilityWhy(a), fn: () => useAbility(a.key) };
+    return { label: `Use: ${esc(a.ab.text.replace(/\[(Action|Reaction)\]\[>\]\s*/g, ""))}`, disabled: !ok, sub: ok ? (a.ab.timing !== "normal" ? a.ab.timing : "") : abilityWhy(a), fn: () => useAbility(a.key) };
   });
 }
 function useAbility(key) {
@@ -381,7 +381,7 @@ function trashSheet(pi) {
     const f = RB.profile(c).flow, ok = mine && f && flowOk(c);
     return `<div class="trashit">${cardFrame(c, 'tabindex="-1"')}${f && mine ? `<button class="${ok ? "primary" : ""}" ${ok ? `data-flow="${i}"` : "disabled"}>Flow · ${costTxt(f)}</button>` : ""}</div>`;
   }).join("");
-  openSheet(`<h3>Odrzucone · ${t.length}</h3>${mine && t.some((c) => RB.profile(c).flow) ? '<p class="note">Czary z Flow możesz zagrać stąd za koszt Flow. Potem trafiają na wygnanie.</p>' : ""}<div class="mull">${items}</div><div class="btns"><button class="primary" data-act="close">Zamknij</button></div>`);
+  openSheet(`<h3>Trash · ${t.length}</h3>${mine && t.some((c) => RB.profile(c).flow) ? '<p class="note">You can play spells with Flow from here for their Flow cost. Then they are banished.</p>' : ""}<div class="mull">${items}</div><div class="btns"><button class="primary" data-act="close">Close</button></div>`);
 }
 // ---- Hidden (rules 421, 811)
 function hiddenOk(b) {
@@ -389,9 +389,9 @@ function hiddenOk(b) {
   return (main || ui.mode === "showdown") && G.hiddenPlayable(me).includes(b);
 }
 function hiddenWhy(b) {
-  if (b.hidden.turn >= G.turn) return "dopiero od następnej tury";
-  if (!(ui.mode === "main" && G.active === ME) && ui.mode !== "showdown") return "nie teraz";
-  return "brak celu na tym polu albo kosztu dodatkowego";
+  if (b.hidden.turn >= G.turn) return "only from next turn";
+  if (!(ui.mode === "main" && G.active === ME) && ui.mode !== "showdown") return "not now";
+  return "no target at this battlefield, or the additional cost can't be paid";
 }
 function deployHtml(bf) {
   return (bf.gear || []).map((dg, i) => `<button class="dgear ${dg.owner === ME ? "mine" : ""}" data-dgear="${bf.idx}:${i}" title="${esc(dg.card.name)}">⚑ ${esc(shortName(dg.card))}</button>`).join("");
@@ -399,16 +399,16 @@ function deployHtml(bf) {
 function hiddenHtml(bf) {
   if (!bf.hidden) return "";
   const mine = bf.hidden.owner === ME;
-  return `<button class="hidcard ${mine && hiddenOk(bf) ? "ok" : ""}" data-hidden="${bf.idx}" title="${mine ? esc(bf.hidden.card.name) : "Zakryta karta bota"}">🂠 ${mine ? esc(shortName(bf.hidden.card)) : "zakryta"}</button>`;
+  return `<button class="hidcard ${mine && hiddenOk(bf) ? "ok" : ""}" data-hidden="${bf.idx}" title="${mine ? esc(bf.hidden.card.name) : "Bot's face-down card"}">🂠 ${mine ? esc(shortName(bf.hidden.card)) : "face-down"}</button>`;
 }
 function hiddenSheet(idx) {
   const b = G.battlefields[idx];
   if (!b || !b.hidden) return;
-  if (b.hidden.owner !== ME) { openSheet(`<h3>Zakryta karta</h3><p class="note">Bot ukrył tu kartę (Hidden). Może ją zagrać za 0 jako Reaction, z celami na tym polu. Zniknie, jeśli bot straci kontrolę nad ${esc(b.card.name)}.</p><div class="btns"><button class="primary" data-act="close">Zamknij</button></div>`); return; }
+  if (b.hidden.owner !== ME) { openSheet(`<h3>Face-down card</h3><p class="note">The bot hid a card here (Hidden). It can play it for 0 as a Reaction, targeting things at this battlefield. It is discarded if the bot loses control of ${esc(b.card.name)}.</p><div class="btns"><button class="primary" data-act="close">Close</button></div>`); return; }
   const ok = hiddenOk(b);
   openSheet(`<div class="bigcard">${cardFrame(b.hidden.card, 'tabindex="-1"', "big")}</div>
-    <div class="note">Ukryta na ${esc(b.card.name)}. Zagranie z ukrycia kosztuje 0 i działa jak Reaction; cele muszą być na tym polu.${ok ? "" : " Teraz: " + hiddenWhy(b) + "."}</div>
-    <div class="btns">${ok ? `<button class="primary" data-playhidden="${idx}">Zagraj z ukrycia (za 0)</button>` : ""}<button data-act="close">Zamknij</button></div>`);
+    <div class="note">Hidden at ${esc(b.card.name)}. Playing it from Hidden costs 0 and works like a Reaction; targets must be at this battlefield.${ok ? "" : " Now: " + hiddenWhy(b) + "."}</div>
+    <div class="btns">${ok ? `<button class="primary" data-playhidden="${idx}">Play from Hidden (for 0)</button>` : ""}<button data-act="close">Close</button></div>`);
 }
 function playFromHidden(idx) {
   const b = G.battlefields[idx];
@@ -416,17 +416,17 @@ function playFromHidden(idx) {
   beginPlay(b.hidden.card, false, RB.BASE, { fromHidden: idx }); // you pick targets at that battlefield (rule 811.1.d)
 }
 function addCostText(ac) {
-  const what = ac.what === "gear" ? "przyjazny ekwipunek" : ac.tags ? "swojego ptaka, kota, psa lub poro" : ac.mighty ? "przyjazną jednostkę z Mighty (5+ Siły)" : "przyjazną jednostkę";
-  return { kill: "zabij ", return: "cofnij na rękę ", exhaust: "wyczerp " }[ac.act] + what;
+  const what = ac.what === "gear" ? "a friendly gear" : ac.tags ? "your Bird, Cat, Dog or Poro" : ac.mighty ? "a friendly Mighty unit (5+ Might)" : "a friendly unit";
+  return { kill: "kill ", return: "return to hand ", exhaust: "exhaust " }[ac.act] + what;
 }
 function pickAddCost(card, ac, cands) {
   return new Promise((res) => {
     let sel = -1;
     const cardOf = (x) => x.card || x;
-    const draw = () => openSheet(`<h3>Dodatkowy koszt</h3>
-      <p class="note">Aby zagrać ${esc(card.name)}, musisz: ${esc(addCostText(ac))}. Wybierz.</p>
+    const draw = () => openSheet(`<h3>Additional cost</h3>
+      <p class="note">To play ${esc(card.name)}, you must: ${esc(addCostText(ac))}. Choose.</p>
       <div class="mull">${cands.map((x, i) => cardFrame(cardOf(x), `data-ac="${i}"`, sel === i ? "picked" : "")).join("")}</div>
-      <div class="btns"><button data-ac-cancel="1">Anuluj</button><button class="primary" data-ac-ok="1" ${sel >= 0 ? "" : "disabled"}>Zapłać i zagraj</button></div>`);
+      <div class="btns"><button data-ac-cancel="1">Cancel</button><button class="primary" data-ac-ok="1" ${sel >= 0 ? "" : "disabled"}>Pay and play</button></div>`);
     const h = (e) => {
       const b = e.target.closest("[data-ac], [data-ac-ok], [data-ac-cancel]");
       if (!b) return;
@@ -442,10 +442,10 @@ function pickAddCost(card, ac, cands) {
 function pickDiscard(card, n, cards) {
   return new Promise((res) => {
     const sel = new Set();
-    const draw = () => openSheet(`<h3>Odrzuć ${n === 1 ? "kartę" : n + " karty"}</h3>
-      <p class="note">${esc(card.name)} każe odrzucić ${n} z ręki. Wybierz ${n === 1 ? "którą" : "które"}.</p>
+    const draw = () => openSheet(`<h3>Discard ${n === 1 ? "a card" : n + " cards"}</h3>
+      <p class="note">${esc(card.name)} makes you discard ${n} from your hand. Choose ${n === 1 ? "which one" : "which"}.</p>
       <div class="mull">${cards.map((c, i) => cardFrame(c, `data-disc="${i}"`, sel.has(i) ? "picked" : "")).join("")}</div>
-      <div class="btns"><button data-disc-cancel="1">Anuluj</button><button class="primary" data-disc-ok="1" ${sel.size === n ? "" : "disabled"}>Odrzuć (${sel.size}/${n})</button></div>`);
+      <div class="btns"><button data-disc-cancel="1">Cancel</button><button class="primary" data-disc-ok="1" ${sel.size === n ? "" : "disabled"}>Discard (${sel.size}/${n})</button></div>`);
     const h = (e) => {
       const b = e.target.closest("[data-disc], [data-disc-ok], [data-disc-cancel]");
       if (!b) return;
@@ -474,10 +474,10 @@ function unitHtml(u, myMain, tgt) {
   const boosted = u.buffed || u.temp > 0 || u.gear > 0;
   const canEmp = myMain && u.owner === ME && G.canEmpower(G.players[ME], u);
   const tags = [u.tank ? `<i title="Tank" style="color:#9ad3ff">${ICON.tank}</i>` : "",
-    u.empowered ? '<i class="emp on" title="Empowered">⚡</i>' : canEmp ? '<i class="emp can" title="Możesz użyć Empower: prawy przycisk lub przytrzymaj">⚡</i>' : "", u.stunned ? '<i title="Ogłuszona" style="color:#ffd257">✶</i>' : "",
-    u.damage ? `<i title="Obrażenia" style="background:#7a120a;color:#fff">−${u.damage}</i>` : ""].join("");
+    u.empowered ? '<i class="emp on" title="Empowered">⚡</i>' : canEmp ? '<i class="emp can" title="You can Empower: right-click or long-press">⚡</i>' : "", u.stunned ? '<i title="Stunned" style="color:#ffd257">✶</i>' : "",
+    u.damage ? `<i title="Damage" style="background:#7a120a;color:#fff">−${u.damage}</i>` : ""].join("");
   return `<button class="unit o${u.owner} ${u.exhausted ? "ex" : ""} ${sel ? "sel" : movable ? "can" : ""} ${tgt.has(u) ? "tgt" : ""} ${anim}" style="${style}" data-unit="${u.uid}"
-    aria-label="${esc(u.card.name)}, Might ${u.might}${u.exhausted ? ", wyczerpana" : ""}">
+    aria-label="${esc(u.card.name)}, Might ${u.might}${u.exhausted ? ", exhausted" : ""}">
     <span class="body"><span class="art" style="${artBg(u.card)}">${glyph(u.card)}<span class="ini">${ini(u.card)}</span>${scan(u.card, "crop")}</span>
       <span class="un">${esc(shortName(u.card))}</span>${hit}</span>
     ${u.exhausted ? '<span class="zz">zZ</span>' : ""}<span class="tags">${tags}</span>${float}
@@ -491,7 +491,7 @@ function ghostHtml(g) {
 // Runes as small cards: tapped (rotated) when exhausted, like on a real table.
 const runeImg = (dom) => { const c = pool[`${dom} Rune`]; return c && c.img ? c : null; };
 function runesHtml(p) {
-  if (!p.runes.length) return '<span class="emptyz">brak run</span>';
+  if (!p.runes.length) return '<span class="emptyz">no runes</span>';
   return p.runes.map((r) => {
     const dom = r.card.domains[0];
     return `<span class="rc ${r.exhausted ? "ex" : ""}" style="--g:${dcol(dom)}" title="${esc(DOMPL[dom] || dom)}${r.exhausted ? " (wyczerpana)" : " (gotowa)"}">
@@ -500,7 +500,7 @@ function runesHtml(p) {
 }
 // Battlefield cards are printed sideways: show them landscape, with the scan rotated 90 degrees.
 function bfCardHtml(c, attrs = "", extra = "") {
-  return `<div class="bfcard" style="${artBg(c)}" ${attrs} role="button" tabindex="0" aria-label="Pole bitwy ${esc(c.name)}">
+  return `<div class="bfcard" style="${artBg(c)}" ${attrs} role="button" tabindex="0" aria-label="Battlefield ${esc(c.name)}">
     <span class="bft"><span class="bfn">${esc(c.name)}</span><span class="bftx">${prettyText(c).html}</span></span>${scan(c, "bfimg")}${extra}</div>`;
 }
 function hudHtml(p, isMe) {
@@ -510,15 +510,15 @@ function hudHtml(p, isMe) {
     `<i class="${i < p.points ? "on" : ""} ${fresh && i >= from && i < p.points ? "new" : ""}" ${fresh && i >= from && i < p.points ? `style="${delay(fx.ptsT[pi])}"` : ""}></i>`).join("");
   const leg = p.deck.legend;
   const extra = isMe
-    ? `<span>Ręka <b>${p.hand.length}</b></span><span>Talia <b>${p.library.length}</b></span><button class="hudbtn${isMe && G.flowPlayable(p, ui.mode === "showdown" ? sdT() : "main").length && (ui.mode === "showdown" || (ui.mode === "main" && G.active === ME)) ? " ok" : ""}" data-trash="${p.idx}" title="Pokaż cmentarz">Odrzucone <b>${p.trash.length}</b></button>${p.xp ? `<span>XP <b>${p.xp}</b></span>` : ""}<span>Tura <b>${G.turn}</b></span>`
-    : `<span class="cardback" title="Karty w ręce bota">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span><b>${p.hand.length}</b>
-       <span>Talia <b>${p.library.length}</b></span>${p.championZone ? `<button class="chip" data-champview="1">Bohater: ${esc(shortName(p.championZone))}</button>` : ""}`;
+    ? `<span>Hand <b>${p.hand.length}</b></span><span>Deck <b>${p.library.length}</b></span><button class="hudbtn${isMe && G.flowPlayable(p, ui.mode === "showdown" ? sdT() : "main").length && (ui.mode === "showdown" || (ui.mode === "main" && G.active === ME)) ? " ok" : ""}" data-trash="${p.idx}" title="Show trash">Trash <b>${p.trash.length}</b></button>${p.xp ? `<span>XP <b>${p.xp}</b></span>` : ""}<span>Turn <b>${G.turn}</b></span>`
+    : `<span class="cardback" title="Cards in the bot's hand">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span><b>${p.hand.length}</b>
+       <span>Deck <b>${p.library.length}</b></span>${p.championZone ? `<button class="chip" data-champview="1">Champion: ${esc(shortName(p.championZone))}</button>` : ""}`;
   return `<div class="hud ${isMe ? "me" : "bot"} ${G.active === pi && G.phase !== "over" ? "active" : ""}">
-    <span class="avwrap ${p.legendExh ? "lex" : ""} ${isMe && legAbOk(p) ? "lok" : ""}"><button class="avatar" style="${artBg(leg)}; border:none; padding:0" data-legend="${pi}" aria-label="Legenda ${esc(leg.name)}${p.legendExh ? ", wyczerpana" : ""}${G.legEmp(p, leg) ? ", wzmocniona" : ""}">${glyph(leg)}<span>${ini(leg)}</span>${scan(leg, "crop")}</button>${G.legEmp(p, leg) ? '<i class="lemp" title="Legenda wzmocniona (Empowered)">⚡</i>' : ""}${p.legendExh ? '<i class="lzz" title="Legenda wyczerpana">zZ</i>' : ""}</span>
-    <div style="min-width:0"><div class="nm">${isMe ? "Ty" : "Bot"}<small>${esc(shortName(leg))}</small></div><div class="track" aria-label="${p.points} z ${RB.VICTORY_SCORE} punktów">${track}</div></div>
+    <span class="avwrap ${p.legendExh ? "lex" : ""} ${isMe && legAbOk(p) ? "lok" : ""}"><button class="avatar" style="${artBg(leg)}; border:none; padding:0" data-legend="${pi}" aria-label="Legend ${esc(leg.name)}${p.legendExh ? ", exhausted" : ""}${G.legEmp(p, leg) ? ", empowered" : ""}">${glyph(leg)}<span>${ini(leg)}</span>${scan(leg, "crop")}</button>${G.legEmp(p, leg) ? '<i class="lemp" title="Legend Empowered">⚡</i>' : ""}${p.legendExh ? '<i class="lzz" title="Legend exhausted">zZ</i>' : ""}</span>
+    <div style="min-width:0"><div class="nm">${isMe ? "You" : "Bot"}<small>${esc(shortName(leg))}</small></div><div class="track" aria-label="${p.points} of ${RB.VICTORY_SCORE} points">${track}</div></div>
     <div class="bigpts">${p.points}<small>/ ${RB.VICTORY_SCORE} PKT</small></div>
     <div class="hudrow">${extra}</div>
-    <div class="runerow"><span class="energy" title="Gotowe runy"><b>${ready}</b>/${p.runes.length}<small>run</small></span><span class="runes">${runesHtml(p)}</span>${p.pool.length ? `<span class="pool" title="Pula run (Add): przepada na koniec tury">+${p.pool.filter((t) => t.e).length}E ${p.pool.filter((t) => !t.e).length ? "+" + p.pool.filter((t) => !t.e).length + "M" : ""}</span>` : ""}</div></div>`;
+    <div class="runerow"><span class="energy" title="Ready runes"><b>${ready}</b>/${p.runes.length}<small>runes</small></span><span class="runes">${runesHtml(p)}</span>${p.pool.length ? `<span class="pool" title="Rune pool (Add): emptied at end of turn">+${p.pool.filter((t) => t.e).length}E ${p.pool.filter((t) => !t.e).length ? "+" + p.pool.filter((t) => !t.e).length + "M" : ""}</span>` : ""}</div></div>`;
 }
 
 const legAbOk = (p) => G.abilitiesOf(p).some((a) => a.kind === "legend" && abilityOk(a));
@@ -530,8 +530,8 @@ function gearTiles(p) {
     const ex = k < (p.gearExh.get(c) || 0), prof = RB.profile(c), myMain = isMe && ui.mode === "main" && G.active === ME && !ui.busy;
     const can = myMain && G.canEquip(p, c), [e, pw] = prof.equipCost || [0, 0];
     const abl = isMe && G.abilitiesOf(p).some((a) => a.kind === "gear" && a.card === c && abilityOk(a));
-    const badge = prof.equip ? (can ? `Załóż ${e}${pw ? "+" + pw : ""}` : `+${prof.equip}`) : "⚙";
-    return `<button class="unit gtile o${p.idx} ${ex ? "ex" : ""} ${can || abl ? "gok" : ""}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}${can ? " · kliknij, by założyć" : ""}" aria-label="Ekwipunek ${esc(c.name)}${ex ? ", wyczerpany" : ""}">
+    const badge = prof.equip ? (can ? `Equip ${e}${pw ? "+" + pw : ""}` : `+${prof.equip}`) : "⚙";
+    return `<button class="unit gtile o${p.idx} ${ex ? "ex" : ""} ${can || abl ? "gok" : ""}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}${can ? " · click to attach" : ""}" aria-label="Gear ${esc(c.name)}${ex ? ", exhausted" : ""}">
       <span class="body"><span class="art" style="${artBg(c)}">${glyph(c)}<span class="ini">${ini(c)}</span>${scan(c, "crop")}</span><span class="un">${esc(shortName(c))}</span></span>
       ${ex ? '<span class="zz">zZ</span>' : ""}<span class="gk ${prof.equip ? "eq" : ""}">${badge}</span></button>`;
   }).join("");
@@ -541,7 +541,7 @@ function gearChips(p, isMe) {
     const prof = RB.profile(c), myMain = isMe && ui.mode === "main" && G.active === ME && !ui.busy;
     const can = myMain && G.canEquip(p, c), [e, pw] = prof.equipCost || [0, 0];
     const abl = isMe && G.abilitiesOf(p).some((a) => a.kind === "gear" && a.card === c && abilityOk(a));
-    return `<button class="chip ${can || abl ? "ok" : ""}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}">⚔ ${esc(shortName(c))}${prof.equip ? ` · ${can ? "Załóż" : "Equip"} ${e}${pw ? "+" + pw + " mocy" : ""}` : ""}</button>`;
+    return `<button class="chip ${can || abl ? "ok" : ""}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}">⚔ ${esc(shortName(c))}${prof.equip ? ` · ${can ? "Attach" : "Equip"} ${e}${pw ? "+" + pw + " power" : ""}` : ""}</button>`;
   }).join("");
 }
 
@@ -555,23 +555,23 @@ function render() {
   const ghostsAt = (loc, owner) => fx.ghosts.filter((g) => g.loc === loc && g.owner === owner).map(ghostHtml).join("");
   const selUnits = [...ui.sel].map(unitById).filter(Boolean);
   const sendBtn = (dest, cls = "") => myMain && selUnits.length && selUnits.every((u) => canMoveTo(u, dest))
-    ? `<button class="send ${cls}" data-send="${dest}">${dest === RB.BASE ? "Cofnij do bazy" : "Wyślij tutaj"} (${selUnits.length})</button>` : "";
+    ? `<button class="send ${cls}" data-send="${dest}">${dest === RB.BASE ? "Back to base" : "Send here"} (${selUnits.length})</button>` : "";
   const bfHtml = (bf) => {
     const here = G.unitsAt(bf.idx);
-    const ctl = bf.controller === null ? "niczyje" : bf.controller === ME ? "twoje" : "bota";
+    const ctl = bf.controller === null ? "none" : bf.controller === ME ? "yours" : "bot";
     const clash = fx.clash && fx.clash.loc === bf.idx && live(fx.clash.t0, 1400) && !reduced ? `<div class="clash" style="${delay(fx.clash.t0)}"><b>⚔ ${fx.clash.txt}</b></div>` : "";
     return `<div class="bf ${bf.controller === null ? "" : "c" + bf.controller} ${G.showdownLoc === bf.idx ? "sd" : ""}">
-      ${G.showdownLoc === bf.idx ? '<span class="sdtag">STARCIE</span>' : ""}
+      ${G.showdownLoc === bf.idx ? '<span class="sdtag">SHOWDOWN</span>' : ""}
       <div class="half top" data-drop="${bf.idx}">${here.filter((u) => u.owner === BOTI).map(U).join("")}${ghostsAt(bf.idx, BOTI)}</div>
-      <div class="bfstrip" data-bfcard="${bf.idx}" role="button" tabindex="0" aria-label="Pole bitwy ${esc(bf.card.name)}">${bfCardHtml(bf.card, 'tabindex="-1"')}
-        <span class="bfinfo"><b>${esc(bf.card.name)}</b><span class="ctl2 k-${ctl}">${ctl === "niczyje" ? "Niczyje" : ctl === "twoje" ? "Twoje" : "Bota"}</span><small>${prettyText(bf.card).html}</small></span></div>
+      <div class="bfstrip" data-bfcard="${bf.idx}" role="button" tabindex="0" aria-label="Battlefield ${esc(bf.card.name)}">${bfCardHtml(bf.card, 'tabindex="-1"')}
+        <span class="bfinfo"><b>${esc(bf.card.name)}</b><span class="ctl2 k-${ctl === "none" ? "niczyje" : ctl === "yours" ? "twoje" : "bota"}">${ctl === "none" ? "Uncontrolled" : ctl === "yours" ? "Yours" : "Bot's"}</span><small>${prettyText(bf.card).html}</small></span></div>
       <div class="half" data-drop="${bf.idx}">${here.filter((u) => u.owner === ME).map(U).join("")}${ghostsAt(bf.idx, ME)}</div>
       ${hiddenHtml(bf)}${deployHtml(bf)}${sendBtn(bf.idx)}${clash}</div>`;
   };
   const okSet = new Set(myMain ? G.playable(me) : ui.mode === "showdown" ? G.playable(me, sdT()) : []);
   const champ = me.championZone ? cardFrame(me.championZone, 'data-champ="1"', okSet.has(me.championZone) ? "ok" : "") : "";
   const hand = me.hand.map((c, i) => cardFrame(c, `data-hand="${i}"`, okSet.has(c) ? "ok" : "")).join("");
-  const empty = '<span class="emptyz">pusto</span>';
+  const empty = '<span class="emptyz">empty</span>';
   const board = $("board");
   const keep = { open: board.querySelector("details")?.open, scroll: board.querySelector(".hand")?.scrollLeft || 0 };
 
@@ -579,7 +579,7 @@ function render() {
   if (SET.layout === "mat") {
     // Official playmat: score track, battlefield, legend, chosen champion / base, main deck / rune deck, runes, trash.
     const slot = (cls, label, inner, attrs = "") => `<div class="slot ${cls}" ${attrs}><span class="sl">${label}</span>${inner}</div>`;
-    const back = (n, kind) => `<div class="pile ${kind}" aria-label="${n} kart">${n ? `<i></i><i></i><i></i>` : ""}<b>${n}</b></div>`;
+    const back = (n, kind) => `<div class="pile ${kind}" aria-label="${n} cards">${n ? `<i></i><i></i><i></i>` : ""}<b>${n}</b></div>`;
     const matHtml = (p, mine) => {
       const pi = p.idx, bf = G.battlefields[pi], here = G.unitsAt(bf.idx);
       const ctl = bf.controller === null ? "" : bf.controller === ME ? "c0" : "c1";
@@ -587,36 +587,36 @@ function render() {
       const pts = Array.from({ length: RB.VICTORY_SCORE }, (_, i) => `<i class="${i < p.points ? "on" : ""} ${i + 1 === p.points ? "cur" : ""}">${i + 1}</i>`).join("");
       const top = p.trash[p.trash.length - 1];
       return `<div class="mat ${mine ? "me" : "bot"} ${G.active === pi && G.phase !== "over" ? "active" : ""}">
-        <div class="m-score" aria-label="${p.points} z ${RB.VICTORY_SCORE} punktów">${pts}</div>
+        <div class="m-score" aria-label="${p.points} of ${RB.VICTORY_SCORE} points">${pts}</div>
         <div class="slot m-bf bf ${ctl} ${G.showdownLoc === bf.idx ? "sd" : ""}">
-          <span class="sl">Pole bitwy · ${mine ? "twoje" : "bota"}</span>
-          ${bfCardHtml(bf.card, `data-bfcard="${bf.idx}"`, `<span class="ctl">${bf.controller === null ? "Niczyje" : bf.controller === ME ? "Twoje" : "Bota"}</span>`)}
+          <span class="sl">Battlefield · ${mine ? "yours" : "bot's"}</span>
+          ${bfCardHtml(bf.card, `data-bfcard="${bf.idx}"`, `<span class="ctl">${bf.controller === null ? "Uncontrolled" : bf.controller === ME ? "Yours" : "Bot's"}</span>`)}
           <div class="bfu"><div class="half top" data-drop="${bf.idx}">${here.filter((u) => u.owner === BOTI).map(U).join("")}${ghostsAt(bf.idx, BOTI)}</div>
             <div class="half" data-drop="${bf.idx}">${here.filter((u) => u.owner === ME).map(U).join("")}${ghostsAt(bf.idx, ME)}</div></div>
-          ${sendBtn(bf.idx)}${G.showdownLoc === bf.idx ? '<span class="sdtag">STARCIE</span>' : ""}${clash}</div>
-        ${slot("m-leg", "Legenda", `<button class="mcard" data-legend="${pi}">${cardFrame(p.deck.legend, 'tabindex="-1"')}</button>`)}
-        ${slot("m-champ", "Wybrany bohater", p.championZone ? (mine ? cardFrame(p.championZone, 'data-champ="1"', okSet.has(p.championZone) ? "ok" : "") : `<button class="mcard" data-champview="1">${cardFrame(p.championZone, 'tabindex="-1"')}</button>`) : "")}
-        ${slot("m-base zone", "Baza", `${mine ? sendBtn(RB.BASE, "base") : ""}<div class="units">${G.unitsOf(pi, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, pi)}</div>`, mine ? `data-drop="${RB.BASE}"` : "")}
-        ${slot("m-deck", "Talia", back(p.library.length, "main"))}
-        ${slot("m-rdeck", "Talia run", back(p.runeDeck.length, "rune"))}
-        ${slot("m-runes", `Runy · gotowe ${p.runes.filter((r) => !r.exhausted).length}/${p.runes.length}`, `<span class="runes">${runesHtml(p)}</span>`)}
-        ${slot("m-trash", `Odrzucone · ${p.trash.length}`, top ? `<button class="mcard" data-trash="${pi}">${cardFrame(top, 'tabindex="-1"')}</button>` : "")}
-        ${mine ? "" : `<div class="m-hand"><span class="cardback">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span> ${p.hand.length} w ręce</div>`}
+          ${sendBtn(bf.idx)}${G.showdownLoc === bf.idx ? '<span class="sdtag">SHOWDOWN</span>' : ""}${clash}</div>
+        ${slot("m-leg", "Legend", `<button class="mcard" data-legend="${pi}">${cardFrame(p.deck.legend, 'tabindex="-1"')}</button>`)}
+        ${slot("m-champ", "Chosen champion", p.championZone ? (mine ? cardFrame(p.championZone, 'data-champ="1"', okSet.has(p.championZone) ? "ok" : "") : `<button class="mcard" data-champview="1">${cardFrame(p.championZone, 'tabindex="-1"')}</button>`) : "")}
+        ${slot("m-base zone", "Base", `${mine ? sendBtn(RB.BASE, "base") : ""}<div class="units">${G.unitsOf(pi, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, pi)}</div>`, mine ? `data-drop="${RB.BASE}"` : "")}
+        ${slot("m-deck", "Deck", back(p.library.length, "main"))}
+        ${slot("m-rdeck", "Rune deck", back(p.runeDeck.length, "rune"))}
+        ${slot("m-runes", `Runes · ready ${p.runes.filter((r) => !r.exhausted).length}/${p.runes.length}`, `<span class="runes">${runesHtml(p)}</span>`)}
+        ${slot("m-trash", `Trash · ${p.trash.length}`, top ? `<button class="mcard" data-trash="${pi}">${cardFrame(top, 'tabindex="-1"')}</button>` : "")}
+        ${mine ? "" : `<div class="m-hand"><span class="cardback">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span> ${p.hand.length} in hand</div>`}
       </div>`;
     };
     board.innerHTML = `<div class="arena mat-arena">${matHtml(bot, false)}${matHtml(me, true)}
-      <div class="a-hand handwrap"><span class="handlbl">Twoja ręka · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · przeciągnij kartę na matę" : ""}</span><div class="hand" aria-label="Twoja ręka">${hand || '<span class="emptyz">Pusta ręka</span>'}</div></div>
+      <div class="a-hand handwrap"><span class="handlbl">Your hand · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · drag a card onto the mat" : ""}</span><div class="hand" aria-label="Your hand">${hand || '<span class="emptyz">Empty hand</span>'}</div></div>
       <details class="a-log" ${keep.open ? "open" : ""}><summary>Dziennik partii</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}">${esc(l.msg)}</div>`).join("")}</div></details></div>`;
     const h2 = board.querySelector(".hand"); if (h2) h2.scrollLeft = keep.scroll;
   } else
   {
   board.innerHTML = `<div class="arena">
     <div class="a-bothud">${hudHtml(bot, false)}</div>
-    <div class="a-botbase zone"><span class="zl">Baza bota</span>${G.unitsOf(BOTI, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, BOTI) + gearTiles(bot) || empty}</div>
+    <div class="a-botbase zone"><span class="zl">Bot's base</span>${G.unitsOf(BOTI, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, BOTI) + gearTiles(bot) || empty}</div>
     <div class="a-bfs bfs">${G.battlefields.map(bfHtml).join("")}</div>
-    <div class="a-mybase zone" data-drop="${RB.BASE}"><span class="zl">Twoja baza</span>${sendBtn(RB.BASE, "base")}${G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME) + gearTiles(me) || empty}</div>
+    <div class="a-mybase zone" data-drop="${RB.BASE}"><span class="zl">Your base</span>${sendBtn(RB.BASE, "base")}${G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME) + gearTiles(me) || empty}</div>
     <div class="a-myhud">${hudHtml(me, true)}</div>
-    <div class="a-hand handwrap"><span class="handlbl">Twoja ręka · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · przeciągnij kartę na stół" : ""}</span><div class="hand" aria-label="Twoja ręka" style="--n:${me.hand.length + (me.championZone ? 1 : 0)}">${champ}${hand || '<span class="emptyz">Pusta ręka</span>'}</div></div>
+    <div class="a-hand handwrap"><span class="handlbl">Your hand · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · drag a card onto the table" : ""}</span><div class="hand" aria-label="Your hand" style="--n:${me.hand.length + (me.championZone ? 1 : 0)}">${champ}${hand || '<span class="emptyz">Empty hand</span>'}</div></div>
     <details class="a-log" ${keep.open || SET.layout === "panorama" ? "open" : ""}><summary>Dziennik partii</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}" style="${l.kind === "turn" || l.p < 0 ? "" : `border-left:3px solid var(--p${l.p + 1});padding-left:8px`}">${esc(l.msg)}</div>`).join("")}</div></details>
   </div>`;
   const h = board.querySelector(".hand"); if (h) h.scrollLeft = keep.scroll;
@@ -649,7 +649,7 @@ function fxRender() { if (!G) return; if (pressing) { fx.timer = setTimeout(fxRe
 function renderOverlays() {
   let html = "";
   if (fx.banner && live(fx.banner.t0, 1500) && !reduced && G.phase !== "over")
-    html += `<div class="banner ${fx.banner.me ? "" : "bot"}" style="${delay(fx.banner.t0)}"><div>${fx.banner.me ? "Twoja tura" : "Tura bota"}</div></div>`;
+    html += `<div class="banner ${fx.banner.me ? "" : "bot"}" style="${delay(fx.banner.t0)}"><div>${fx.banner.me ? "Your turn" : "Bot's turn"}</div></div>`;
   if (fx.spot && live(fx.spot.t0, 1900))
     html += `<div class="spot" style="${reduced ? "" : delay(fx.spot.t0)}"><span class="who">Bot zagrywa</span>${cardFrame(fx.spot.card, 'tabindex="-1"')}</div>`;
   $("fxlayer").innerHTML = html;
@@ -657,26 +657,26 @@ function renderOverlays() {
 
 function renderBar(myMain, okSet) {
   let prompt = "", btns = "";
-  if (G.phase === "over") { prompt = "Koniec partii."; btns = `<button data-act="newgame">Zmień talie</button><button class="endturn" data-act="rematch">Rewanż</button>`; }
+  if (G.phase === "over") { prompt = "Game over."; btns = `<button data-act="newgame">Change decks</button><button class="endturn" data-act="rematch">Rematch</button>`; }
   else switch (ui.mode) {
-    case "mulligan": prompt = "Wybierz do 2 kart do wymiany."; break;
+    case "mulligan": prompt = "Choose up to 2 cards to replace."; break;
     case "main": {
-      if (ui.busy) { prompt = "Rozgrywanie…"; break; }
+      if (ui.busy) { prompt = "Resolving…"; break; }
       const moves = G.unitsOf(ME).some((u) => !u.exhausted);
-      prompt = ui.sel.size ? `Zaznaczone: ${ui.sel.size}. Dotknij „Wyślij tutaj” przy polu bitwy.` : okSet.size || moves ? "Twoja tura: zagraj kartę (zielona ramka) albo wyślij jednostki." : "Nie masz już ruchów.";
-      btns = (ui.sel.size ? `<button data-act="clearsel">Odznacz</button>` : "") + `<button class="endturn ${okSet.size || moves ? "" : "done"}" data-act="endturn">Koniec tury</button>`;
+      prompt = ui.sel.size ? `Selected: ${ui.sel.size}. Tap “Send here” at a battlefield.` : okSet.size || moves ? "Your turn: play a card (green frame) or send units." : "You have no moves left.";
+      btns = (ui.sel.size ? `<button data-act="clearsel">Deselect</button>` : "") + `<button class="endturn ${okSet.size || moves ? "" : "done"}" data-act="endturn">End turn</button>`;
       break;
     }
     case "target":
-      prompt = ui.pending.equip ? `Na którą jednostkę założyć ${ui.pending.card.name}?` : `Wskaż cel: ${ui.pending.card.name}`;
-      btns = `<button data-act="notarget">Wybierz za mnie</button><button data-act="canceltarget">Anuluj</button>`;
+      prompt = ui.pending.equip ? `Which unit gets ${ui.pending.card.name}?` : `Choose a target: ${ui.pending.card.name}`;
+      btns = `<button data-act="notarget">Choose for me</button><button data-act="canceltarget">Cancel</button>`;
       break;
     case "showdown":
-      prompt = ui.sdItem ? `Bot ${ui.sdItem.kind === "spell" ? "rzuca" : "używa"} ${ui.sdItem.card.name}${ui.sdItem.target ? " na " + ui.sdItem.target.card.name : ""}. Odpowiedz Reakcją albo pasuj.`
-        : `Starcie na ${locName(ui.sdLoc)}! Zagraj Akcję lub Reakcję albo pasuj.`;
-      btns = `<button class="pass" data-act="pass">Pasuj</button>`;
+      prompt = ui.sdItem ? `Bot ${ui.sdItem.kind === "spell" ? "casts" : "uses"} ${ui.sdItem.card.name}${ui.sdItem.target ? " on " + ui.sdItem.target.card.name : ""}. Respond with a Reaction or pass.`
+        : `Showdown at ${locName(ui.sdLoc)}! Play an Action or Reaction, or pass.`;
+      btns = `<button class="pass" data-act="pass">Pass</button>`;
       break;
-    default: prompt = G.active === BOTI ? "Bot myśli…" : "Rozgrywanie…";
+    default: prompt = G.active === BOTI ? "Bot is thinking…" : "Resolving…";
   }
   $("prompt").textContent = prompt;
   $("btns").innerHTML = btns;
@@ -701,62 +701,62 @@ function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}
     if (ok) {
       // Units go to your base or to a battlefield you control.
       const locs = playLocs(card, sd);
-      const where = (l) => locs.length < 2 && l === RB.BASE ? "" : l === RB.BASE ? " do bazy" : ` na ${esc(G.battlefields[l].card.name)}`;
+      const where = (l) => locs.length < 2 && l === RB.BASE ? "" : l === RB.BASE ? " to base" : ` to ${esc(G.battlefields[l].card.name)}`;
       for (const l of locs) {
-        actions += `<button class="${l === RB.BASE ? "primary" : ""}" data-play="0" data-loc="${l}">Zagraj${where(l)}</button>`;
-        if (!sd && card.type === "Unit" && prof.accelerate && G.canPay(me, card, true)) actions += `<button data-play="1" data-loc="${l}">Zagraj${where(l)} z przyspieszeniem</button>`;
+        actions += `<button class="${l === RB.BASE ? "primary" : ""}" data-play="0" data-loc="${l}">Play${where(l)}</button>`;
+        if (!sd && card.type === "Unit" && prof.accelerate && G.canPay(me, card, true)) actions += `<button data-play="1" data-loc="${l}">Play${where(l)} accelerated</button>`;
       }
-    } else if (sd) info = "W starciu możesz zagrać tylko czary z Action lub Reaction, na które masz runy.";
-    else if (!myMain) info = "Karty zagrywasz w swojej fazie głównej.";
-    else if (G.canPay(me, card) && !G.addCostOk(me, card)) info = `Nie możesz zapłacić dodatkowego kosztu: ${esc(addCostText(prof.addCost))}.`;
-    else info = `Za mało run: potrzeba ${card.energy} Energii${card.power ? ` i ${card.power} Mocy (${card.domains.map((d) => DOMPL[d]).join("/")})` : ""}.`;
+    } else if (sd) info = "In a showdown you can only play Action or Reaction cards you have runes for.";
+    else if (!myMain) info = "You play cards in your main phase.";
+    else if (G.canPay(me, card) && !G.addCostOk(me, card)) info = `You can't pay the additional cost: ${esc(addCostText(prof.addCost))}.`;
+    else info = `Not enough runes: needs ${card.energy} Energy${card.power ? ` and ${card.power} Power (${card.domains.map((d) => DOMPL[d]).join("/")})` : ""}.`;
   }
   if (fromHand && G && G.canHide(G.players[ME], card) && ui.mode === "main" && !ui.busy)
-    for (const b of G.hideSpots(G.players[ME])) actions += `<button data-hide="${b.idx}">Ukryj na ${esc(b.card.name)} · 1 Moc</button>`;
+    for (const b of G.hideSpots(G.players[ME])) actions += `<button data-hide="${b.idx}">Hide at ${esc(b.card.name)} · 1 Power</button>`;
   if (unit) {
-    info = `${unit.owner === ME ? "Twoja" : "Bota"} jednostka w: ${esc(locName(unit.loc))} · Might teraz ${unit.might}${unit.damage ? ` · obrażenia ${unit.damage}` : ""}${unit.exhausted ? " · wyczerpana" : " · gotowa"}${unit.buffed ? " · wzmocniona (buff)" : ""}${unit.empowered ? " · Empowered" : ""}${unit.stunned ? " · ogłuszona" : ""}`;
+    info = `${unit.owner === ME ? "Your" : "Bot's"} unit in: ${esc(locName(unit.loc))} · Might now ${unit.might}${unit.damage ? ` · damage ${unit.damage}` : ""}${unit.exhausted ? " · exhausted" : " · ready"}${unit.buffed ? " · buffed" : ""}${unit.empowered ? " · Empowered" : ""}${unit.stunned ? " · stunned" : ""}`;
     const st = empowerState(unit);
     if (st) actions += st.ok ? `<button class="primary" data-empower="${unit.uid}">Empower · ${empCostHtml(unit)}</button>` : "";
-    if (unit.owner === ME) for (const a of G.abilitiesOf(G.players[ME]).filter((a) => a.unit === unit || (a.kind === "xlegend" && a.card === unit.neekoLeg))) if (abilityOk(a)) actions += `<button data-ability="${a.key}">${a.kind === "xlegend" ? "Zdolność " + esc(a.card.name) : esc(String(a.ab.text || "Użyj zdolności").slice(0, 60))}</button>`;
-    if (unit.neekoLeg) info += ` · legenda Neeko: ${esc(unit.neekoLeg.name)}`;
+    if (unit.owner === ME) for (const a of G.abilitiesOf(G.players[ME]).filter((a) => a.unit === unit || (a.kind === "xlegend" && a.card === unit.neekoLeg))) if (abilityOk(a)) actions += `<button data-ability="${a.key}">${a.kind === "xlegend" ? "Ability: " + esc(a.card.name) : esc(String(a.ab.text || "Use ability").slice(0, 60))}</button>`;
+    if (unit.neekoLeg) info += ` · Neeko legend: ${esc(unit.neekoLeg.name)}`;
     if (st && !st.ok && unit.owner === ME) info += ` · Empower: ${st.why}`;
   }
-  if (card.type === "Legend" && G) { const q = G.players.find((x) => G.legendsOf(x).includes(card)); if (q) info += `${info ? " · " : ""}Legenda ${q.idx === ME ? "twoja" : "bota"}: ${G.legReady(q, card) ? "gotowa" : "wyczerpana"}${G.legEmp(q, card) ? " · wzmocniona (Empowered)" : ""}`; }
+  if (card.type === "Legend" && G) { const q = G.players.find((x) => G.legendsOf(x).includes(card)); if (q) info += `${info ? " · " : ""}${q.idx === ME ? "Your" : "Bot's"} legend: ${G.legReady(q, card) ? "ready" : "exhausted"}${G.legEmp(q, card) ? " · Empowered" : ""}`; }
   if (mineKind && G) for (const a of G.abilitiesOf(G.players[ME]).filter((a) => a.kind === mineKind && a.card === card)) {
     const ok = abilityOk(a);
-    if (ok) actions += `<button class="primary" data-ability="${a.key}">${esc(String(a.ab.text || "Użyj zdolności").slice(0, 70))}</button>`;
-    else info += `${info ? " · " : ""}Zdolność: ${abilityWhy(a)}`;
+    if (ok) actions += `<button class="primary" data-ability="${a.key}">${esc(String(a.ab.text || "Use ability").slice(0, 70))}</button>`;
+    else info += `${info ? " · " : ""}Ability: ${abilityWhy(a)}`;
   }
   openSheet(`<div class="bigcard">${card.type === "Battlefield" ? bfCardHtml(card, 'style="width:min(420px,92vw)"') : cardFrame(card, 'tabindex="-1"', "big")}</div>
     <div class="note">${TYPEPL[card.type] || card.type}${card.isChampion ? " · bohater" : ""}${card.signature ? " · sygnatura" : ""}${card.domains.length ? " · " + card.domains.map((d) => DOMPL[d] || d).join(", ") : ""}${card.tags.length ? " · " + esc(card.tags.join(", ")) : ""}</div>
     ${t.unsup.length ? `<div class="warn">Silnik pomija: ${esc(t.unsup.join("; "))}</div>` : ""}
     ${info ? `<div class="note">${info}</div>` : ""}
-    <div class="btns">${actions}<button data-act="close">Zamknij</button></div>`);
+    <div class="btns">${actions}<button data-act="close">Close</button></div>`);
   $("sheet")._card = card;
 }
 
 function openMulligan() {
   const me = G.players[ME];
-  openSheet(`<h3>Ręka startowa</h3><p class="note">Zaczyna: ${G.first === ME ? "Ty" : "Bot"}. Dotknij do ${RB.MULLIGAN_MAX} kart, które chcesz wymienić. Trafią na spód talii.</p>
+  openSheet(`<h3>Starting hand</h3><p class="note">Going first: ${G.first === ME ? "You" : "Bot"}. Tap up to ${RB.MULLIGAN_MAX} cards you want to replace. They go to the bottom of your deck.</p>
     <div class="mull">${me.hand.map((c, i) => cardFrame(c, `data-mull="${i}"`, ui.mullPick.has(i) ? "picked" : "")).join("")}</div>
-    <div class="btns"><button class="primary" data-act="mullok">${ui.mullPick.size ? `Wymień ${ui.mullPick.size}` : "Zostaw rękę"}</button></div>`);
+    <div class="btns"><button class="primary" data-act="mullok">${ui.mullPick.size ? `Replace ${ui.mullPick.size}` : "Keep hand"}</button></div>`);
 }
 
 function openGameMenu() {
-  openSheet(`<h3>Menu gry</h3>
-    <div class="btns"><button class="primary" data-act="close">Wróć do gry</button></div>
-    <div class="note">Tura ${G.turn} · Ty ${G.players[ME].points} : ${G.players[BOTI].points} Bot · bot: ${DIFFPL[G.players[BOTI].agent.constructor.name] || ""}</div>
-    <div class="btns"><button data-act="showlog">Dziennik partii</button><button data-go="rules">Jak grać</button><button data-act="sfx">Dźwięki: ${SFX.S.on ? "włączone" : "wyłączone"}</button></div>
-    <div class="btns"><button data-act="tomenu">Menu główne</button>${G.phase !== "over" ? '<button data-act="concede" style="color:#ff9b8c">Poddaj się</button>' : ""}</div>`);
+  openSheet(`<h3>Game menu</h3>
+    <div class="btns"><button class="primary" data-act="close">Back to the game</button></div>
+    <div class="note">Turn ${G.turn} · You ${G.players[ME].points} : ${G.players[BOTI].points} Bot · bot: ${DIFFPL[G.players[BOTI].agent.constructor.name] || ""}</div>
+    <div class="btns"><button data-act="showlog">Game log</button><button data-go="rules">How to play</button><button data-act="sfx">Sound: ${SFX.S.on ? "on" : "off"}</button></div>
+    <div class="btns"><button data-act="tomenu">Main menu</button>${G.phase !== "over" ? '<button data-act="concede" style="color:#ff9b8c">Concede</button>' : ""}</div>`);
 }
-const DIFFPL = { RandomAgent: "łatwy", MediumAgent: "średni", GreedyAgent: "trudny" };
+const DIFFPL = { RandomAgent: "easy", MediumAgent: "medium", GreedyAgent: "hard" };
 function openOver() {
   const w = G.winner;
-  const title = G.error ? "Błąd silnika" : w === null ? "Remis" : w === ME ? "Zwycięstwo!" : "Porażka";
+  const title = G.error ? "Engine error" : w === null ? "Draw" : w === ME ? "Victory!" : "Defeat";
   if (!G._overSnd) { G._overSnd = 1; SFX.play(w === ME ? "win" : "lose"); }
-  openSheet(`<div class="over ${w === ME ? "" : "lose"}"><h2>${title}</h2><p class="bigpts" style="font-size:1.4rem">Ty ${G.players[ME].points} : ${G.players[BOTI].points} Bot</p>
-    <p class="note">${G.turn} tur · ${esc(G.endReason)}</p>
-    <div class="btns" style="width:100%"><button data-act="newgame">Zmień talie</button><button data-act="view">Zobacz stół</button><button class="primary" data-act="rematch">Rewanż</button></div></div>`);
+  openSheet(`<div class="over ${w === ME ? "" : "lose"}"><h2>${title}</h2><p class="bigpts" style="font-size:1.4rem">You ${G.players[ME].points} : ${G.players[BOTI].points} Bot</p>
+    <p class="note">${G.turn} turns · ${esc(G.endReason)}</p>
+    <div class="btns" style="width:100%"><button data-act="newgame">Change decks</button><button data-act="view">View table</button><button class="primary" data-act="rematch">Rematch</button></div></div>`);
 }
 
 // ------------------------------------------------------------------ clicks
@@ -768,7 +768,7 @@ document.addEventListener("click", (e) => {
     switch (d.act) {
       case "close": closeSheet(); break;
       case "view": closeSheet(); $("sheetBg").dataset.viewing = "1"; break;
-      case "showlog": openSheet(`<h3>Dziennik partii</h3><div class="logbox" style="max-height:60vh">${G.lines.map((l) => `<div class="${l.kind}">${esc(l.msg)}</div>`).join("")}</div><div class="btns"><button class="primary" data-act="close">Zamknij</button></div>`); break;
+      case "showlog": openSheet(`<h3>Game log</h3><div class="logbox" style="max-height:60vh">${G.lines.map((l) => `<div class="${l.kind}">${esc(l.msg)}</div>`).join("")}</div><div class="btns"><button class="primary" data-act="close">Close</button></div>`); break;
       case "endturn": if (ui.mode === "main" && !ui.busy && ui.turnRes) { ui.mode = "busy"; ui.sel.clear(); const r = ui.turnRes; ui.turnRes = ui.turnRej = null; r(); render(); } break;
       case "clearsel": ui.sel.clear(); render(); break;
       case "pass": if (ui.sdRes) ui.sdRes(null); render(); break;
@@ -779,7 +779,7 @@ document.addEventListener("click", (e) => {
       case "gamemenu": openGameMenu(); break;
       case "sfx": SFX.setOn(!SFX.S.on); openGameMenu(); break;
       case "tomenu": closeSheet(); go("menu"); break;
-      case "concede": if (G && G.phase !== "over") { G.winner = BOTI; G.endReason = "Poddanie"; G.phase = "over"; G.lines.push({ turn: G.turn, p: ME, msg: "Ty poddajesz partię", kind: "score" }); closeSheet(); render(); } break;
+      case "concede": if (G && G.phase !== "over") { G.winner = BOTI; G.endReason = "Concession"; G.phase = "over"; G.lines.push({ turn: G.turn, p: ME, msg: "You concede the game", kind: "score" }); closeSheet(); render(); } break;
       case "rematch": startGame(); break;
     }
     return;
@@ -860,15 +860,18 @@ function dropTarget(x, y) {
       if (u && targetCandidates(drag.card, ui.mode === "showdown" ? ui.sdLoc : null).includes(u)) return { kind: "target", unit: u, el: uEl };
     }
     // A unit dropped on a battlefield you control is played there.
+    const sp = el.closest("[data-bfcard]");
     const z = drag.card.type === "Unit" && ui.mode !== "showdown" ? el.closest("[data-drop]") : null;
+    if (sp && !z && drag.card.type === "Unit" && ui.mode !== "showdown" && G.deployLocs(G.players[ME], drag.card).includes(+sp.dataset.bfcard)) return { kind: "play", loc: +sp.dataset.bfcard, el: sp.closest(".bf") };
     if (z && +z.dataset.drop !== RB.BASE && G.deployLocs(G.players[ME], drag.card).includes(+z.dataset.drop)) return { kind: "play", loc: +z.dataset.drop, el: z.closest(".bf") || z };
     const ar = el.closest(".arena");
     if (ar && !el.closest(".a-hand")) return { kind: "play", el: ar };
     return null;
   }
-  const z = el.closest("[data-drop]");
+  // The whole battlefield counts, including its name strip in the middle (Ganking moves aim there most often).
+  const strip = el.closest("[data-bfcard]"), z = el.closest("[data-drop]") || (strip && strip.closest(".bf") ? strip.closest(".bf") : null);
   if (!z) return null;
-  const dest = +z.dataset.drop, units = dragUnits();
+  const dest = z.dataset.drop !== undefined ? +z.dataset.drop : +strip.dataset.bfcard, units = dragUnits();
   if (!units.length || !units.every((u) => canMoveTo(u, dest))) return null;
   return { kind: "move", dest, units, el: z.closest(".bf") || z };
 }
@@ -919,7 +922,7 @@ addEventListener("pointerup", (e) => {
   const me = G.players[ME], sd = ui.mode === "showdown";
   if (card) {
     const ok = sd ? G.playable(me, sdT()).includes(card) : ui.mode === "main" && G.playable(me).includes(card);
-    if (!ok) { note(sd ? `${card.name}: w starciu tylko Action i Reaction, na które masz runy.` : `${card.name}: za mało run.`); return; }
+    if (!ok) { note(sd ? `${card.name}: in a showdown only Action and Reaction cards you have runes for.` : `${card.name}: not enough runes.`); return; }
     if (t.kind === "target") finishPlay(card, t.unit, false, sd);
     else beginPlay(card, false, t.loc ?? RB.BASE);
     return;
@@ -940,11 +943,11 @@ function empCostHtml(u) {
 }
 function empowerState(u) {
   if (!G || !u.prof.empower) return null;
-  if (u.owner !== ME) return { ok: false, why: "jednostka bota" };
-  if (u.empowered) return { ok: false, why: "już wzmocniona (Empowered)" };
-  if (!(ui.mode === "main" && G.active === ME && !ui.busy)) return { ok: false, why: "tylko w Twojej fazie głównej" };
-  if (u.prof.empower.exhaust && u.exhausted) return { ok: false, why: "jednostka musi być gotowa" };
-  if (!G.canEmpower(G.players[ME], u)) return { ok: false, why: "za mało run" };
+  if (u.owner !== ME) return { ok: false, why: "bot's unit" };
+  if (u.empowered) return { ok: false, why: "already Empowered" };
+  if (!(ui.mode === "main" && G.active === ME && !ui.busy)) return { ok: false, why: "only in your main phase" };
+  if (u.prof.empower.exhaust && u.exhausted) return { ok: false, why: "the unit must be ready" };
+  if (!G.canEmpower(G.players[ME], u)) return { ok: false, why: "not enough runes" };
   return { ok: true };
 }
 const ctx = { el: null, items: [] };
@@ -973,16 +976,16 @@ function ctxItemsFor(target) {
     const items = [];
     const locs = playLocs(card, sd);
     for (const l of locs) {
-      const where = locs.length < 2 && l === RB.BASE ? "" : l === RB.BASE ? " do bazy" : ` na ${esc(G.battlefields[l].card.name)}`;
-      items.push({ label: `Zagraj${where}`, disabled: !ok, sub: ok ? "" : sd ? "w starciu tylko Action/Reaction" : !myMain ? "nie Twoja faza" : "za mało run", fn: () => beginPlay(card, false, l) });
-      if (!sd && card.type === "Unit" && RB.profile(card).accelerate && ok && G.canPay(me, card, true)) items.push({ label: `Zagraj${where} z przyspieszeniem`, fn: () => beginPlay(card, true, l) });
+      const where = locs.length < 2 && l === RB.BASE ? "" : l === RB.BASE ? " to base" : ` to ${esc(G.battlefields[l].card.name)}`;
+      items.push({ label: `Play${where}`, disabled: !ok, sub: ok ? "" : sd ? "in a showdown only Action/Reaction" : !myMain ? "not your phase" : "not enough runes", fn: () => beginPlay(card, false, l) });
+      if (!sd && card.type === "Unit" && RB.profile(card).accelerate && ok && G.canPay(me, card, true)) items.push({ label: `Play${where} accelerated`, fn: () => beginPlay(card, true, l) });
     }
     if (RB.profile(card).hidden) {
       const can = myMain && G.canHide(me, card), spots = G.hideSpots(me);
-      if (can) for (const b of spots) items.push({ label: `Ukryj na ${esc(b.card.name)}`, sub: "Hidden · 1 Moc dowolnej domeny", fn: () => act(() => G.hide(me, card, b.idx)) });
-      else items.push({ label: "Ukryj (Hidden)", disabled: true, sub: !myMain ? "tylko w Twojej turze" : !spots.length ? "brak Twojego pola bez zakrytej karty" : "potrzeba 1 Mocy", fn: () => {} });
+      if (can) for (const b of spots) items.push({ label: `Hide at ${esc(b.card.name)}`, sub: "Hidden · 1 Power of any domain", fn: () => act(() => G.hide(me, card, b.idx)) });
+      else items.push({ label: "Hide (Hidden)", disabled: true, sub: !myMain ? "only in your turn" : !spots.length ? "no battlefield of yours without a face-down card" : "needs 1 Power", fn: () => {} });
     }
-    items.push({ label: "Pokaż kartę", fn: () => cardSheet(card, { fromHand: true }) });
+    items.push({ label: "Show card", fn: () => cardSheet(card, { fromHand: true }) });
     return [esc(shortName(card)), items];
   }
   if (un) {
@@ -991,34 +994,40 @@ function ctxItemsFor(target) {
     const st = empowerState(u);
     if (st && u.owner === ME) items.push({ label: `Empower · ${empCostHtml(u)}`, disabled: !st.ok, sub: st.ok ? empText(u) : st.why, fn: () => act(() => G.empower(me, u)) });
     if (u.owner === ME) items.push(...abilityItems((a) => a.unit === u));
-    if (u.owner === ME && myMain && !u.exhausted) items.push({ label: ui.sel.has(u.uid) ? "Odznacz" : "Zaznacz do ruchu", fn: () => { if (ui.sel.has(u.uid)) ui.sel.delete(u.uid); else ui.sel.add(u.uid); render(); } });
-    for (const gc of u.owner === ME ? me.gear : []) if (myMain && G.canEquip(me, gc)) items.push({ label: `Załóż ${esc(gc.name)}`, fn: () => act(() => G.equip(me, gc, u)) });
-    items.push({ label: "Pokaż kartę", fn: () => cardSheet(u.card, { unit: u }) });
+    if (u.owner === ME && myMain && !u.exhausted) items.push({ label: ui.sel.has(u.uid) ? "Deselect" : "Select to move", fn: () => { if (ui.sel.has(u.uid)) ui.sel.delete(u.uid); else ui.sel.add(u.uid); render(); } });
+    if (u.owner === ME && myMain && !u.exhausted) {
+      // Direct moves: base <-> battlefield, and battlefield -> battlefield with Ganking.
+      const dests = [RB.BASE, ...G.battlefields.map((b) => b.idx)].filter((d) => canMoveTo(u, d));
+      for (const d of dests) items.push({ label: d === RB.BASE ? "Move to base" : `Move to ${esc(G.battlefields[d].card.name)}${u.loc !== RB.BASE ? " (Ganking)" : ""}`, fn: () => { ui.sel.clear(); act(() => G.moveLive(G.players[ME], [u], d)); } });
+      if (u.loc !== RB.BASE && !u.ganking) items.push({ label: "Move to another battlefield", disabled: true, sub: "needs Ganking", fn: () => {} });
+    }
+    for (const gc of u.owner === ME ? me.gear : []) if (myMain && G.canEquip(me, gc)) items.push({ label: `Attach ${esc(gc.name)}`, fn: () => act(() => G.equip(me, gc, u)) });
+    items.push({ label: "Show card", fn: () => cardSheet(u.card, { unit: u }) });
     return [esc(shortName(u.card)) + (u.empowered ? " ⚡" : ""), items];
   }
   if (gear) {
     const [pi, i] = gear.dataset.gearview ? gear.dataset.gearview.split(":").map(Number) : [ME, +gear.dataset.equip];
     const c = G.players[pi].gear[i]; if (!c) return null;
     const items = [];
-    if (pi === ME && RB.profile(c).equip) items.push({ label: "Załóż (Equip)", disabled: !(myMain && G.canEquip(me, c)), sub: myMain ? (G.canEquip(me, c) ? "" : "za mało run lub brak jednostek") : "nie Twoja faza",
+    if (pi === ME && RB.profile(c).equip) items.push({ label: "Attach (Equip)", disabled: !(myMain && G.canEquip(me, c)), sub: myMain ? (G.canEquip(me, c) ? "" : "not enough runes or no units") : "not your phase",
       fn: () => { ui.pending = { card: c, equip: true, cands: G.unitsOf(ME), back: ui.mode }; ui.mode = "target"; render(); } });
     if (pi === ME) items.push(...abilityItems((a) => a.kind === "gear" && a.card === c));
-    items.push({ label: "Pokaż kartę", fn: () => cardSheet(c) });
+    items.push({ label: "Show card", fn: () => cardSheet(c) });
     return [esc(c.name), items];
   }
   if (bf) {
     const b = G.battlefields[+bf.dataset.bfcard], items = [];
     if (b.hidden && b.hidden.owner === ME) {
       const ok = hiddenOk(b);
-      items.push({ label: `Zagraj z ukrycia: ${esc(b.hidden.card.name)}`, disabled: !ok, sub: ok ? "za 0, cele tylko na tym polu" : hiddenWhy(b), fn: () => playFromHidden(b.idx) });
+      items.push({ label: `Play from Hidden: ${esc(b.hidden.card.name)}`, disabled: !ok, sub: ok ? "for 0, targets only at this battlefield" : hiddenWhy(b), fn: () => playFromHidden(b.idx) });
     }
-    items.push({ label: "Pokaż pole bitwy", fn: () => cardSheet(b.card) });
+    items.push({ label: "Show battlefield", fn: () => cardSheet(b.card) });
     return [esc(b.card.name), items];
   }
   if (leg) {
     const c = G.players[+leg.dataset.legend].deck.legend;
     const items = +leg.dataset.legend === ME ? abilityItems((a) => a.kind === "legend") : [];
-    return [esc(c.name), [...items, { label: "Pokaż legendę", fn: () => cardSheet(c) }]];
+    return [esc(c.name), [...items, { label: "Show legend", fn: () => cardSheet(c) }]];
   }
   return null;
 }

@@ -6,10 +6,10 @@ $("poolFile").addEventListener("change", async (ev) => {
     const raw = JSON.parse(await f.text());
     loadPoolFrom(raw, f.name);
     const saved = store.set("rb-pool", JSON.stringify(raw)) && store.set("rb-pool-name", f.name);
-    showMsg(`Wczytano pulę ${f.name}.${saved ? " Zapamiętana w tej przeglądarce." : " Plik jest za duży, by go zapamiętać."}`);
-  } catch (e) { showMsg("Nie udało się wczytać pliku: " + e.message); }
+    showMsg(`Loaded pool ${f.name}.${saved ? " Saved in this browser." : " The file is too big to remember."}`);
+  } catch (e) { showMsg("Could not load the file: " + e.message); }
 });
-$("resetPool").addEventListener("click", () => { store.del("rb-pool"); store.del("rb-pool-name"); loadPoolFrom(DEFAULT_POOL, "riftbound.gg"); showMsg("Przywrócono karty z riftbound.gg."); });
+$("resetPool").addEventListener("click", () => { store.del("rb-pool"); store.del("rb-pool-name"); loadPoolFrom(DEFAULT_POOL, "riftbound.gg"); showMsg("Restored the cards from riftbound.gg."); });
 $("deckFile").addEventListener("change", async (ev) => { const f = ev.target.files[0]; if (f) $("deckJson").value = await f.text(); });
 $("addDeck").addEventListener("click", () => {
   try {
@@ -19,17 +19,17 @@ $("addDeck").addEventListener("click", () => {
     saved.push(d); store.set("rb-decks", JSON.stringify(saved));
     buildDeckList();
     $("myDeck").value = "u:" + d.name; store.set("rb-sel-myDeck", "u:" + d.name); rerollPlay();
-    showMsg(deck.errors.length ? `Dodano talię „${d.name}”, ale jest nielegalna: ${deck.errors.join("; ")}` : `Dodano talię „${d.name}”. Jest legalna i ustawiona jako twoja talia.`);
-  } catch (e) { showMsg("Nie udało się dodać talii: " + e.message); }
+    showMsg(deck.errors.length ? `Added deck “${d.name}”, but it is illegal: ${deck.errors.join("; ")}` : `Added deck “${d.name}”. It is legal and set as your deck.`);
+  } catch (e) { showMsg("Could not add the deck: " + e.message); }
 });
 $("copyDeck").addEventListener("click", async () => {
   if (!playDecks) return;
   const text = JSON.stringify(RB.deckToJson(playDecks[0]), null, 1);
   $("deckJson").value = text;
   const u = RB.unsupportedText(playDecks);
-  $("unsupported").innerHTML = Object.entries(u).map(([k, v]) => `<li><b>${esc(k)}</b>: ${esc(v.join(" | "))}</li>`).join("") || "<li>Wszystko obsłużone.</li>";
-  try { await navigator.clipboard.writeText(text); showMsg("Skopiowano twoją talię do schowka. Możesz ją zmienić i dodać jako własną."); }
-  catch { $("deckJson").select(); showMsg("Talia jest w polu tekstowym powyżej."); }
+  $("unsupported").innerHTML = Object.entries(u).map(([k, v]) => `<li><b>${esc(k)}</b>: ${esc(v.join(" | "))}</li>`).join("") || "<li>Everything is supported.</li>";
+  try { await navigator.clipboard.writeText(text); showMsg("Copied your deck to the clipboard. You can edit it and add it as your own."); }
+  catch { $("deckJson").select(); showMsg("The deck is in the text box above."); }
 });
 ["deckA", "deckB", "seed"].forEach((id) => $(id).addEventListener("change", () => { showInfo(); simDone = false; }));
 ["myDeck", "botDeck"].forEach((id) => $(id).addEventListener("change", () => { store.set("rb-sel-" + id, $(id).value); rerollPlay(); }));
@@ -54,7 +54,7 @@ $("replay").addEventListener("click", replay);
 (function init() {
   let raw = null;
   try { raw = JSON.parse(store.get("rb-pool") || "null"); } catch {}
-  if (raw) loadPoolFrom(raw, store.get("rb-pool-name") || "zapisana pula"); else loadPoolFrom(DEFAULT_POOL, "riftbound.gg");
+  if (raw) loadPoolFrom(raw, store.get("rb-pool-name") || "saved pool"); else loadPoolFrom(DEFAULT_POOL, "riftbound.gg");
   document.body.dataset.layout = SET.layout;
   go(bImportHash() ? "builder" : "menu");
 })();

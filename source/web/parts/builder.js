@@ -10,7 +10,7 @@ const byName = (n) => pool[n];
 function bNewDeck(legend) {
   const legs = RB.legendsWithChampions(pool);
   legend = legend || legs[0];
-  const b = { name: "Nowa talia", legend: legend.name, champion: null, main: {}, runes: {}, battlefields: [], saved: null };
+  const b = { name: "New deck", legend: legend.name, champion: null, main: {}, runes: {}, battlefields: [], saved: null };
   bSetLegend(b, legend.name);
   const bfs = RB.makeRng(Date.now() % 1e6).shuffle(allCards().filter((c) => c.type === "Battlefield" && !c.banned));
   b.battlefields = bfs.slice(0, 3).map((c) => c.name);
@@ -34,7 +34,7 @@ function bToJson(b) {
   return { name: b.name, legend: b.legend, champion: b.champion, main: { ...b.main }, runes: { ...b.runes }, battlefields: [...b.battlefields], ...(b.main["Neeko - Blending In"] && b.neeko ? { neeko: [...b.neeko] } : {}) };
 }
 function bFromJson(d) {
-  return { name: d.name || "Talia", legend: d.legend, champion: d.champion, main: { ...(d.main || {}) }, runes: { ...(d.runes || {}) }, battlefields: [...(d.battlefields || [])], neeko: Array.isArray(d.neeko) ? [...d.neeko] : null, saved: d.name || null };
+  return { name: d.name || "Deck", legend: d.legend, champion: d.champion, main: { ...(d.main || {}) }, runes: { ...(d.runes || {}) }, battlefields: [...(d.battlefields || [])], neeko: Array.isArray(d.neeko) ? [...d.neeko] : null, saved: d.name || null };
 }
 function bCount(b, c) {
   // copies of this card by base name, the chosen champion included
@@ -46,8 +46,8 @@ function bCount(b, c) {
 function bTotal(b) { return Object.values(b.main).reduce((a, v) => a + v, 0) + (b.champion ? 1 : 0); }
 function bSigs(b) { return Object.entries(b.main).reduce((a, [k, v]) => a + (byName(k)?.signature ? v : 0), 0); }
 function bCanAdd(b, c) {
-  if (bCount(b, c) >= 3 && c.baseName !== "Spiderling") return "Limit 3 kopii"; // Spiderling: "Your deck can have any number of cards named Spiderling"
-  if (c.signature && bSigs(b) >= 3) return "Limit 3 kart sygnaturowych";
+  if (bCount(b, c) >= 3 && c.baseName !== "Spiderling") return "Limit 3 copies"; // Spiderling: "Your deck can have any number of cards named Spiderling"
+  if (c.signature && bSigs(b) >= 3) return "Limit 3 signature cards";
   return null;
 }
 function bAdd(c, k = 1) {
@@ -82,43 +82,43 @@ function bRender(full) {
   const leg = byName(B.legend);
   if (full) {
     const saved = savedDecks();
-    $("bSaved").innerHTML = `<option value="">— wybierz zapisaną talię —</option>` + saved.map((d) => `<option ${d.name === B.saved ? "selected" : ""}>${esc(d.name)}</option>`).join("");
+    $("bSaved").innerHTML = `<option value="">— choose a saved deck —</option>` + saved.map((d) => `<option ${d.name === B.saved ? "selected" : ""}>${esc(d.name)}</option>`).join("");
     $("bName").value = B.name;
     $("bLegend").innerHTML = RB.legendsWithChampions(pool).map((l) => `<option ${l.name === B.legend ? "selected" : ""}>${esc(l.name)}</option>`).join("");
     $("bChamp").innerHTML = bChampions(leg).map((c) => `<option ${c.name === B.champion ? "selected" : ""}>${esc(c.name)}</option>`).join("");
     const bfs = allCards().filter((c) => c.type === "Battlefield" && !c.banned).sort((a, b) => a.name.localeCompare(b.name));
-    $("bBfRow").innerHTML = [0, 1, 2].map((i) => `<label style="flex:1 1 160px">Pole bitwy ${i + 1}<select data-bf="${i}">${bfs.map((c) => `<option ${c.name === B.battlefields[i] ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>`).join("");
+    $("bBfRow").innerHTML = [0, 1, 2].map((i) => `<label style="flex:1 1 160px">Battlefield ${i + 1}<select data-bf="${i}">${bfs.map((c) => `<option ${c.name === B.battlefields[i] ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>`).join("");
     bPage = 1;
   }
   // Neeko - Blending In: 3 more legends chosen at deck building
   { const row = $("bNeekoRow"), has = !!B.main["Neeko - Blending In"]; row.hidden = !has;
     if (has) { const legs = RB.legendsWithChampions(pool).filter((l) => l.name !== B.legend).map((l) => l.name);
       B.neeko = (B.neeko || []).filter((n) => legs.includes(n)); for (const n of legs) if (B.neeko.length < 3 && !B.neeko.includes(n)) B.neeko.push(n);
-      row.innerHTML = [0, 1, 2].map((i) => `<label style="flex:1 1 160px">Neeko: legenda ${i + 1}<select data-neeko="${i}">${legs.map((n) => `<option ${n === B.neeko[i] ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`).join(""); } }
+      row.innerHTML = [0, 1, 2].map((i) => `<label style="flex:1 1 160px">Neeko: legend ${i + 1}<select data-neeko="${i}">${legs.map((n) => `<option ${n === B.neeko[i] ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`).join(""); } }
   // runes
   const rk = Object.keys(B.runes);
   $("bRuneRow").innerHTML = rk.length === 2
-    ? `<label style="flex:1 1 260px">Runy: ${rk.map((k) => `<span class="rchip" style="--g:${dcol(k.split(" ")[0])}">${DOMPL[k.split(" ")[0]] || k} <b>${B.runes[k]}</b></span>`).join(" ")}
-        <input type="range" min="0" max="12" value="${B.runes[rk[0]]}" id="bRuneSplit" aria-label="Podział run"></label>`
-    : `<span class="note">Runy: ${rk.map((k) => `${k} × ${B.runes[k]}`).join(", ")}</span>`;
+    ? `<label style="flex:1 1 260px">Runes: ${rk.map((k) => `<span class="rchip" style="--g:${dcol(k.split(" ")[0])}">${DOMPL[k.split(" ")[0]] || k} <b>${B.runes[k]}</b></span>`).join(" ")}
+        <input type="range" min="0" max="12" value="${B.runes[rk[0]]}" id="bRuneSplit" aria-label="Rune split"></label>`
+    : `<span class="note">Runes: ${rk.map((k) => `${k} × ${B.runes[k]}`).join(", ")}</span>`;
   // stats
   const tot = bTotal(B), errs = bValidate(B), cnt = { Unit: 0, Spell: 0, Gear: 0 }, curve = Array(8).fill(0);
   for (const [k, v] of Object.entries(B.main)) { const c = byName(k); if (!c) continue; cnt[c.type] = (cnt[c.type] || 0) + v; curve[Math.min(7, c.energy)] += v; }
   if (B.champion) { cnt.Unit++; curve[Math.min(7, byName(B.champion).energy)]++; }
   const mx = Math.max(1, ...curve);
-  $("bStat").innerHTML = `<div class="bsum"><div class="bnum ${tot >= 40 ? "ok" : ""}"><b>${tot}</b><small>/ 40+ kart</small></div>
-      <div class="bmix"><span>Jednostki <b>${cnt.Unit}</b></span><span>Czary <b>${cnt.Spell}</b></span><span>Ekwipunek <b>${cnt.Gear}</b></span><span>Sygnatury <b>${bSigs(B)}/3</b></span></div>
-      <div class="curve" aria-label="Krzywa kosztu">${curve.map((v, i) => `<span title="${v} kart za ${i}${i === 7 ? "+" : ""} Energii"><i style="height:${(v / mx) * 100}%"></i><small>${i}${i === 7 ? "+" : ""}</small></span>`).join("")}</div></div>
-    <div class="legal ${errs.length ? "bad" : "ok"}">${errs.length ? "Nielegalna: " + esc(errs.slice(0, 3).join("; ")) + (errs.length > 3 ? ` (i ${errs.length - 3} więcej)` : "") : "Talia legalna"}</div>`;
+  $("bStat").innerHTML = `<div class="bsum"><div class="bnum ${tot >= 40 ? "ok" : ""}"><b>${tot}</b><small>/ 40+ cards</small></div>
+      <div class="bmix"><span>Units <b>${cnt.Unit}</b></span><span>Spells <b>${cnt.Spell}</b></span><span>Gear <b>${cnt.Gear}</b></span><span>Signatures <b>${bSigs(B)}/3</b></span></div>
+      <div class="curve" aria-label="Cost curve">${curve.map((v, i) => `<span title="${v} cards costing ${i}${i === 7 ? "+" : ""} Energy"><i style="height:${(v / mx) * 100}%"></i><small>${i}${i === 7 ? "+" : ""}</small></span>`).join("")}</div></div>
+    <div class="legal ${errs.length ? "bad" : "ok"}">${errs.length ? "Illegal: " + esc(errs.slice(0, 3).join("; ")) + (errs.length > 3 ? ` (and ${errs.length - 3} more)` : "") : "Deck is legal"}</div>`;
   // grid
   const list = bPool(), shown = list.slice(0, PAGE * bPage);
   $("bGrid").innerHTML = shown.map((c) => {
     const n = B.main[c.name] || 0, full = bCanAdd(B, c);
     return `<div class="ci ${n ? "in" : ""}">${cardFrame(c, `data-bcard="${esc(c.name)}"`)}
-      <div class="cnt"><button data-bdec="${esc(c.name)}" ${n ? "" : "disabled"} aria-label="Usuń kopię">−</button><b>${n}</b><button data-binc="${esc(c.name)}" ${full ? `disabled title="${full}"` : ""} aria-label="Dodaj kopię">+</button></div></div>`;
-  }).join("") || '<p class="empty">Brak kart dla tych filtrów.</p>';
+      <div class="cnt"><button data-bdec="${esc(c.name)}" ${n ? "" : "disabled"} aria-label="Remove copy">−</button><b>${n}</b><button data-binc="${esc(c.name)}" ${full ? `disabled title="${full}"` : ""} aria-label="Add copy">+</button></div></div>`;
+  }).join("") || '<p class="empty">No cards match these filters.</p>';
   $("bMore").hidden = list.length <= shown.length;
-  $("bMore").textContent = `Pokaż więcej (${list.length - shown.length})`;
+  $("bMore").textContent = `Show more (${list.length - shown.length})`;
 }
 
 function bToast(t) { const el = $("bStat").querySelector(".legal"); if (el) { el.textContent = t; el.className = "legal bad"; } }
@@ -128,25 +128,25 @@ const bDecode = (s) => JSON.parse(decodeURIComponent(escape(atob(s.trim().replac
 
 function bListSheet() {
   const rows = Object.entries(B.main).map(([k, v]) => [byName(k), v]).filter((x) => x[0]).sort((a, b) => a[0].energy - b[0].energy || a[0].name.localeCompare(b[0].name));
-  const grp = (t) => rows.filter(([c]) => c.type === t).map(([c, v]) => `<li><span class="lc">${c.energy}</span>${esc(c.name)}<b>× ${v}</b><button data-bdec="${esc(c.name)}" aria-label="Usuń kopię">−</button></li>`).join("");
-  openSheet(`<h3>${esc(B.name)}</h3><p class="note">Bohater: ${esc(B.champion || "brak")} · ${bTotal(B)} kart</p>
+  const grp = (t) => rows.filter(([c]) => c.type === t).map(([c, v]) => `<li><span class="lc">${c.energy}</span>${esc(c.name)}<b>× ${v}</b><button data-bdec="${esc(c.name)}" aria-label="Remove copy">−</button></li>`).join("");
+  openSheet(`<h3>${esc(B.name)}</h3><p class="note">Champion: ${esc(B.champion || "none")} · ${bTotal(B)} cards</p>
     ${["Unit", "Spell", "Gear"].map((t) => grp(t) ? `<div class="note">${TYPEPL[t]}</div><ul class="dlist">${grp(t)}</ul>` : "").join("")}
-    <div class="btns"><button class="primary" data-act="close">Zamknij</button></div>`);
+    <div class="btns"><button class="primary" data-act="close">Close</button></div>`);
 }
 function bCodeSheet() {
   const code = bCode(bToJson(B)), link = location.href.split("#")[0] + "#deck=" + code;
-  openSheet(`<h3>Kod talii</h3><p class="note">Skopiuj kod albo link i wyślij komuś. Wklej cudzy kod poniżej, żeby wczytać talię.</p>
+  openSheet(`<h3>Deck code</h3><p class="note">Copy the code or link and send it to someone. Paste someone else's code below to load their deck.</p>
     <textarea id="bCodeTxt" spellcheck="false" style="min-height:90px">${esc(code)}</textarea>
-    <div class="btns"><button data-bcopy="code">Kopiuj kod</button><button data-bcopy="link">Kopiuj link</button><button class="primary" data-bload="1">Wczytaj wklejony kod</button></div>
-    <div class="btns"><button data-act="close">Zamknij</button></div>`);
+    <div class="btns"><button data-bcopy="code">Copy code</button><button data-bcopy="link">Copy link</button><button class="primary" data-bload="1">Load pasted code</button></div>
+    <div class="btns"><button data-act="close">Close</button></div>`);
   $("sheet")._link = link;
 }
 function bSave() {
-  B.name = ($("bName").value || "Talia").trim();
+  B.name = ($("bName").value || "Deck").trim();
   const all = savedDecks().filter((d) => d.name !== B.name && d.name !== B.saved);
   all.push(bToJson(B)); store.set("rb-decks", JSON.stringify(all));
   B.saved = B.name; buildDeckList(); bRender(true);
-  bToast(`Zapisano talię „${B.name}”.`);
+  bToast(`Saved deck “${B.name}”.`);
 }
 
 $("bName").addEventListener("input", () => (B.name = $("bName").value));
@@ -155,9 +155,9 @@ $("bChamp").addEventListener("change", () => { B.champion = $("bChamp").value; b
 $("bSaved").addEventListener("change", () => { const d = savedDecks().find((x) => x.name === $("bSaved").value); if (d) { B = bFromJson(d); bRender(true); } });
 $("bNew").addEventListener("click", () => { B = bNewDeck(byName(B.legend)); bRender(true); });
 $("bDelete").addEventListener("click", () => {
-  if (!B.saved) return bToast("Ta talia nie jest zapisana.");
+  if (!B.saved) return bToast("This deck is not saved.");
   store.set("rb-decks", JSON.stringify(savedDecks().filter((d) => d.name !== B.saved)));
-  const n = B.saved; B.saved = null; buildDeckList(); bRender(true); bToast(`Usunięto talię „${n}”. Możesz ją jeszcze zapisać ponownie.`);
+  const n = B.saved; B.saved = null; buildDeckList(); bRender(true); bToast(`Deleted deck “${n}”. You can still save it again.`);
 });
 ["bSearch", "bType", "bCost", "bSup"].forEach((id) => $(id).addEventListener(id === "bSearch" ? "input" : "change", () => { bPage = 1; bRender(false); }));
 $("bMore").addEventListener("click", () => { bPage++; bRender(false); });
@@ -189,14 +189,14 @@ document.addEventListener("click", (e) => {
   else if (d.bcard) {
     const c = byName(d.bcard), tx = prettyText(c);
     openSheet(`<div class="bigcard">${cardFrame(c, 'tabindex="-1"', "big")}</div>
-      ${tx.unsup.length ? `<div class="warn">Silnik pomija: ${esc(tx.unsup.join("; "))}</div>` : '<div class="note">Silnik rozumie cały tekst tej karty.</div>'}
-      <div class="btns"><button data-bdec="${esc(c.name)}">− Usuń kopię</button><button class="primary" data-binc="${esc(c.name)}">+ Dodaj kopię</button><button data-act="close">Zamknij</button></div>`);
+      ${tx.unsup.length ? `<div class="warn">Engine skips: ${esc(tx.unsup.join("; "))}</div>` : '<div class="note">The engine understands this card’s full text.</div>'}
+      <div class="btns"><button data-bdec="${esc(c.name)}">− Remove copy</button><button class="primary" data-binc="${esc(c.name)}">+ Add copy</button><button data-act="close">Close</button></div>`);
   } else if (d.bcopy) {
     const text = d.bcopy === "link" ? $("sheet")._link : $("bCodeTxt").value;
-    navigator.clipboard?.writeText(text).then(() => (t.textContent = "Skopiowano"), () => { $("bCodeTxt").value = text; $("bCodeTxt").select(); });
+    navigator.clipboard?.writeText(text).then(() => (t.textContent = "Copied"), () => { $("bCodeTxt").value = text; $("bCodeTxt").select(); });
   } else if (d.bload) {
-    try { B = bFromJson(bDecode($("bCodeTxt").value)); B.saved = null; closeSheet(); bRender(true); bToast("Wczytano talię z kodu. Zapisz ją, żeby została."); }
-    catch { t.textContent = "To nie jest poprawny kod"; }
+    try { B = bFromJson(bDecode($("bCodeTxt").value)); B.saved = null; closeSheet(); bRender(true); bToast("Loaded the deck from the code. Save it to keep it."); }
+    catch { t.textContent = "This is not a valid code"; }
   }
 });
 function bImportHash() {

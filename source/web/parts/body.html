@@ -1,6 +1,6 @@
 <div class="wrap">
   <header class="topbar" id="topbar" hidden>
-    <button class="back" data-go="menu" aria-label="Wróć do menu">‹ Menu</button>
+    <button class="back" data-go="menu" aria-label="Back to menu">‹ Menu</button>
     <h1 id="screenTitle"></h1>
   </header>
 
@@ -8,54 +8,54 @@
   <div data-screen="menu" class="menu">
     <div class="menuhero">
       <div class="heroart" id="heroArt" aria-hidden="true"></div>
-      <div class="eyebrow">Fanowski symulator · pojedynek 1v1</div>
+      <div class="eyebrow">Fan-made simulator · 1v1 duel</div>
       <h1 class="logo">Riftbound</h1>
-      <p class="tagline">Graj z botem prawdziwymi kartami, buduj talie i testuj je w setkach partii.</p>
+      <p class="tagline">Play real cards against a bot, build decks and test them over hundreds of games.</p>
     </div>
-    <nav class="menugrid" aria-label="Menu główne">
-      <button class="mtile big" data-go="setup"><span class="mi-ic">⚔</span><b>Graj z botem</b><small>Nowa partia z wybraną talią i poziomem trudności</small></button>
-      <button class="mtile" data-go="continue" id="mContinue" hidden><span class="mi-ic">▶</span><b>Wróć do partii</b><small id="mContinueInfo"></small></button>
-      <button class="mtile" data-go="builder"><span class="mi-ic">❖</span><b>Kreator talii</b><small>Złóż własną talię z prawdziwych kart</small></button>
-      <button class="mtile" data-go="sim"><span class="mi-ic">⚙</span><b>Bot kontra bot</b><small>Setki partii i statystyki talii</small></button>
-      <button class="mtile" data-go="settings"><span class="mi-ic">☰</span><b>Ustawienia</b><small>Grafiki, tempo, dźwięk</small></button>
-      <button class="mtile" data-go="rules"><span class="mi-ic">?</span><b>Jak grać</b><small>Sterowanie i zasady</small></button>
-      <button class="mtile" data-go="data"><span class="mi-ic">⇅</span><b>Dane kart</b><small>Import i eksport talii, inna pula kart</small></button>
+    <nav class="menugrid" aria-label="Main menu">
+      <button class="mtile big" data-go="setup"><span class="mi-ic">⚔</span><b>Play vs bot</b><small>New game with your chosen deck and difficulty</small></button>
+      <button class="mtile" data-go="continue" id="mContinue" hidden><span class="mi-ic">▶</span><b>Resume game</b><small id="mContinueInfo"></small></button>
+      <button class="mtile" data-go="builder"><span class="mi-ic">❖</span><b>Deck builder</b><small>Build your own deck from real cards</small></button>
+      <button class="mtile" data-go="sim"><span class="mi-ic">⚙</span><b>Bot vs bot</b><small>Hundreds of games and deck statistics</small></button>
+      <button class="mtile" data-go="settings"><span class="mi-ic">☰</span><b>Settings</b><small>Graphics, speed, sound</small></button>
+      <button class="mtile" data-go="rules"><span class="mi-ic">?</span><b>How to play</b><small>Controls and rules</small></button>
+      <button class="mtile" data-go="data"><span class="mi-ic">⇅</span><b>Card data</b><small>Import and export decks, other card pools</small></button>
     </nav>
-    <p class="menunote">Nieoficjalny projekt fanowski. Riftbound i grafiki kart należą do Riot Games.</p>
+    <p class="menunote">Unofficial fan project. Riftbound and the card art belong to Riot Games.</p>
   </div>
 
   <!-- ============ SETUP ============ -->
   <div data-screen="setup" class="table" hidden>
     <section class="panel" id="setup" aria-labelledby="h-setup">
-      <h2 id="h-setup">Nowa partia</h2>
+      <h2 id="h-setup">New game</h2>
       <div class="duel">
         <div class="side a">
-          <span class="tag">TY</span>
-          <label for="myDeck">Twoja talia lub legenda<select id="myDeck"></select></label>
+          <span class="tag">YOU</span>
+          <label for="myDeck">Your deck or legend<select id="myDeck"></select></label>
           <div class="deckinfo" id="myInfo"></div>
         </div>
         <div class="rift" aria-hidden="true"></div>
         <div class="side b">
           <span class="tag">BOT</span>
-          <label for="botDeck">Talia lub legenda bota<select id="botDeck"></select></label>
+          <label for="botDeck">Bot's deck or legend<select id="botDeck"></select></label>
           <div class="deckinfo" id="botInfo"></div>
         </div>
       </div>
       <div class="field">
-        <span class="flabel" id="diffLbl">Poziom trudności</span>
+        <span class="flabel" id="diffLbl">Difficulty</span>
         <div class="seg" role="radiogroup" aria-labelledby="diffLbl" id="diffSeg">
-          <button role="radio" data-diff="easy"><b>Łatwy</b><small>gra losowo</small></button>
-          <button role="radio" data-diff="medium"><b>Średni</b><small>myśli, ale się myli</small></button>
-          <button role="radio" data-diff="hard"><b>Trudny</b><small>najlepsze ruchy</small></button>
+          <button role="radio" data-diff="easy"><b>Easy</b><small>plays randomly</small></button>
+          <button role="radio" data-diff="medium"><b>Medium</b><small>thinks, but makes mistakes</small></button>
+          <button role="radio" data-diff="hard"><b>Hard</b><small>best moves</small></button>
         </div>
       </div>
       <div class="row">
-        <label for="firstSel">Kto zaczyna<select id="firstSel"><option value="r">Losowo</option><option value="0">Ty</option><option value="1">Bot</option></select></label>
-        <button id="reroll">Wylosuj talie ponownie</button>
-        <button class="primary" id="startGame">Zacznij partię</button>
+        <label for="firstSel">Who goes first<select id="firstSel"><option value="r">Random</option><option value="0">You</option><option value="1">Bot</option></select></label>
+        <button id="reroll">Reroll decks</button>
+        <button class="primary" id="startGame">Start game</button>
       </div>
-      <p class="msg" id="imgNote" hidden>Ta strona nie może wczytać oficjalnych grafik kart (blokuje obrazy z innych serwerów), więc karty mają grafiki zastępcze. Na stronie filipkasper1.github.io/riftbound-sim grafiki działają.</p>
-      <p class="note">Legenda bez własnej talii oznacza losową legalną talię: pasujący bohater, 39 kart z domen legendy, 12 run i 3 pola bitwy. Własne talie złożysz w kreatorze talii.</p>
+      <p class="msg" id="imgNote" hidden>This page can't load the official card art (it blocks images from other servers), so cards use placeholder art. The art works on filipkasper1.github.io/riftbound-sim.</p>
+      <p class="note">A legend without its own deck means a random legal deck: a matching champion, 39 cards from the legend's domains, 12 runes and 3 battlefields. Build your own decks in the deck builder.</p>
     </section>
   </div>
 
@@ -66,14 +66,14 @@
   <div data-screen="builder" class="table" hidden>
     <section class="panel builder-top">
       <div class="row">
-        <label for="bSaved" style="flex:2 1 200px">Moje talie<select id="bSaved"></select></label>
-        <button id="bNew">Nowa talia</button>
-        <button id="bDelete">Usuń</button>
+        <label for="bSaved" style="flex:2 1 200px">My decks<select id="bSaved"></select></label>
+        <button id="bNew">New deck</button>
+        <button id="bDelete">Delete</button>
       </div>
       <div class="row">
-        <label for="bName" style="flex:2 1 200px">Nazwa talii<input id="bName" type="text" maxlength="40"></label>
-        <label for="bLegend" style="flex:2 1 220px">Legenda<select id="bLegend"></select></label>
-        <label for="bChamp" style="flex:2 1 220px">Bohater<select id="bChamp"></select></label>
+        <label for="bName" style="flex:2 1 200px">Deck name<input id="bName" type="text" maxlength="40"></label>
+        <label for="bLegend" style="flex:2 1 220px">Legend<select id="bLegend"></select></label>
+        <label for="bChamp" style="flex:2 1 220px">Champion<select id="bChamp"></select></label>
       </div>
       <div class="row" id="bBfRow"></div>
       <div class="row" id="bNeekoRow" hidden></div>
@@ -82,39 +82,47 @@
     <section class="panel bstat" id="bStat" aria-live="polite"></section>
     <section class="panel">
       <div class="row">
-        <label for="bSearch" style="flex:3 1 200px">Szukaj<input id="bSearch" type="search" placeholder="nazwa, tekst lub tag"></label>
-        <label for="bType" style="flex:1 1 120px">Typ<select id="bType"><option value="">Wszystkie</option><option value="Unit">Jednostki</option><option value="Spell">Czary</option><option value="Gear">Ekwipunek</option></select></label>
-        <label for="bCost" style="flex:1 1 110px">Energia<select id="bCost"><option value="">Każda</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option value="7">7+</option></select></label>
-        <label class="chk"><input type="checkbox" id="bSup"> Tylko w pełni obsługiwane</label>
+        <label for="bSearch" style="flex:3 1 200px">Search<input id="bSearch" type="search" placeholder="name, text or tag"></label>
+        <label for="bType" style="flex:1 1 120px">Type<select id="bType"><option value="">All</option><option value="Unit">Units</option><option value="Spell">Spells</option><option value="Gear">Gear</option></select></label>
+        <label for="bCost" style="flex:1 1 110px">Energy<select id="bCost"><option value="">Any</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option value="7">7+</option></select></label>
+        <label class="chk"><input type="checkbox" id="bSup"> Fully supported only</label>
       </div>
       <div class="cgrid" id="bGrid"></div>
-      <button id="bMore" hidden>Pokaż więcej</button>
+      <button id="bMore" hidden>Show more</button>
     </section>
     <div class="bbar" id="bBar">
-      <button id="bList">Lista talii</button>
-      <button id="bFill">Uzupełnij losowo</button>
-      <button id="bCode">Kod talii</button>
-      <button class="primary" id="bSave">Zapisz</button>
-      <button class="primary" id="bPlay">Graj tą talią</button>
+      <button id="bList">Deck list</button>
+      <button id="bFill">Fill randomly</button>
+      <button id="bCode">Deck code</button>
+      <button class="primary" id="bSave">Save</button>
+      <button class="primary" id="bPlay">Play this deck</button>
     </div>
   </div>
 
   <!-- ============ SETTINGS ============ -->
   <div data-screen="settings" class="table" hidden>
     <section class="panel">
-      <h2>Rozgrywka</h2>
+      <h2>Gameplay</h2>
       <div class="row">
-        <label for="pace">Tempo ruchów bota<select id="pace"><option value="400">Szybkie</option><option value="900" selected>Normalne</option><option value="1500">Wolne</option></select></label>
-        <label class="chk"><input type="checkbox" id="imgOn"> Oficjalne grafiki kart</label>
-        <label class="chk"><input type="checkbox" id="dragOn"> Przeciąganie kart i jednostek</label>
+        <label for="pace">Bot move speed<select id="pace"><option value="400">Fast</option><option value="900" selected>Normal</option><option value="1500">Slow</option></select></label>
+        <label class="chk"><input type="checkbox" id="imgOn"> Official card art</label>
+        <label class="chk"><input type="checkbox" id="dragOn"> Drag cards and units</label>
       </div>
     </section>
-    <section class="panel">
-      <h2>Dźwięk</h2>
+    <section class="panel" id="displayPanel" hidden>
+      <h2>Display</h2>
       <div class="row">
-        <label class="chk"><input type="checkbox" id="sfxOn"> Efekty dźwiękowe (bez muzyki)</label>
-        <label for="sfxVol">Głośność<input type="range" id="sfxVol" min="0" max="1" step="0.05"></label>
-        <button type="button" id="sfxTest">Posłuchaj</button>
+        <button type="button" id="fsToggle">Full screen</button>
+        <label for="uiScale">Interface size<select id="uiScale"><option value="auto" selected>Auto (fits the screen)</option><option value="0.85">Small</option><option value="1">Normal</option><option value="1.2">Large</option><option value="1.45">Extra large</option></select></label>
+      </div>
+      <p class="note">Full screen also works in game from the ☰ menu or with the F key. The table always uses the full width of the window and scales the HUD to the screen.</p>
+    </section>
+    <section class="panel">
+      <h2>Sound</h2>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="sfxOn"> Sound effects (no music)</label>
+        <label for="sfxVol">Volume<input type="range" id="sfxVol" min="0" max="1" step="0.05"></label>
+        <button type="button" id="sfxTest">Test</button>
       </div>
     </section>
   </div>
@@ -122,39 +130,39 @@
   <!-- ============ SIM ============ -->
   <div data-screen="sim" class="table" hidden>
     <section class="panel" aria-labelledby="h-duel">
-      <h2 id="h-duel">Pojedynek botów</h2>
+      <h2 id="h-duel">Bot duel</h2>
       <div class="duel">
         <div class="side a">
-          <span class="tag">GRACZ 1</span>
-          <label for="deckA">Talia<select id="deckA"></select></label>
-          <label for="botA">Bot<select id="botA"><option value="hard">Trudny</option><option value="medium">Średni</option><option value="easy">Łatwy</option></select></label>
+          <span class="tag">PLAYER 1</span>
+          <label for="deckA">Deck<select id="deckA"></select></label>
+          <label for="botA">Bot<select id="botA"><option value="hard">Hard</option><option value="medium">Medium</option><option value="easy">Easy</option></select></label>
           <div class="deckinfo" id="infoA"></div>
         </div>
         <div class="rift" aria-hidden="true"></div>
         <div class="side b">
-          <span class="tag">GRACZ 2</span>
-          <label for="deckB">Talia<select id="deckB"></select></label>
-          <label for="botB">Bot<select id="botB"><option value="hard">Trudny</option><option value="medium">Średni</option><option value="easy">Łatwy</option></select></label>
+          <span class="tag">PLAYER 2</span>
+          <label for="deckB">Deck<select id="deckB"></select></label>
+          <label for="botB">Bot<select id="botB"><option value="hard">Hard</option><option value="medium">Medium</option><option value="easy">Easy</option></select></label>
           <div class="deckinfo" id="infoB"></div>
         </div>
       </div>
       <div class="row">
-        <label for="games">Liczba partii<input id="games" type="number" min="1" max="20000" value="300"></label>
-        <label for="seed">Ziarno losowania<input id="seed" type="number" min="1" value="1"></label>
-        <button class="primary" id="run">Rozegraj</button>
+        <label for="games">Number of games<input id="games" type="number" min="1" max="20000" value="300"></label>
+        <label for="seed">Random seed<input id="seed" type="number" min="1" value="1"></label>
+        <button class="primary" id="run">Run</button>
       </div>
       <div class="progress" aria-hidden="true"><i id="prog"></i></div>
     </section>
     <section class="panel" aria-labelledby="h-res">
-      <h2 id="h-res">Wyniki</h2>
-      <div id="results"><p class="empty">Wyniki pojawią się po rozegraniu partii.</p></div>
+      <h2 id="h-res">Results</h2>
+      <div id="results"><p class="empty">Results appear after the games are played.</p></div>
     </section>
     <section class="panel" aria-labelledby="h-log">
       <div class="row" style="justify-content: space-between; align-items: center">
-        <h2 id="h-log">Przebieg partii</h2>
-        <button id="replay">Rozegraj jedną partię</button>
+        <h2 id="h-log">Game log</h2>
+        <button id="replay">Play one game</button>
       </div>
-      <div id="logSummary" class="note">Pokazuje każdy ruch jednej partii między wybranymi taliami.</div>
+      <div id="logSummary" class="note">Shows every move of one game between the chosen decks.</div>
       <div class="log" id="log" hidden></div>
     </section>
   </div>
@@ -162,23 +170,23 @@
   <!-- ============ DATA ============ -->
   <div data-screen="data" class="table" hidden>
     <section class="panel" aria-labelledby="h-data">
-      <h2 id="h-data">Karty i talie</h2>
+      <h2 id="h-data">Cards and decks</h2>
       <div class="note" id="poolInfo"></div>
       <div class="row">
-        <label for="poolFile">Wczytaj inną pulę kart (JSON)<input id="poolFile" type="file" accept=".json,application/json"></label>
-        <button id="resetPool">Przywróć karty z riftbound.gg</button>
+        <label for="poolFile">Load another card pool (JSON)<input id="poolFile" type="file" accept=".json,application/json"></label>
+        <button id="resetPool">Restore cards from riftbound.gg</button>
       </div>
-      <label for="deckJson">Wklej talię (JSON) lub wczytaj plik
-        <textarea id="deckJson" spellcheck="false" placeholder='{"name":"Moja talia","legend":"Jinx - Loose Cannon","champion":"...","main":{"Karta":3},"runes":{"Fury Rune":6,"Chaos Rune":6},"battlefields":["...","...","..."]}'></textarea>
+      <label for="deckJson">Paste a deck (JSON) or load a file
+        <textarea id="deckJson" spellcheck="false" placeholder='{"name":"My deck","legend":"Jinx - Loose Cannon","champion":"...","main":{"Card":3},"runes":{"Fury Rune":6,"Chaos Rune":6},"battlefields":["...","...","..."]}'></textarea>
       </label>
       <div class="row">
-        <input id="deckFile" type="file" accept=".json,application/json" aria-label="Plik talii">
-        <button id="addDeck">Dodaj talię</button>
-        <button id="copyDeck">Kopiuj moją wybraną talię jako JSON</button>
+        <input id="deckFile" type="file" accept=".json,application/json" aria-label="Deck file">
+        <button id="addDeck">Add deck</button>
+        <button id="copyDeck">Copy my selected deck as JSON</button>
       </div>
       <div id="dataMsg" class="msg" hidden></div>
       <details>
-        <summary>Tekst kart z wylosowanych talii, którego silnik nie rozumie</summary>
+        <summary>Card text from the rolled decks that the engine doesn't understand</summary>
         <ul class="list" id="unsupported"></ul>
       </details>
     </section>
@@ -187,30 +195,30 @@
   <!-- ============ RULES ============ -->
   <div data-screen="rules" class="table" hidden>
     <section class="panel" aria-labelledby="h-rules">
-      <h2 id="h-rules">Jak grać i co działa</h2>
-      <p class="note">Twoja tura: przeciągnij kartę z ręki na stół, żeby ją zagrać, albo dotknij jej, żeby obejrzeć i zagrać przyciskiem. Kartę z celem możesz upuścić prosto na jednostkę. Gdy karta potrzebuje celu, dotknij pulsującej jednostki. Żeby zająć pole lub zaatakować, zaznacz gotowe jednostki w bazie (zielona ramka) i dotknij „Wyślij tutaj” przy polu bitwy albo przeciągnij jednostkę na pole. Jednostkę z pola możesz cofnąć do bazy. Wejście na pole z wrogami zaczyna starcie: obie strony mogą zagrywać czary Action i Reaction, potem jest walka. Na koniec dotknij „Koniec tury”. Dotknięcie dowolnej innej jednostki lub nazwy pola pokazuje jej tekst.</p>
-      <p class="note">Tura: przebudzenie, punkty Hold, 2 runy (drugi gracz +1 w swojej pierwszej turze), dobranie karty, faza główna, koniec tury. Runa daje 1 Energię przez wyczerpanie albo 1 Moc swojej domeny przez odesłanie na spód talii run. Punkty za zdobycie (Conquer) i utrzymanie (Hold) pola, każde pole raz na turę. Ostatni punkt z Conquer wymaga zdobycia wszystkich pól w tej turze. Wygrywa 8 punktów z przewagą.</p>
+      <h2 id="h-rules">How to play and what works</h2>
+      <p class="note">Your turn: drag a card from your hand onto the table to play it, or tap it to inspect it and play it with the button. A card with a target can be dropped straight onto a unit. When a card needs a target, tap the pulsing unit. To take a battlefield or attack, select ready units in your base (green border) and tap “Send here” on a battlefield, or drag a unit onto it. A unit on a battlefield can be recalled to base. Moving onto a battlefield with enemies starts a showdown: both sides can play Action and Reaction spells, then combat happens. Tap “End turn” when you're done. Tapping any other unit or a battlefield name shows its text. Right-click or long-press a card for its actions (Empower, abilities, Hidden). Press F or use the ☰ menu for full screen.</p>
+      <p class="note">Turn: awaken, Hold points, 2 runes (the second player gets +1 on their first turn), draw a card, main phase, end of turn. A rune gives 1 Energy by exhausting it, or 1 Power of its domain by recycling it to the bottom of the rune deck. You score for conquering (Conquer) and holding (Hold) battlefields, each battlefield once per turn. The final point from Conquer requires conquering every battlefield that turn. First to 8 points wins.</p>
       <details>
-        <summary>Zgodność z oficjalnymi zasadami (Core Rules, 16.07.2026)</summary>
-        <p class="note">Silnik sprawdzono z oficjalnym dokumentem Core Rules. Potwierdzone: losowanie pola bitwy w pojedynku (485.5), mulligan do 2 kart na spód talii (117), Burn Out (431), runa daje Energię przez wyczerpanie i Moc przez odesłanie (164.2), Accelerate za dodatkowe [1] i 1 Moc (805), po walce bez rozstrzygnięcia atakujący wracają do bazy (466), ostatni punkt z Conquer (471), drugi gracz dostaje dodatkową runę w pierwszej turze (485.7).</p>
-        <p class="note">Poprawione: wejście na niekontrolowane, puste pole otwiera starcie bez walki, w którym przeciwnik może odpowiedzieć czarami Action i Reaction (316.8). Ekwipunek trafia do bazy i może tam leżeć; założenie go na jednostkę to osobna, dobrowolna akcja z kosztem Equip (818). Przy „Discard N” sam wybierasz karty do odrzucenia. Karty z obowiązkowym dodatkowym kosztem („As an additional cost to play me…”: zabicie, cofnięcie na rękę lub wyczerpanie własnej jednostki albo ekwipunku) da się zagrać tylko wtedy, gdy ten koszt można zapłacić; dotyczy to też bota. Efekty „When you play me to a battlefield” działają tylko przy zagraniu jednostki na pole bitwy, a słowo „here” ogranicza cel do jednostek w tym samym miejscu. Hidden: w swojej turze możesz zapłacić 1 Moc dowolnej domeny i ukryć kartę zakrytą na kontrolowanym polu bitwy (jedna na pole; prawy przycisk na karcie albo przycisk w podglądzie). Od następnej tury zagrywasz ją stamtąd za 0, także w starciu, a cele muszą być na tym polu; jednostka wchodzi na to pole. Jeśli stracisz kontrolę nad polem, ukryta karta trafia na cmentarz (811, 421). Zdolności aktywowane (koszt {T}, Energia/Moc, „Kill this”, „Spend N XP”) jednostek, ekwipunku i legendy używasz z menu kontekstowego albo podglądu karty; te z Action/Reaction także w starciu. Słowa kluczowe: Level N i XP (Hunt daje XP przy zdobyciu lub utrzymaniu pola), Legion, Repeat (pytanie o dopłatę), Flow (zagranie z cmentarza, potem wygnanie), Predict i Vision (sam wybierasz, które karty idą na spód), Ambush (jednostka w starciu na pole, gdzie masz jednostki), Quick-Draw (ekwipunek jako Reaction, od razu zakładany), Weaponmaster (zakładasz ekwipunek z bazy taniej o 1 Moc), Backline, Disarm, Deflect (dopłata 1 Mocy za wskazanie) i Unique (limit 1 kopii). Wyzwalacze: „When you play a spell/unit/card”, „When I move (to a battlefield)”, „The first time I move each turn”, „When I conquer/hold” (także na jednostkach), „When I become Empowered”, „When a friendly unit dies”, „When you play a card from face down”. Opcjonalne koszty dodatkowe („You may pay … as an additional cost”) z efektami „if you paid”. Czasowe słowa kluczowe („Give a unit [Assault 2] this turn”), aury („Other friendly units have +1 Might here”, „Your Mechs have [Disarm]”), zniżki „I cost N less” (także z Legion), nazwane żetony (Recruit, Mech, Sand Soldier…), „score 1 point”, „kill a gear”, „return … from your trash”. Bot atakuje też jednostkami z Ganking z pola na pole. Deploy: ekwipunek z Deploy zagrywasz na dowolne pole bitwy i tam zostaje (⚑ na pasku pola). Daje aury „Friendly units here have…”, a jego efekty „when you conquer/hold here” działają. Ginie, gdy przeciwnik utrzyma to pole (830). „Move an enemy unit”: wybierasz, dokąd idzie (baza albo pole bitwy). „Choose one —”: tryb wybierasz przy zagraniu (bot wybiera najlepszy). „Move a friendly unit”: wybierasz jednostkę i pole; wejście na pole wroga zaczyna walkę ze zwykłym starciem; ruch w trakcie starcia czeka z walką, aż starcie się skończy. „You may pay X to Y” / „If you do”, Predict, cele efektów wyzwalanych i „up to N” wybierasz sam w trakcie rozpatrywania efektu. Warunki: „If you control another Mech…”, „I enter ready if…”, „I have +N Might while…”, „This costs N less if…”, „if a unit died this turn”, „if it's (not) your turn” i podobne. Runy z efektu karty wchodzą gotowe, chyba że tekst mówi „exhausted” (430.2). Might może spaść do 0 (143.2). Walka leczy wszystkie jednostki (466.1). Każde pole można zapunktować raz na turę, także w turze przeciwnika (470). Jednostki można zagrać na kontrolowane pole bitwy (355.2). Linie „[Empowered]” działają tylko u wzmocnionej jednostki (828), wcześniej silnik błędnie dawał je od razu. Stos (330s): każdy czar i każda zdolność (poza Add) czekają na odpowiedź przeciwnika, także poza starciem; ostatnia zagrana Reakcja rozpatruje się pierwsza. Kontry („Counter a spell”, z limitami kosztu, „unless its controller pays”, Abandon, Lilting Lullaby, „This can't be countered”) da się zagrać tylko na czar przeciwnika na stosie. Add: Energia i Moc trafiają do puli (widać ją przy runach), wydają się przed runami i przepadają na koniec tury; darmowe źródła „{T}: [Add]” płacą same, gdy brakuje run. Burn N pali wierzch talii (przy pustej talii jest Burn Out). Show Off (832): przy zagraniu możesz pokazać pasującą kartę z ręki. Zdolności „When you…”, „At the start of your Beginning Phase”, „At the end of your turn” i „When you win a combat” działają także na legendzie i kontrolowanych polach bitwy. Żetony Gold. „You may play me to an open / occupied enemy battlefield”.</p>
-        <p class="note">Jeszcze nie: obrażenia w walce rozdziela komputer (najpierw Tank, potem najsłabsze), statyczne zdolności legend i pól bitwy (zmiany kosztów, limity) jeszcze nie działają.</p>
+        <summary>Compliance with the official rules (Core Rules, 2026-07-16)</summary>
+        <p class="note">The engine was checked against the official Core Rules document. Confirmed: battlefield selection in a duel (485.5), mulligan of up to 2 cards to the bottom of the deck (117), Burn Out (431), runes give Energy by exhausting and Power by recycling (164.2), Accelerate for an extra [1] and 1 Power (805), attackers return to base after an unresolved combat (466), the final Conquer point (471), the second player gets an extra rune on their first turn (485.7).</p>
+        <p class="note">Implemented: moving to an uncontrolled, empty battlefield opens a showdown without combat in which the opponent can respond with Action and Reaction spells (316.8). Gear goes to your base and can stay there; equipping it to a unit is a separate, optional action with an Equip cost (818). For “Discard N” you choose the cards. Cards with a mandatory additional cost can only be played when that cost can be paid, for the bot too. “When you play me to a battlefield” only triggers when the unit is played to a battlefield, and “here” limits targets to the same location. Hidden: on your turn, pay 1 Power of any domain to hide a card face down on a battlefield you control (one per battlefield); from next turn you can play it from there for 0, also in a showdown (811, 421). Activated abilities ({T}, Energy/Power costs, “Kill this”, “Spend N XP”) of units, gear and legends are used from the context menu or card preview. Keywords: Level and XP, Hunt, Legion, Repeat, Flow, Predict, Vision, Ambush, Quick-Draw, Weaponmaster, Backline, Disarm, Deflect, Unique, Deploy, Empower, Show Off (832), Burn, Gold tokens. Triggers, auras, timed keywords, optional additional costs, “Choose one”, conditions and every legend's abilities are supported. The chain (330s): every spell and ability (except Add) waits for the opponent's response, also outside showdowns; the last Reaction played resolves first. Counters can only be played on an opponent's spell on the chain. Add puts Energy and Power into a pool that empties at end of turn. Runes from card effects enter ready unless the text says “exhausted” (430.2). Might can drop to 0 (143.2). Combat heals all units (466.1). Each battlefield can be scored once per turn, also on the opponent's turn (470). Units can be played to a battlefield you control (355.2). “[Empowered]” lines only work on an empowered unit (828).</p>
+        <p class="note">Not yet: combat damage is assigned by the computer (Tank first, then the weakest units).</p>
       </details>
       <details>
-        <summary>Co silnik rozumie z tekstu kart</summary>
-        <p class="note">Słowa kluczowe: Accelerate, Assault, Shield, Tank, Temporary, Action, Reaction, „I enter ready”. Efekty: obrażenia dla jednostki lub wszystkich wrogów, zabicie, ogłuszenie, dobieranie, buff, +X Might w tej turze, channel run, żetony jednostek, powrót do ręki, odwołanie do bazy, ekwipunek z +Might i kosztem Equip, Empower (827: zapłać koszt, jednostka dostaje status Empowered, a jej linie „Empowered” z +Might, Assault, Shield i Tank zaczynają działać). Empower i inne akcje karty są pod prawym przyciskiem myszy albo po przytrzymaniu karty palcem. Wyzwalacze: zagranie, Deathknell, Conquer, Hold. Resztę tekstu silnik pomija; podgląd karty mówi, co dokładnie.</p>
+        <summary>What the engine understands from card text</summary>
+        <p class="note">Every card text in the pool is handled, either by the text parser or by a hand-written script. Card actions such as Empower and activated abilities are on the right mouse button or a long press on the card. The card preview tells you exactly what is automated.</p>
       </details>
       <details>
-        <summary>Czego jeszcze brakuje</summary>
-        <p class="note">Statyczne zdolności legend i pól bitwy, część efektów „instead” i „for each”, rzadsze wyzwalacze (stun, obrażenia, dobieranie), „Look at / reveal”, ręczny rozdział obrażeń w walce. Pełna lista: design/braki-mechanik.md w repozytorium.</p>
+        <summary>What's still missing</summary>
+        <p class="note">Manual combat damage assignment and a few rare edge cases. Full list: design/braki-mechanik.md in the repository.</p>
       </details>
-      <p class="note">Nieoficjalny symulator fanowski do użytku prywatnego. Riftbound, nazwy kart, teksty i grafiki należą do Riot Games. Dane kart pochodzą z riftbound.gg; grafiki są wczytywane z ich serwera i nie są przechowywane w aplikacji.</p>
+      <p class="note">Unofficial fan simulator for private use. Riftbound, card names, texts and art belong to Riot Games. Card data comes from riftbound.gg; art is loaded from their server and is not stored in the app.</p>
     </section>
   </div>
 </div>
 
 <div class="actionbar" id="actionbar" hidden><div class="in">
-  <button class="gmenu" data-act="gamemenu" aria-label="Menu gry">☰</button>
+  <button class="gmenu" data-act="gamemenu" aria-label="Game menu">☰</button>
   <div class="prompt" id="prompt" aria-live="polite"></div>
   <div class="recent" id="recent"></div>
   <div class="btns" id="btns"></div>
