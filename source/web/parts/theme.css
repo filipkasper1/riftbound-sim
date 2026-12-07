@@ -382,7 +382,7 @@ h1, h2, h3, .panel h2, .sheet h3, .mtile b, button.primary, .btns .endturn, .btn
 .unit.gtile.gok .body { outline-color: var(--glow-ok); box-shadow: 0 0 12px var(--glow-ok); }
 .unit.gtile.o1 .body { outline-color: rgba(255,120,110,.55); }
 /* Legend status on the avatar: exhausted / empowered / has a usable ability */
-.avwrap.lex .avatar { filter: grayscale(.75) brightness(.6); }
+
 .avwrap.lok .avatar { box-shadow: 0 0 0 2px var(--glow-ok), 0 0 14px var(--glow-ok); }
 .avwrap .lemp, .avwrap .lzz { position: absolute; z-index: 3; font-style: normal; font-weight: 700; line-height: 1; pointer-events: none; }
 .avwrap .lemp { top: -4px; right: -4px; background: #ffd257; color: #2a1a00; border-radius: 50%; width: 18px; height: 18px; display: grid; place-items: center; font-size: .7rem; box-shadow: 0 0 8px #ffd257; }

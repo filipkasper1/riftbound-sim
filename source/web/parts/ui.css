@@ -113,7 +113,7 @@ body.ingame .wrap { padding-top: 8px; }
 .rc .rf { position: absolute; inset: 0; display: grid; place-items: center; }
 .rc .rf svg { width: 62%; height: 62%; color: rgba(255,255,255,.9); }
 .rc .rimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.rc.ex { transform: rotate(90deg) scale(.86); filter: grayscale(.8) brightness(.5); margin: 0 calc(var(--rw) * .2); }
+.rc.ex { transform: rotate(90deg) scale(.86); margin: 0 calc(var(--rw) * .2); }
 .rc:not(.ex) { box-shadow: 0 0 0 1.5px rgba(255,255,255,.7), 0 0 8px var(--g), 0 2px 5px rgba(0,0,0,.5); }
 .hud.me .rc { --rw: 30px; }
 

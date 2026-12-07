@@ -99,7 +99,7 @@
 .unit .tags { position: absolute; right: -4px; top: -4px; display: flex; flex-direction: column; gap: 2px; z-index: 2; }
 .unit .tags i { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: .6rem; font-weight: 700; background: #1d1d1d; border: 1.5px solid #d9b45a; color: #fff; }
 .unit .tags i svg { width: 11px; height: 11px; }
-.unit.ex .body { filter: grayscale(.7) brightness(.62); }
+
 .unit.ex .zz { position: absolute; left: 4px; top: 3px; font-family: var(--body-font); font-size: .55rem; color: rgba(255,255,255,.8); z-index: 2; }
 .unit.can .body { box-shadow: 0 0 0 2px var(--glow-ok), 0 0 14px var(--glow-ok); }
 .unit.sel .body { box-shadow: 0 0 0 3px var(--glow-sel), 0 0 20px var(--glow-sel); transform: translateY(-6px); filter: none; }
@@ -234,3 +234,21 @@
   .rift { width: auto; height: 2px; background: linear-gradient(90deg, var(--line), var(--gold), var(--line)); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* Tapped (exhausted) cards turn 90 degrees like on a real table; scaled so the turned card fits its own slot. */
+.unit .body { transform-origin: 50% 50%; }
+.unit.ex .body { transform: rotate(90deg) scale(var(--tapS, .88)); }
+.unit.gtile { --tapS: .78; }
+.unit.tapin .body { animation: tapIn .42s cubic-bezier(.3, .7, .3, 1) both; animation-delay: var(--tapd, 0ms); }
+.unit.tapout .body { animation: tapOut .42s cubic-bezier(.3, .7, .3, 1) both; animation-delay: var(--tapd, 0ms); }
+@keyframes tapIn { from { transform: none; } to { transform: rotate(90deg) scale(var(--tapS, .88)); } }
+@keyframes tapOut { from { transform: rotate(90deg) scale(var(--tapS, .88)); } to { transform: none; } }
+.rc.tapin { animation: rcIn .42s ease-out both; animation-delay: var(--tapd, 0ms); }
+.rc.tapout { animation: rcOut .42s ease-out both; animation-delay: var(--tapd, 0ms); }
+@keyframes rcIn { from { transform: none; } to { transform: rotate(90deg) scale(.86); } }
+@keyframes rcOut { from { transform: rotate(90deg) scale(.86); } to { transform: none; } }
+.avwrap .avatar { transition: none; }
+.avwrap.lex .avatar { transform: rotate(90deg); }
+.avwrap.tapin .avatar { animation: lgIn .42s ease-out both; animation-delay: var(--tapd, 0ms); }
+.avwrap.tapout .avatar { animation: lgOut .42s ease-out both; animation-delay: var(--tapd, 0ms); }
+@keyframes lgIn { from { transform: none; } to { transform: rotate(90deg); } }
+@keyframes lgOut { from { transform: rotate(90deg); } to { transform: none; } }

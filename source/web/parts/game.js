@@ -77,6 +77,10 @@ const now = () => performance.now();
 const live = (t0, dur) => t0 != null && now() - t0 < dur;
 const delay = (t0) => `animation-delay:-${Math.round(now() - t0)}ms`;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Tapping: exhausted cards turn 90 degrees. The turn animates only on the render where the state changed.
+const exPrev = new Map(), tapT = new Map();
+function tapCls(key, ex) { const pv = exPrev.get(key); exPrev.set(key, ex); if (pv !== undefined && pv !== ex) tapT.set(key, now()); const t = tapT.get(key);
+  return !reduced && live(t, 420) ? { cls: ex ? " tapin" : " tapout", st: `--tapd:-${Math.round(now() - t)}ms;` } : { cls: "", st: "" }; }
 
 function resetFx() {
   Object.assign(fx, { prev: new Map(), enter: new Map(), moved: new Map(), hit: new Map(), float: new Map(), ghosts: [], clash: null, spot: null, banner: null,
@@ -495,15 +499,15 @@ function unitHtml(u, myMain, tgt) {
   const hit = !reduced && live(fx.hit.get(u.uid), 600) ? `<span class="hit" style="${delay(fx.hit.get(u.uid))}"></span>` : "";
   const fl = fx.float.get(u.uid);
   const float = fl && live(fl.t0, 1100) ? `<span class="float" style="${delay(fl.t0)}">${fl.txt}</span>` : "";
-  const boosted = u.buffed || u.temp > 0 || u.gear > 0;
+  const boosted = u.buffed || u.temp > 0 || u.gear > 0, tp = tapCls("u" + u.uid, u.exhausted);
   const canEmp = myMain && u.owner === ME && G.canEmpower(G.players[ME], u);
   const tags = [u.tank ? `<i title="Tank" style="color:#9ad3ff">${ICON.tank}</i>` : "",
     u.empowered ? '<i class="emp on" title="Empowered">⚡</i>' : canEmp ? '<i class="emp can" title="You can Empower: right-click or long-press">⚡</i>' : "", u.stunned ? '<i title="Stunned" style="color:#ffd257">✶</i>' : "",
     u.damage ? `<i title="Damage" style="background:#7a120a;color:#fff">−${u.damage}</i>` : ""].join("");
-  return `<button class="unit o${u.owner} ${u.exhausted ? "ex" : ""} ${sel ? "sel" : movable ? "can" : ""} ${tgt.has(u) ? "tgt" : ""} ${anim}" style="${style}" data-unit="${u.uid}"
+  return `<button class="unit o${u.owner} ${u.exhausted ? "ex" : ""} ${sel ? "sel" : movable ? "can" : ""} ${tgt.has(u) ? "tgt" : ""} ${anim}${tp.cls}" style="${style};${tp.st}" data-unit="${u.uid}"
     aria-label="${esc(u.card.name)}, Might ${u.might}${u.exhausted ? ", exhausted" : ""}">
     <span class="body mc">${miniCard(u.card, u.might, boosted ? "up" : u.might < (u.card.might || 0) ? "down" : "")}${hit}</span>
-    ${u.exhausted ? '<span class="zz">zZ</span>' : ""}<span class="tags">${tags}</span>${float}</button>`;
+    <span class="tags">${tags}</span>${float}</button>`;
 }
 // A unit on the board: the printed card layout (art, cost, Might tab, name bar) cut off above the rules box.
 function miniCard(c, might, cls = "") {
@@ -519,11 +523,12 @@ function ghostHtml(g) {
 
 // Runes as small cards: tapped (rotated) when exhausted, like on a real table.
 const runeImg = (dom) => { const c = pool[`${dom} Rune`]; return c && c.img ? c : null; };
+let legSt = ""; function legTap(p) { const t = tapCls("L" + p.idx, !!p.legendExh); legSt = t.st; return t.cls; }
 function runesHtml(p) {
   if (!p.runes.length) return '<span class="emptyz">no runes</span>';
-  return p.runes.map((r) => {
-    const dom = r.card.domains[0];
-    return `<span class="rc ${r.exhausted ? "ex" : ""}" style="--g:${dcol(dom)}" title="${esc(DOMPL[dom] || dom)}${r.exhausted ? " (wyczerpana)" : " (gotowa)"}">
+  return p.runes.map((r, ri) => {
+    const dom = r.card.domains[0], tp = tapCls(`r${p.idx}.${ri}`, r.exhausted);
+    return `<span class="rc ${r.exhausted ? "ex" : ""}${tp.cls}" style="--g:${dcol(dom)};${tp.st}" title="${esc(DOMPL[dom] || dom)}${r.exhausted ? " (wyczerpana)" : " (gotowa)"}">
       <i class="ri ri-${String(dom).toLowerCase()} rr rimg"></i></span>`;
   }).join("");
 }
@@ -543,7 +548,7 @@ function hudHtml(p, isMe) {
     : `<span class="cardback" title="Cards in the bot's hand">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span><b>${p.hand.length}</b>
        <span>Deck <b>${p.library.length}</b></span>${p.championZone ? `<button class="chip" data-champview="1">Champion: ${esc(shortName(p.championZone))}</button>` : ""}`;
   return `<div class="hud ${isMe ? "me" : "bot"} ${G.active === pi && G.phase !== "over" ? "active" : ""}">
-    <span class="avwrap ${p.legendExh ? "lex" : ""} ${isMe && legAbOk(p) ? "lok" : ""}"><button class="avatar" style="${artBg(leg)}; border:none; padding:0" data-legend="${pi}" aria-label="Legend ${esc(leg.name)}${p.legendExh ? ", exhausted" : ""}${G.legEmp(p, leg) ? ", empowered" : ""}">${glyph(leg)}<span>${ini(leg)}</span>${scan(leg, "crop")}</button>${G.legEmp(p, leg) ? '<i class="lemp" title="Legend Empowered">⚡</i>' : ""}${p.legendExh ? '<i class="lzz" title="Legend exhausted">zZ</i>' : ""}</span>
+    <span class="avwrap ${p.legendExh ? "lex" : ""}${legTap(p)} ${isMe && legAbOk(p) ? "lok" : ""}" style="${legSt}"><button class="avatar" style="${artBg(leg)}; border:none; padding:0" data-legend="${pi}" aria-label="Legend ${esc(leg.name)}${p.legendExh ? ", exhausted" : ""}${G.legEmp(p, leg) ? ", empowered" : ""}">${glyph(leg)}<span>${ini(leg)}</span>${scan(leg, "crop")}</button>${G.legEmp(p, leg) ? '<i class="lemp" title="Legend Empowered">⚡</i>' : ""}</span>
     <div style="min-width:0"><div class="nm">${isMe ? "You" : "Bot"}<small>${esc(shortName(leg))}</small></div><div class="track" aria-label="${p.points} of ${RB.VICTORY_SCORE} points">${track}</div></div>
     <div class="bigpts">${p.points}<small>/ ${RB.VICTORY_SCORE} PTS</small></div>
     <div class="hudrow">${extra}</div>
@@ -556,13 +561,13 @@ function gearTiles(p) {
   const isMe = p.idx === ME, seen = new Map();
   return p.gear.map((c, i) => {
     const k = seen.get(c) || 0; seen.set(c, k + 1);
-    const ex = k < (p.gearExh.get(c) || 0), prof = RB.profile(c), myMain = isMe && ui.mode === "main" && G.active === ME && !ui.busy;
+    const ex = k < (p.gearExh.get(c) || 0), tp = tapCls(`g${p.idx}.${i}`, ex), prof = RB.profile(c), myMain = isMe && ui.mode === "main" && G.active === ME && !ui.busy;
     const can = myMain && G.canEquip(p, c), [e, pw] = prof.equipCost || [0, 0];
     const abl = isMe && G.abilitiesOf(p).some((a) => a.kind === "gear" && a.card === c && abilityOk(a));
     const badge = prof.equip ? (can ? `Equip ${e}${pw ? "+" + pw : ""}` : `+${prof.equip}`) : "⚙";
-    return `<button class="unit gtile o${p.idx} ${ex ? "ex" : ""} ${can || abl ? "gok" : ""}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}${can ? " · click to attach" : ""}" aria-label="Gear ${esc(c.name)}${ex ? ", exhausted" : ""}">
+    return `<button class="unit gtile o${p.idx} ${ex ? "ex" : ""}${tp.cls} ${can || abl ? "gok" : ""}" style="${tp.st}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}${can ? " · click to attach" : ""}" aria-label="Gear ${esc(c.name)}${ex ? ", exhausted" : ""}">
       <span class="body"><span class="art" style="${artBg(c)}">${glyph(c)}<span class="ini">${ini(c)}</span>${scan(c, "crop")}</span><span class="un">${esc(shortName(c))}</span></span>
-      ${ex ? '<span class="zz">zZ</span>' : ""}<span class="gk ${prof.equip ? "eq" : ""}">${badge}</span></button>`;
+      <span class="gk ${prof.equip ? "eq" : ""}">${badge}</span></button>`;
   }).join("");
 }
 function gearChips(p, isMe) {
