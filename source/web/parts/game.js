@@ -15,9 +15,15 @@ const frameBg = (c) => c.domains.length
 // outside images (as the Claude artifact viewer does), every image fails and the procedural art stays.
 const IMG = { on: store.get("rb-img") !== "0", ok: 0, fail: 0 };
 const imgUrl = (c) => (IMG.on && c.img && !(IMG.fail >= 3 && !IMG.ok) ? `https://static.dotgg.gg/riftbound/cards/${encodeURIComponent(c.img)}.webp` : null);
+// The board is re-rendered on every tap, which recreates the <img> tags. Lazy/async images then show blank for a frame
+// (flicker on phones). So once a scan has loaded, keep a decoded copy in memory and render it eagerly and synchronously.
+const IMGC = new Map();
+function imgDone(el) { IMG.ok++; const u = el.getAttribute("src"); if (!IMGC.has(u)) { const im = new Image(); im.referrerPolicy = "no-referrer"; im.src = u; if (im.decode) im.decode().catch(() => {}); IMGC.set(u, im); } }
 function scan(c, cls) {
   const u = imgUrl(c);
-  return u ? `<img class="${cls}" src="${u}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="IMG.ok++" onerror="imgFail(this)">` : "";
+  if (!u) return "";
+  return IMGC.has(u) ? `<img class="${cls}" src="${u}" alt="" decoding="sync" referrerpolicy="no-referrer" onerror="imgFail(this)">`
+    : `<img class="${cls}" src="${u}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="imgDone(this)" onerror="imgFail(this)">`;
 }
 function imgFail(el) {
   el.remove(); IMG.fail++;

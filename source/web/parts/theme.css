@@ -425,3 +425,6 @@ body.ingame .wrap { padding-bottom: calc(var(--abh, 64px) / var(--uiz, 1) + 10px
 .cf.rb.mini .cost { transform: scale(1.15); transform-origin: top left; }
 .cf.rb.mini .mt { transform: scale(1.25); transform-origin: top right; }
 .cf.rb.mini .mt.up span { color: #7dff9a; } .cf.rb.mini .mt.down span { color: #ff8a7a; }
+/* Phones: no grey tap flash on cards/buttons, and card images stay on their own layer while the board re-renders. */
+html { -webkit-tap-highlight-color: transparent; }
+.cf img, .unit img, .avatar img, .bfstrip img { backface-visibility: hidden; }
