@@ -1007,4 +1007,96 @@
   S("Ocean Drake", { full: true, prof: { playOpen: true }, play: async (g, p, x) => { const cs = anyAt(g, p, (u) => !tag(u.card, "Dragon") && u !== x.src); const u = await g.choose(p, cs, { optional: true, def: maxBy(cs.filter((v) => v.owner !== p.idx), val), label: "na rękę" }); g.bounceU(u); } });
   S("Ol' Poro", { full: true, canPlay: (g, p) => (p.turnsTaken || 0) > 3 });
   S("Orianna - Exquisite", { prof: { noCombatDmg: (g, u) => !(atBf(u) && (g.battlefields[u.loc].gear.some((d) => d.owner === u.owner) || g.unitsOf(u.owner, u.loc).some((v) => (v.equipment || []).length))) } });
+  // ------------------------------------------------------------------ units O–S
+  const revealTop = (g, p) => { const c = p.library[p.library.length - 1]; if (c) g.log(`${g.pname(p)} odkrywa ${c.name}`, "play", { p: p.idx }); return c; };
+  const mightyCard = (c) => c.type === "Unit" && c.might >= 5;
+  const xpOpt = (xp, energy = 0, botUse = true) => ({ xpCut: { xp, energy, botUse } });
+  const killFriendlyAny = async (g, p, not) => { const us = g.mine(p).filter((u) => u !== not), gs = g.allGear(p.idx); if (!us.length && !gs.length) return false;
+    const i = us.length && gs.length ? await g.option(p, "Co zabić?", ["Jednostkę", "Ekwipunek"], gs.some((c) => c.isToken) ? 1 : 0) : us.length ? 0 : 1;
+    if (i === 0) g.killU(await g.choose(p, us, { score: (u) => -val(u), label: "zabij" })); else { const [c] = await g.pickCards(p, gs, { min: 1, max: 1, title: "Zniszcz ekwipunek", def: [[...gs].sort((a, b) => a.energy - b.energy)[0]] }); if (c) await g.killGear(c); }
+    await g.cleanup(); return true; };
+  S("Orianna - Mechanical Marvel", { full: true, prof: { discount: (g, p, c, u) => (c.type === "Gear" && atBf(u) && u._omT !== g.turn ? (c.energy > 0 ? { energy: 1 } : { power: 1 }) : null), discountUsed: (g, u) => { u._omT = g.turn; } } });
+  const ornn = async (g, p) => lookPick(g, p, 4, (c) => c.type === "Gear", "Weź ekwipunek");
+  S("Ornn - Blacksmith", { full: true, play: ornn, hold: ornn });
+  S("Ornn - Forge God", { prof: { dyn: (g, u) => ({ might: g.allGear(u.owner).length }) } });
+  S("Overloaded Traveler", { full: true, prof: { dyn: (g, u) => (atBf(u) && g.battlefields[u.loc].gear.some((d) => d.owner === u.owner) ? { might: 1 } : null) } });
+  S("Overzealous Fan", { full: true, defend: async (g, p, x) => { const me = x.src; if (!me) return; const cs = g.foes(p, me.loc); if (!cs.length || !await g.yes(p, "Overzealous Fan: poświęcić się, żeby odesłać atakującego do bazy?", cs.some((u) => u.might > me.might))) return; const u = await g.choose(p, cs, { score: val, label: "do bazy" }); g.killU(me); if (u) { u.loc = BASE; g.log(`${u.card.name} wraca do bazy`, "move"); } await g.cleanup(); } });
+  S("Pakaa Protector", { full: true, move: async (g, p, x) => { const c = revealTop(g, p); if (!c) return; if (c.type === "Unit") g.draw(p, 1); else { p.library.pop(); p.trash.push(c); tempM(x.src, 2); } } });
+  S("Party Crasher", { cost: (g, p) => g.mine(p).filter((u) => u.exhausted).length });
+  S("Perched Grimwyrm", { full: true, prof: { onlyConq: true }, canPlay: (g, p) => p.conqT === g.turn && (p.conqSet || new Set()).size > 0 });
+  S("Petal Pixie", { full: true, prof: { dyn: (g, u) => (atBf(u) ? { might: g.unitsOf(u.owner, u.loc).filter((v) => v.temporary || v.prof.temporary).length } : null) } });
+  S("Pickpocket", { full: true, play: async (g, p) => { const gs = g.allGear().filter((c) => c.energy <= 1); const [c] = gs.length ? await g.pickCards(p, gs, { min: 0, max: 1, title: "Zniszcz ekwipunek (koszt ≤1)", def: gs.filter((c) => g.gearOwner(c) !== p.idx).slice(0, 1) }) : []; if (c) { await g.killGear(c); g.gainGold(p, false); } } });
+  S("Piltovan Guidebot", { full: true, cast_card: async (g, p, x) => { const me = x.src; if (!me || !x.card) return; const cur = me.card.might + (me._gbT === g.turn ? me._gbD : 0), nv = x.card.energy; if (nv === cur || !await g.yes(p, `Guidebot: bazowa Might = ${nv}?`, nv > cur)) return; me.temp += nv - cur; me._gbD = nv - me.card.might; me._gbT = g.turn; } });
+  S("Pit Crew", { full: true, cast_gear: async (g, p, x) => { if (x.src) x.src.exhausted = false; } });
+  S("Plaza Guardian", { cost: (g, p) => g.allGear(p.idx).length });
+  S("Poppy - Defender of the Meek", { prof: xpOpt(3, 3) });
+  S("Poppy - Paragon", { play: async (g, p, x) => { if (opp(g, p).points >= RB.VICTORY_SCORE - 3) { if (x.src) x.src.exhausted = false; p.xp += 3; } } });
+  S("Prepared Neophyte", { full: true, prof: { dyn: (g, u) => (g.players[u.owner].bigSpellT === g.turn ? { might: 4 } : null) } });
+  S("Prize of Progress", { full: true, prof: { onGearAbility: async (g, u) => tempM(u, 1) } });
+  S("Profiteer", { full: true, play: async (g, p, x) => {
+    const has = g.mine(p).filter((u) => u.empowered), want = g.mine(p).filter((u) => u.prof.empower && !u.empowered);
+    if (!has.length || !want.length) return;
+    const a = await g.choose(p, has, { optional: true, def: maxBy(has, (u) => -u.might), label: "odbierz wzmocnienie" }); if (!a) return;
+    const b = await g.choose(p, want.filter((u) => u !== a), { score: (u) => u.might, label: "wzmocnij" }); if (!b) return;
+    a.empowered = false; a.empN = 0; b.empowered = true; b.empN = 1; g.log(`${g.pname(p)} przenosi wzmocnienie z ${a.card.name} na ${b.card.name}`, "play", { p: p.idx });
+  } });
+  S("Punching Poro", { prof: { empower: { energy: 0, power: 0, domains: [], exhaust: false, discardAny: true }, emp: { ...EMP0, might: 1 } } });
+  S("Pyke - Returned", { full: true, prof: { onEnemyDies: async (g, me) => { if (atBf(me) && me._pkT !== g.turn) { me._pkT = g.turn; g.gainGold(g.players[me.owner], false); } } } });
+  S("Raging Firebrand", { full: true, play: async (g, p) => { p.nextSpellCutT = g.turn; p.nextSpellCut = 5; } });
+  S("Raging Soul", { full: true, prof: { dyn: (g, u) => (g.players[u.owner].discT === g.turn ? { assault: 1, ganking: true } : null) } });
+  S("Ravenbloom Prefect", { full: true, prof: { onFoeGear: async (g, me, c, q) => { const p = g.players[me.owner]; if (!q.gear.includes(c) && !g.battlefields.some((b) => b.gear.some((d) => d.card === c))) return; if (!await g.yes(p, `Ravenbloom Prefect: wygnać się, żeby wygnać ${c.name}?`, c.energy >= 3)) return; g.banishU(me); g.removeGear(c); if (!c.isToken) q.banished.push(c); g.log(`${c.name} zostaje wygnany`, "death"); } } });
+  S("Raving Witness", { full: true, move: async (g, p) => { const c = revealTop(g, p); if (!c) return; if (mightyCard(c)) g.draw(p, 1); else { p.library.pop(); g.recycleCards(p, [c]); } } });
+  S("Reckless Innovator", { full: true, prof: { onExhaust: async (g, u) => { const p = g.players[u.owner]; const k = { energy: 0, power: 1, domains: ["Chaos"], use: "other" }; const i = await g.option(p, "Reckless Innovator: wybierz", ["Żeton Gold (wyczerpany)", "Zapłać {Chaos}: dobierz 1"], 0); if (i === 1 && g.canPay(p, k)) { g.pay(p, k); g.draw(p, 1); } else g.gainGold(p, false); } } });
+  S("Red Brambleback", { prof: { doubleConquer: true }, conquer: async (g, p) => { const u = await g.choose(p, g.mine(p).filter((v) => !v.buffed), { score: (v) => v.might, label: "buff" }); if (u) u.buffed = true; } });
+  S("Rek'Sai - Breacher", { prof: { accelAll: true } });
+  S("Rek'Sai - Swarm Queen", { full: true, attack: async (g, p, x) => {
+    const me = x.src; if (!me || !await g.yes(p, "Rek'Sai: odkryć 2 wierzchnie karty?", true)) return;
+    const top = g.top(p, 2); g.log(`${g.pname(p)} odkrywa ${top.map((c) => c.name).join(", ")}`, "play", { p: p.idx });
+    const ok = top.filter((c) => c.type !== "Rune" && g.canPay(p, c)); const [c] = ok.length ? await g.pickCards(p, ok, { min: 0, max: 1, title: "Zagraj jedną (płacisz koszt)", def: [maxBy(ok, (k) => k.energy)] }) : [];
+    if (c) { g.takeFromDeck(p, c); g.pay(p, c); const here = c.type === "Unit" && atBf(me) && await g.yes(p, `Zagrać ${c.name} tutaj?`, true); await g.playFree(p, c, here ? me.loc : BASE); }
+    g.recycleCards(p, top.filter((k) => k !== c));
+  } });
+  S("Rell - Magnetic", { attack: async (g, p, x) => { const me = x.src; if (!me) return; const eq = p.hand.filter((c) => c.type === "Gear" && RB.profile(c).equip && c.energy <= 2); const [c] = eq.length ? await g.pickCards(p, eq, { min: 0, max: 1, title: "Zagraj ekwipunek za darmo i załóż na Rell", def: [maxBy(eq, (k) => RB.profile(k).equip)] }) : []; if (!c) return; p.hand.splice(p.hand.indexOf(c), 1); await g.playFree(p, c, BASE); if (p.gear.includes(c)) g.attach(p, c, me, "Rell"); } });
+  S("Renata Glasc - Industrialist", { full: true, prof: { tokensReady: true } });
+  S("Renekton - Brute", { prof: { empAt: 10, emp: { ...EMP0, deflect: true, ganking: true } } });
+  S("Rengar - Pouncing", { prof: { playAttack: true } });
+  S("Rengar - Trophy Hunter", { prof: { playEnemy: true } });
+  S("Repair Specialist", { full: true, prof: { dyn: (g, u) => ({ assault: g.allGear(u.owner).length }) } });
+  S("Revna the Lorekeeper", { full: true, cast_spell: async (g, p, x) => { if (x.src && (p.lastSpellE || 0) >= 4) x.src.exhausted = false; } });
+  S("Rift Herald", { full: true, moveto: async (g, p) => lookPick(g, p, 3, (c) => c.type === "Unit", "Weź jednostkę"), deathknell: async (g, p) => {
+    const us = p.hand.filter((c) => c.type === "Unit" && g.canPay(p, { energy: 0, power: c.power, domains: c.domains })); const [c] = us.length ? await g.pickCards(p, us, { min: 1, max: 1, title: "Zagraj jednostkę z ręki (bez Energii)", def: [maxBy(us, (k) => k.energy)] }) : [];
+    if (c) { p.hand.splice(p.hand.indexOf(c), 1); await playIgnoringEnergy(g, p, c); }
+  } });
+  S("Riven - Deserter", { full: true, prof: { onAllyExhaust: async (g, me) => tempM(me, 1) }, abilities: [{ text: "Exhaust a friendly unit: Ready a unit (once per turn).", val: 0.3, canUse: (g, p, a) => a.unit._rvT !== g.turn && g.mine(p).some((u) => !u.exhausted) && g.mine(p).some((u) => u.exhausted),
+    run: async (g, p, x) => { const me = x.src; if (!me) return; me._rvT = g.turn; const a = await g.choose(p, g.mine(p).filter((u) => !u.exhausted), { score: (u) => -u.might + (atBf(u) ? -5 : 0), label: "wyczerpaj (koszt)" }); if (!a) return; a.exhausted = true; const b = await g.choose(p, g.units.filter((u) => u.exhausted && u !== a), { score: (u) => (u.owner === p.idx ? 100 : 0) + u.might, label: "przygotuj" }); if (b) b.exhausted = false; } }] });
+  S("Riven - Shattered", { attack: async (g, p, x) => { const me = x.src; if (!me) return; const n = 2 * (me.equipment || []).length; const u = await g.choose(p, enemyAt(g, p, (v) => v.loc === me.loc), { score: bestKill(n), label: "obrażenia" }); if (u && n) { const sv = g._actor; g._actor = p.idx; g.dmg(u, n); g._actor = sv; } } });
+  S("Royal Entourage", { full: true, play: async (g, p) => { const o = opp(g, p); const i = await g.option(p, "Royal Entourage", ["Przygotuj swoją legendę", "Wyczerp legendę przeciwnika", "Wyczerp swoją legendę", "Przygotuj legendę przeciwnika"], p.legendExh ? 0 : 1); if (i === 0) p.legendExh = false; else if (i === 1) o.legendExh = true; else if (i === 2) p.legendExh = true; else o.legendExh = false; } });
+  S("Ruin Runner", { full: true, prof: { untargetable: true } });
+  S("Rumble - Hotheaded", { full: true, prof: { auraFn: (g, src, u) => (tag(u.card, "Mech") ? { assault: 1 } : null) }, conquer: async (g, p, x) => {
+    const me = x.src, us = g.mine(p).filter((u) => u !== me), ms = p.trash.filter((c) => c.type === "Unit" && tag(c, "Mech")); if (!us.length || !ms.length) return;
+    const u = await g.choose(p, us, { optional: true, def: null, label: "przetasuj do talii (dla Mecha)" }); if (!u) return;
+    const cut = u.might; g.units.splice(g.units.indexOf(u), 1); if (!u.card.isToken) g.recycleCards(p, [u.card]); if (u.equipment) p.gear.push(...u.equipment);
+    const ok = ms.filter((c) => g.canPay(p, { energy: Math.max(0, c.energy - cut), power: c.power, domains: c.domains })); const [c] = ok.length ? await g.pickCards(p, ok, { min: 1, max: 1, title: "Zagraj Mecha z cmentarza", def: [maxBy(ok, (k) => k.might)] }) : [];
+    if (c) { g.pay(p, { energy: Math.max(0, c.energy - cut), power: c.power, domains: c.domains }); p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, BASE); }
+  } });
+  S("Sacred Protector", { full: true, prof: { noCombatDmg: (g, u) => !(atBf(u) && g.unitsOf(u.owner, u.loc).length === 2) } });
+  S("Safety Inspector", { full: true, prof: xpOpt(3, 0, true), play: async (g, p, x) => { for (const q of [p, opp(g, p)]) { if (q === p && x.paid) continue; const cs = g.unitsOf(q.idx); if (!cs.length) continue; g.killU(await g.choose(q, cs, { score: (u) => -val(u), label: "musisz zabić swoją jednostkę" })); } await g.cleanup(); } });
+  S("Sanctum Conservator", { full: true, cast_card: async (g, p, x) => { if (x.src && x.card && x.card.energy >= 7) x.src.exhausted = false; } });
+  S("Scorchclaw", { prof: { lvl: [{ n: 3, might: 1, enterReady: true }] } });
+  S("Scrutinizing Sergeant", { full: true, play: async (g, p) => { p.xp += g.mine(p).length; g.log(`${g.pname(p)} zdobywa ${g.mine(p).length} XP`, "play", { p: p.idx }); } });
+  S("Scuttle Crab", { full: true, play: async (g, p) => g.draw(p, 1), deathknell: async (g, p) => { const o = opp(g, p); g.log(`${g.pname(o)} pokazuje rękę: ${o.hand.map((c) => c.name).join(", ") || "pusta"}; zakryte: ${g.battlefields.filter((b) => b.hidden && b.hidden.owner === o.idx).map((b) => b.hidden.card.name).join(", ") || "brak"}`, "play", { p: o.idx }); p.xp += 1; } });
+  S("Seraphic Wyvern", { full: true, prof: { channelPlus: true } });
+  const recruit = async (g, p) => g.token(p, 1, "Recruit");
+  S("Seraphine - Not Alone", { full: true, play: recruit, prof: { onExhaust: async (g, u) => g.token(g.players[u.owner], 1, "Recruit"), dyn: (g, u) => ({ might: g.unitsOf(u.owner).filter((v) => v !== u && v.exhausted).length }) } });
+  const settB = async (g, p, x) => { if (!x.src) return; if (x.src.buffed) return; x.src.buffed = true; };
+  S("Sett - Brawler", { full: true, play: settB, conquer: settB, abilities: [{ text: "Spend my buff: Give me +4 Might this turn.", val: 0.5, timing: "action", canUse: (g, p, a) => a.unit.buffed, run: async (g, p, x) => { if (x.src && await g.spendBuff(x.src)) tempM(x.src, 4); } }] });
+  S("Sett - Kingpin", { prof: { dyn: (g, u) => ({ might: g.unitsOf(u.owner, u.loc).filter((v) => v.buffed).length }) } });
+  S("Shadow Assassin", { full: true, prof: { enterReadyIf: { k: "script", f: (g, pi) => g.players[pi].trash.some((c) => c.name === "Shadow Assassin") } } });
+  S("Shadow Order Disciple", { full: true, move: async (g, p, x) => { if (x.src && p.library.length > 2 && await g.yes(p, "Shadow Order Disciple: Burn 1 (z twojej talii), żeby dostać +1 Might?", atBf(x.src))) { g.burn(p, 1); tempM(x.src, 1); } } });
+  S("Shadow Watcher", { full: true, prof: { enterReadyIf: { k: "script", f: (g, pi) => g.players[pi].diedBeginT === g.turn && g.active === pi } } });
+  S("Shadowblade Lurker", { full: true, cost: (g, p) => 2 * p.trash.filter((c) => c.name === "Shadowblade Lurker").length });
+  S("Shen - Leader of the Kinkou Order", { hold: async (g, p, x) => { const me = x.src; if (me && atBf(me) && g.unitsOf(p.idx, me.loc).length === 2) await g.fx(p, "point", 1); } });
+  S("Shimmering Swimmer", { full: true, play: async (g, p, x) => { if (!await g.yes(p, "Shimmering Swimmer: zabić swoją jednostkę lub ekwipunek (dodatkowy koszt)?", g.allGear(p.idx).some((c) => c.isToken) && g.foes(p).some((u) => u.lethal <= 2))) return; if (!await killFriendlyAny(g, p, x.src)) return; const u = await g.choose(p, anyAt(g, p), { score: enemyFirst(p, 2), label: "2 obrażenia" }); g.dmg(u, 2); } });
+  S("Sivir - Ambitious", { conquer: async (g, p, x) => { const ex = g.lastExcess; if (!x.src || !ex || ex.turn !== g.turn || ex.att !== p.idx || ex.loc !== x.src.loc || ex.n < 5) return; const u = await g.choose(p, enemyAt(g, p), { optional: true, def: maxBy(enemyAt(g, p), val), label: `${ex.n} obrażeń` }); if (u) { const sv = g._actor; g._actor = p.idx; g.dmg(u, ex.n); g._actor = sv; } } });
+  S("Sivir - Mercenary", { prof: { dyn: (g, u) => { const p = g.players[u.owner]; return p.powT === g.turn && p.powSpent >= 2 ? { might: 2, ganking: true } : null; } } });
 })(typeof module !== "undefined" ? require("./engine.js") : RB);
