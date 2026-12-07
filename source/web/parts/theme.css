@@ -446,3 +446,10 @@ body.ingame .wrap { padding-left: max(10px, calc(env(safe-area-inset-left, 0px) 
 body.ingame .actionbar .in { padding-left: 6px; padding-right: 6px; }
 .rothint { top: max(8px, env(safe-area-inset-top, 0px)); left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); }
 .sheet-bg { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+/* iPhone camera (notch / Dynamic Island) and home indicator in portrait too: menus, settings and the deck builder
+   start below the camera, so their Back buttons can be tapped (also as a home-screen app). */
+body:not(.ingame) .wrap { padding-top: max(16px, calc(env(safe-area-inset-top, 0px) + 8px)); padding-bottom: max(150px, calc(env(safe-area-inset-bottom, 0px) + 150px)); }
+.sheet-bg { padding-top: env(safe-area-inset-top, 0px); }
+.sheet { max-height: calc(88vh - env(safe-area-inset-top, 0px)); }
+.bbar { bottom: env(safe-area-inset-bottom, 0px); }
+.banner, .spot { margin-top: env(safe-area-inset-top, 0px); }
