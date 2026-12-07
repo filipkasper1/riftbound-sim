@@ -5663,10 +5663,15 @@ const SFX = (() => {
   };
   // Browsers only start audio inside a user gesture. iOS Safari ignores pointerdown for this, so also listen to touchend / click,
   // and play one silent sample in that gesture (the classic iOS unlock).
-  const unlock = () => { if (!init()) return; try { const b = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource(); src.buffer = b; src.connect(ctx.destination); src.start(0); } catch (e) {}
-    if (ctx.state === "running") ["touchstart", "touchend", "click"].forEach((ev) => window.removeEventListener(ev, unlock, true)); };
+  // Listeners stay on for good: after the app is minimised iOS "interrupts" the context, and it can only be resumed from
+  // the next tap. If a tap can't revive it (an iOS bug after interruptions), the context is rebuilt; decoded sounds are kept.
+  let stuckT = null;
+  const unlock = () => { if (!init()) return; if (ctx.state === "running") return;
+    try { const b = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource(); src.buffer = b; src.connect(ctx.destination); src.start(0); } catch (e) {}
+    clearTimeout(stuckT); stuckT = setTimeout(() => { if (ctx && ctx.state !== "running" && !document.hidden) { try { ctx.close(); } catch (e) {} ctx = null; for (const k in bufs) if (bufs[k] === "loading") delete bufs[k]; init(); } }, 500); };
   ["pointerdown", "keydown", "touchstart", "touchend", "click"].forEach((ev) => window.addEventListener(ev, unlock, { capture: true, passive: true }));
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && ctx && ctx.state !== "running") ctx.resume().catch(() => {}); }); // back from another app
+  const back = () => { if (!document.hidden && ctx && ctx.state !== "running") ctx.resume().catch(() => {}); }; // back from another app (works on Android; iOS waits for a tap)
+  document.addEventListener("visibilitychange", back); window.addEventListener("pageshow", back); window.addEventListener("focus", back);
   const env = (g, t, a, d, v) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
   // A tone: freq (Hz), dur (s); o: type, vol, at (delay), slide (end freq), a (attack)
   const tone = (f, dur, o = {}) => {
