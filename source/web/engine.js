@@ -258,7 +258,7 @@ const RB = (() => {
     const rawAbil = (card.text || "").split(/\s+\/\s+/).filter((x) => /\{T\}\s*:|,\s*\{T\}/.test(x));
     // Rule 827: "[Empower] cost" = "[cost]: Empower this. Play only if not Empowered."
     // Rule 828: "[Empowered][>] text" is only active while this has the Empowered status.
-    if (card.type === "Gear" && !/\(equip\)$/.test(card.name)) for (const raw of (card.text || "").split(/\s+\/\s+/)) { const m = raw.match(/^[+-]?\d+ Might\s+(.+)$/i); if (m) { const f = profile(makeCard({ name: card.name + " (equip)", type: "Unit", might: 0, text: m[1], domains: card.domains || [] })); f._id = card.name; p.eqProf = f; } }
+    if (card.type === "Gear" && !/\(equip\)$/.test(card.name)) for (const raw of (card.text || "").split(/\s+\/\s+/)) { const m = raw.match(/^[+-]?\d+ Might\s+(.+)$/i); if (m) { const f = profile(makeCard({ name: card.name + " (equip)", type: "Unit", might: 0, text: m[1], domains: card.domains || [] })); f._id = card.name; p.eqProf = f; const tg = m[1].match(/^I am an? ([A-Z][\w']*)\.?$/); if (tg) p.eqTags = [tg[1]]; } }
     const segs = [];
     for (let raw of (card.text || "").split(/\s+\/\s+/)) {
       if (/^\[Empower\]/i.test(raw)) {
@@ -608,6 +608,7 @@ const RB = (() => {
   // ---------------------------------------------------------------- engine
   class GameOver extends Error {}
   const owner0 = (g, u) => g.players[u.owner];
+  const uTags = (u) => [...(u.card.tags || []), ...(u.equipment || []).flatMap((c) => profile(c).eqTags || [])]; // Experimental Hexplate: "I am a Mech"
 
   function mkUnit(card, owner, loc, exhausted, uid, pl = null) {
     return { card, owner, loc, damage: 0, buffed: false, temp: 0, gear: 0, stunned: false, empowered: false, uid, pl, tk: {}, moves: 0,
@@ -644,7 +645,7 @@ const RB = (() => {
         if (g) for (const src of g.units) if (src.owner === this.owner && src.prof.auras.length) for (const a of src.prof.auras) {
           if (a.who === "allother" && src === this) continue;
           if (a.here && src.loc !== this.loc) continue;
-          if (a.who === "tag" && !(this.card.tags || []).some((x) => x.toLowerCase() === a.tag || x.toLowerCase() + "s" === a.tag)) continue;
+          if (a.who === "tag" && !uTags(this).some((x) => x.toLowerCase() === a.tag || x.toLowerCase() + "s" === a.tag)) continue;
           b.push({ might: a.might, ...a.kws });
         }
         return b;
@@ -956,7 +957,7 @@ const RB = (() => {
       if (!ac) return [];
       if (ac.what === "gear") return [...p.gear];
       return this.unitsOf(p.idx).filter((u) => (ac.act !== "exhaust" || !u.exhausted) && (!ac.mighty || u.might >= 5)
-        && (!ac.tags || ac.tags.some((tg) => (u.card.tags || []).some((x) => x.toLowerCase() === tg))));
+        && (!ac.tags || ac.tags.some((tg) => uTags(u).some((x) => x.toLowerCase() === tg))));
     }
     addCostOk(p, card) { return !profile(card).addCost || this.addCostCands(p, card).length > 0; }
     // Hidden (rules 421, 811): on your turn, pay [A] (1 Power of any domain) to hide the card facedown at a battlefield
@@ -1227,7 +1228,8 @@ const RB = (() => {
       return (def || [...cards].sort((a, b) => (b.energy + b.power + b.might) - (a.energy + a.power + a.might))).slice(0, max);
     }
     async yes(p, title, def = true) { return p.agent.human ? await p.agent.ui.yesNo(this, p, title) : def; }
-    top(p, k) { return p.library.slice(Math.max(0, p.library.length - k)).reverse(); }  // [top, second, ...]
+    top(p, k) { const r = p.library.slice(Math.max(0, p.library.length - k)).reverse(); this.sawTop(p, r); return r; }
+    sawTop(p, cards) { for (const c of cards) if (profile(c).seenPlay) (this._seenQ ||= []).push([p, c]); } // Nocturne - Horrifying  // [top, second, ...]
     takeFromDeck(p, c) { const i = p.library.lastIndexOf(c); if (i >= 0) p.library.splice(i, 1); return c; }
     recycleCards(p, cards) { for (const c of cards) { this.takeFromDeck(p, c); p.library.unshift(c); } }
     // All damage goes through here: prevention, doubling, "kill it when it takes damage" and per-turn hooks.
@@ -1254,8 +1256,8 @@ const RB = (() => {
     }
     killU(u) { if (u && this.units.includes(u)) u.damage += 1e4; }
     bounceU(u) { if (!u || !this.units.includes(u)) return; if (u.loc !== BASE && profile(this.battlefields[u.loc].card).bfBounce) (this._bounceQ ||= []).push([this.battlefields[u.loc], u.owner]); this.units.splice(this.units.indexOf(u), 1); const o = this.players[u.owner]; if (u.equipment) o.gear.push(...u.equipment); if (!u.card.isToken) o.hand.push(u.card); }
-    banishU(u) { if (!u || !this.units.includes(u)) return; this.units.splice(this.units.indexOf(u), 1); const o = this.players[u.owner]; if (u.equipment) o.gear.push(...u.equipment); if (!u.card.isToken) o.banished.push(u.card); }
-    removeGear(c) { for (const q of this.players) { const i = q.gear.indexOf(c); if (i >= 0) { q.gear.splice(i, 1); return q; } } for (const u of this.units) if ((u.equipment || []).includes(c)) { u.equipment.splice(u.equipment.indexOf(c), 1); u.gear -= profile(c).equip || 0; return this.players[u.owner]; } for (const b of this.battlefields) { const i = b.gear.findIndex((x) => x.card === c); if (i >= 0) { const q = this.players[b.gear[i].owner]; b.gear.splice(i, 1); return q; } } return null; }
+    banishU(u) { if (!u || !this.units.includes(u)) return; this.units.splice(this.units.indexOf(u), 1); const o = this.players[u.owner]; if (u.equipment) o.gear.push(...u.equipment); if (!u.card.isToken) o.banished.push(u.card._orig || u.card); }
+    removeGear(c) { for (const q of this.players) { const i = q.gear.indexOf(c); if (i >= 0) { q.gear.splice(i, 1); return q; } } for (const u of this.units) if ((u.equipment || []).includes(c)) { u.equipment.splice(u.equipment.indexOf(c), 1); u.gear -= profile(c).equip || 0; if (u.card._orig && u.card._copyBy === c) u.card = u.card._orig; return this.players[u.owner]; } for (const b of this.battlefields) { const i = b.gear.findIndex((x) => x.card === c); if (i >= 0) { const q = this.players[b.gear[i].owner]; b.gear.splice(i, 1); return q; } } return null; }
     async killGear(c) {
       { const ow = this.gearOwner(c); if (ow != null && this._actor != null && this._actor !== ow && this.unitsOf(ow).some((u) => u.prof.gearDeflect)) { const k = { energy: 0, power: 1, domains: [], use: "other" }; const a = this.players[this._actor]; if (!this.canPay(a, k)) { this.log(`${c.name} has Deflect: the effect fails`, "play"); return; } this.pay(a, k); this.log(`${this.pname(a)} pays 1 Power for Deflect (${c.name})`, "play"); } }
       const b = this.battlefields.find((x) => x.gear.some((d) => d.card === c));
@@ -1346,7 +1348,7 @@ const RB = (() => {
       p.gear.splice(p.gear.indexOf(card), 1);
       p.gearExh.set(card, Math.min(p.gearExh.get(card) || 0, p.gear.filter((x) => x === card).length));
       holder.gear += profile(card).equip; (holder.equipment ||= []).push(card); (holder.attT ||= new Map()).set(card, this.turn);
-      if (holder.prof.onAttach) (this._attachQ ||= []).push([holder, card]);
+      if (holder.prof.onAttach || profile(card).onAttachSelf) (this._attachQ ||= []).push([holder, card]);
       this.log(`${this.pname(p)} attaches ${card.name} to ${holder.card.name} (${why})`, "play", { card, p: p.idx });
     }
     // Weaponmaster (rule 821): as it is played, you may attach an Equipment you control, paying its Equip cost minus [A].
@@ -1424,7 +1426,7 @@ const RB = (() => {
         }
         if (harmful && !t) {
           const noDefl = ["play", "playbf", "act"].includes(trigger) && !this.canPay(p, { energy: 0, power: 1, domains: [] });
-          const cs = this.unitsOf(o).filter((u) => !(noDefl && u.deflect) && !u.untgt && !(["recall", "move_enemy"].includes(e.kind) && u.loc === BASE)); // "to its base": a unit at a battlefield
+          const cs = this.unitsOf(o).filter((u) => !(noDefl && u.deflect) && !u.untgt && !(["recall", "move_enemy"].includes(e.kind) && (u.loc === BASE || u.prof.noEnemyMove))); // "to its base": a unit at a battlefield
           const d0 = p.agent.enemyTarget(this, p, e); t = await this.pickTarget(p, e, source, cs, cs.includes(d0) ? d0 : maxBy(cs, (u) => u.might * 10 + u.card.energy));
         }
         // Deflect (rule 812): an opponent's spell or ability that chooses this unit costs 1 more Power of any domain.
@@ -1480,7 +1482,7 @@ const RB = (() => {
             const mine = this.unitsOf(p.idx);
             if (e.who === "self") who = source && this.units.includes(source) ? [source] : [];
             else if (e.who === "all" || e.who === "allother") who = mine.filter((u) => (e.who === "all" || u !== source) && (hereLoc === null || u.loc === hereLoc));
-            else if (e.who === "tag") who = mine.filter((u) => (u.card.tags || []).some((x) => x.toLowerCase() === e.tag || x.toLowerCase() + "s" === e.tag));
+            else if (e.who === "tag") who = mine.filter((u) => uTags(u).some((x) => x.toLowerCase() === e.tag || x.toLowerCase() + "s" === e.tag));
             else if (e.who === "two") who = [...mine].sort((a, b) => b.might - a.might).slice(0, 2);
             else { const c = t && t.owner === p.idx ? t : null; if (c && !(e.who === "other" && c === source)) who = [c]; }
             for (const u of who) { u.temp += e.amount; Object.assign(u.tk, e.kws); }
@@ -1564,13 +1566,13 @@ const RB = (() => {
           case "silence": if (this._lastCountered) this.players[this._lastCountered.p].noSpells = this.turn; break;
           case "ready_self": if (source && this.units.includes(source)) source.exhausted = false; break;
           case "buff_self": if (source && this.units.includes(source)) source.buffed = true; break;
-          case "bounce": if (t) { this.units.splice(this.units.indexOf(t), 1); if (!t.card.isToken) this.players[t.owner].hand.push(t.card); } break;
+          case "bounce": if (t) { this.units.splice(this.units.indexOf(t), 1); if (!t.card.isToken) this.players[t.owner].hand.push(t.card._orig || t.card); } break;
           case "recall": if (t) t.loc = BASE; break;
           case "xp": p.xp += e.amount; this.log(`${this.pname(p)} gains ${e.amount} XP (total ${p.xp})`, "play", { p: p.idx }); break;
           case "predict": { // rule 436: look at the top N, recycle any number of them (the player chooses).
             const k = Math.min(e.amount, p.library.length);
             if (!k) break;
-            const top = p.library.slice(p.library.length - k).reverse(), pick = await p.agent.predict(this, p, top);
+            const top = p.library.slice(p.library.length - k).reverse(), pick = await p.agent.predict(this, p, top); this.sawTop(p, top);
             p.library.splice(p.library.length - k, k);
             const rec = top.filter((c, i) => pick.includes(i));
             p.library.unshift(...rec); p.library.push(...top.filter((c, i) => !pick.includes(i)).reverse());
@@ -1590,7 +1592,7 @@ const RB = (() => {
     }
     condOk(c, pi, u = null) {
       const p = this.players[pi], mine = this.unitsOf(pi).filter((x) => x !== u), en = this.unitsOf(this.opp(pi));
-      const hasTag = (x, tg) => (x.card.tags || []).some((t) => t.toLowerCase() === tg || t.toLowerCase() + "s" === tg) || x.card.name.toLowerCase().includes(tg);
+      const hasTag = (x, tg) => uTags(x).some((t) => t.toLowerCase() === tg || t.toLowerCase() + "s" === tg) || x.card.name.toLowerCase().includes(tg);
       switch (c.k) {
         case "tag": return mine.some((x) => hasTag(x, c.tag)) || (!c.other && p.gear.some((g) => (g.tags || []).some((t) => t.toLowerCase() === c.tag)));
         case "nounits": return !mine.length;
@@ -1665,7 +1667,7 @@ const RB = (() => {
         this.units.splice(this.units.indexOf(u), 1);
         const owner = this.players[u.owner];
         if (u.loc !== BASE && profile(this.battlefields[u.loc].card).bfDeath) (this._bfDeathQ ||= []).push([this.battlefields[u.loc], u]);
-        if (!u.card.isToken) (u.banishOnDie === this.turn ? owner.banished : owner.trash).push(u.card);
+        if (!u.card.isToken) (u.banishOnDie === this.turn ? owner.banished : owner.trash).push(u.card._orig || u.card);
         if (u.equipment) owner.gear.push(...u.equipment); // its equipment stays on the board, unattached, in the base
         this.log(`${u.card.name} dies${inCombat ? " in combat" : ""}`, "death", { p: u.owner });
         (this.deaths ||= []).push(u.owner);
@@ -1691,6 +1693,7 @@ const RB = (() => {
     async discarded(p, c) { p.discT = this.turn; const f = profile(c).onDiscard; if (f) await f(this, p, c); }
     async afterDiscard(p) { for (const u of this.unitsOf(p.idx)) if (u.prof.onAnyDiscard) await u.prof.onAnyDiscard(this, u); } // "When you discard one or more cards"
     async cleanup() {
+      for (const [q, c] of (this._seenQ || []).splice(0)) if (q.library.includes(c)) await profile(c).seenPlay(this, q, c);
       for (const u of [...this.units]) { const m = u.might >= 5; if (m && !u._mighty) { for (const s of this.unitsOf(u.owner)) if (s.prof.onMighty && this.units.includes(u)) await s.prof.onMighty(this, s, u); if (this.units.includes(u)) await this.fireLG(this.players[u.owner], "mighty", { unit: u }); } u._mighty = m; } // "becomes [Mighty]"
       for (const u of this.units) { if (u.stunned && !u._wasStun) { const by = this._actor != null ? this._actor : this.active; if (by !== u.owner) (this._stunBy ||= new Set()).add(by); } u._wasStun = u.stunned; } // "When you stun one or more enemy units"
       for (const pi of [...(this._stunBy || [])].splice(0)) { this._stunBy.delete(pi); await this.fireLG(this.players[pi], "stun"); }
@@ -1700,7 +1703,7 @@ const RB = (() => {
       while ((this._exhQ || []).length) { const u = this._exhQ.shift(); if (!this.units.includes(u)) continue; if (u.prof.onExhaust) await u.prof.onExhaust(this, u); for (const s of this.unitsOf(u.owner)) if (s !== u && s.prof.onAllyExhaust) await s.prof.onAllyExhaust(this, s, u); }
       for (const u of this.units) if (u.prof.empAt && !u.empowered && u.might >= u.prof.empAt) { u.empowered = true; u.empN = 1; this.log(`${u.card.name} is buffed`, "play"); } // "When my Might becomes 10 or more, empower me"
       while ((this._readyQ || []).length) { const u = this._readyQ.shift(); if (!this.units.includes(u)) continue; if (u.prof.onReady) await u.prof.onReady(this, u); if (!u._awoke) for (const c of new Set(this.players[u.owner].gear)) if (profile(c).onUnitReady) await profile(c).onUnitReady(this, c, u); u._awoke = false; } // "When I become ready"
-for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)) await h.prof.onAttach(this, h, c);
+for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)) { if (profile(c).onAttachSelf) await profile(c).onAttachSelf(this, h, c); if (h.prof.onAttach) await h.prof.onAttach(this, h, c); }
       while ((this._bounceQ || []).length) { const [b, pi] = this._bounceQ.shift(); await profile(b.card).bfBounce(this, b, this.players[pi]); }
       while (await this.killDead()) { /* repeat for deathknell chains */ }
       for (const bf of this.battlefields) if (bf.controller !== null && !this.unitsAt(bf.idx).length) bf.controller = null;
@@ -1775,6 +1778,8 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       }
       if (!units.length) return;
       units.forEach((u) => { u.exhausted = true; u.loc = dest; });
+      for (const s of this.units.filter((w) => w.owner === units[0].owner && w.prof.pursue && !units.includes(w) && from.includes(w.loc) && w.loc !== dest && !w.noMove)) // Stealthy Pursuer
+        if (await this.yes(this.players[s.owner], `${s.card.name}: move with it to ${dest === BASE ? "base" : this.battlefields[dest].card.name}?`, dest !== BASE || s.loc === BASE)) { from.push(s.loc); s.loc = dest; units.push(s); this.log(`${s.card.name} follows (Stealthy Pursuer)`, "move", { p: s.owner }); }
       for (let i = 0; i < units.length; i++) if (from[i] !== BASE && from[i] !== dest && profile(this.battlefields[from[i]].card).bfMovedFrom) await profile(this.battlefields[from[i]].card).bfMovedFrom(this, this.battlefields[from[i]], units[i]);
       await this.onMove(p, units, dest);
       if (dest === BASE) { this.log(`${this.pname(p)} recalls ${units.join(", ")} to base`, "move"); await this.cleanup(); return; }

@@ -1618,4 +1618,22 @@
       const [c] = ok.length ? await g.pickCards(p, ok, { min: 0, max: 1, title: "Baited Hook: play a unit", def: [maxBy(ok, (x) => x.might)] }) : [];
       if (c) { g.takeFromDeck(p, c); await g.playFree(p, c, BASE); } g.recycleCards(p, top.filter((x) => x !== c)); } }] });
   S("Zhonya's Hourglass", { prof: { zhonya: true } });
+  S("Stealthy Pursuer", { full: true, prof: { pursue: true } });
+  S("Jagged Cutlass (equip)", { full: true, prof: { noEnemyMove: () => true } });
+  S("Experimental Hexplate (equip)", { full: true });
+  S("Nocturne - Horrifying", { prof: { seenPlay: async (g, p, c) => { const k = { energy: 0, power: 1, domains: [], use: "other" };
+    if (!g.canPay(p, k) || !await g.yes(p, "Nocturne - Horrifying is on top of your deck: play it for 1 Power?")) return;
+    g.pay(p, k); g.takeFromDeck(p, c); g.log(`${g.pname(p)} plays Nocturne - Horrifying from the deck for 1 Power`, "play", { p: p.idx }); await g.playFree(p, c, BASE); } } });
+  S("Shady Spectacles", { full: true, prof: { onAttachSelf: async (g, h, c) => { const p = g.players[h.owner], cands = g.mine(p).filter((u) => u !== h);
+    const t = await g.choose(p, cands, { score: (u) => u.might * 10 + (u.card.energy || 0), label: "copy" }); if (!t) return;
+    const orig = h.card._orig || h.card; h.card = { ...(t.card._orig || t.card), isToken: orig.isToken, _orig: orig, _copyBy: c };
+    g.log(`${orig.name} becomes a copy of ${t.card.name} (Shady Spectacles)`, "play", { p: p.idx }); } } });
+  const zd = new Map(); // The Zero Drive -> cards banished with it
+  S("The Zero Drive (equip)", { full: true, deathknell: async (g, p, x) => { const u = x.src; if (!u || u.card.isToken) return; const c = u.card._orig || u.card, i = p.trash.lastIndexOf(c); if (i < 0) return;
+    p.trash.splice(i, 1); p.banished.push(c); const d = (u.equipment || []).find((e) => e.name === "The Zero Drive") || p.gear.find((e) => e.name === "The Zero Drive"); if (d) { if (!zd.has(d)) zd.set(d, []); zd.get(d).push(c); }
+    g.log(`${c.name} is banished with The Zero Drive`, "play", { p: p.idx }); } });
+  S("The Zero Drive", { full: true, abilities: [{ energy: 3, power: 0, domains: ["Mind"], text: ":rb_energy_3:{Mind}, Banish this: Play all units banished with this, ignoring their costs.", val: 0.5,
+    canUse: (g, p, a) => (zd.get(a.card) || []).some((x) => p.banished.includes(x)),
+    run: async (g, p, x0) => { const c = x0.card; if (!c) return; const list = (zd.get(c) || []).filter((x) => p.banished.includes(x)); zd.delete(c); g.removeGear(c); p.banished.push(c); g.log(`${g.pname(p)} banishes The Zero Drive`, "play", { p: p.idx });
+      for (const x of list) { p.banished.splice(p.banished.indexOf(x), 1); await g.playFree(p, x, BASE); } } }] });
 })(typeof module !== "undefined" ? require("./engine.js") : RB);
