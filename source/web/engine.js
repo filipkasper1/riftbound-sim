@@ -89,6 +89,9 @@ const RB = (() => {
     [/^return (?:a|an) (unit|spell|gear|card) from your trash to your hand$/, (m) => ["recover", 0, { what: m[1] }]],
     [new RegExp(`^deal ${NUM} (?:damage )?to (?:each of )?up to (two|three|\\d+) (?:enemy )?units(?: at the same location)?$`), (m) => ["damage_multi", n(m[1]), { count: n(m[2]) }]],
     [/^ready me$/, () => ["ready_self", 0]],
+    [/^ready it$/, () => ["ready_unit", 0]],
+    // Move one of your units to a battlefield of your choice (by an effect, so it is not exhausted).
+    [/^move (?:a|an|another) (?:friendly unit|unit you control)(?: to a battlefield)?$/, () => ["move_friend", 0]],
     [/^buff me$/, () => ["buff_self", 0]],
     [new RegExp(`deal ${NUM} (?:damage )?to all enemy units`), (m) => ["damage_all_enemy", n(m[1])]],
     [new RegExp(`deal ${NUM} (?:damage )?to all units`), (m) => ["damage_all", n(m[1])]],
@@ -132,6 +135,25 @@ const RB = (() => {
     if (/\bi enter ready\b/.test(x)) { into.enterReady = true; x = x.replace(/\bi enter ready\b/, " "); }
     return x.replace(/\b(i have|and)\b|[.,]/g, " ").trim();
   }
+  // Raw card text -> the lowercase form the patterns read.
+  const normText = (x) => x.replace(/\[(Assault|Shield|Tank|Ganking|Deflect|Backline)(?: (\d+))?\]/gi, (_, k, v) => /\bgive\b/i.test(x) ? `#kw${k.toLowerCase()}${v || ""}` : `[${k}${v ? " " + v : ""}]`)
+    .replace(/\([^)]*\)/g, " ").toLowerCase().replace(/[\[\]]/g, " ").replace(/:rb_energy_(\d+):/g, "$1 energy").replace(/\{t\}/g, "exhaust").replace(/ {2,}/g, " ").trim().replace(/[.\s]+$/, "");
+  // A sentence of effects; compound ones ("discard 1, then draw 1") must be read in full. Returns null if any part is unknown.
+  function readEffects(s, trigger, flags = {}) {
+    const here = /\bhere\b/.test(s);
+    if (here) s = s.replace(/\s*\bhere\b/, "").trim();
+    const parts = s.split(/,? then |,? and (?=(?:draw|deal|give|buff|ready|stun|channel|play|predict|gain|discard|kill|score|move)\b)/).map((x) => x.trim()).filter(Boolean);
+    const effs = [];
+    for (const q of parts) {
+      const hit = PATTERNS.find(([rx]) => rx.test(q));
+      const r = hit && hit[1](q.match(hit[0]));
+      if (!r || r[0] === "?") return null;
+      effs.push({ kind: r[0], amount: r[1], trigger, ...r[2], ...(here ? { here: true } : {}), ...flags });
+    }
+    return effs.length ? effs : null;
+  }
+  const costOf = (x) => ({ energy: [...x.matchAll(/(\d+) energy/g)].reduce((a, m) => a + +m[1], 0), power: (x.match(/\{\w+\}/g) || []).length,
+    domains: [...new Set((x.match(/\{(fury|calm|mind|body|chaos|order)\}/g) || []).map((d) => d[1].toUpperCase() + d.slice(2, -1)))] });
   const readCost = (s) => ({ energy: [...s.matchAll(/:rb_energy_(\d+):/g)].reduce((a, x) => a + +x[1], 0),
     power: (s.match(/\{(Fury|Calm|Mind|Body|Chaos|Order|Rainbow)\}/gi) || []).length,
     domains: [...new Set((s.match(/\{(Fury|Calm|Mind|Body|Chaos|Order)\}/gi) || []).map((x) => x[1].toUpperCase() + x.slice(2, -1).toLowerCase()))] });
@@ -145,7 +167,7 @@ const RB = (() => {
       temporary: false, timing: "normal", equip: 0, effects: [], unsupported: [], empower: null, addCost: null,
       emp: { might: 0, assault: 0, shield: 0, tank: false, ganking: false, deflect: false },
       lvl: [], abilities: [], hunt: 0, disarm: 0, repeat: null, flow: null, backline: false, unique: false, vision: false,
-      quickdraw: false, weaponmaster: false, ambush: false, deploy: false, auras: [], costLess: null };
+      quickdraw: false, weaponmaster: false, ambush: false, deploy: false, auras: [], costLess: null, modes: null };
     // Abilities with {T} in their cost, in printed order, to read their timing ([Action] / [Reaction]).
     const rawAbil = (card.text || "").split(/\s+\/\s+/).filter((x) => /\{T\}\s*:|,\s*\{T\}/.test(x));
     // Rule 827: "[Empower] cost" = "[cost]: Empower this. Play only if not Empowered."
@@ -194,8 +216,18 @@ const RB = (() => {
       const lg = raw.match(/^\[Legion\]\s*[—-]\s*(.*)$/i);
       if (lg && !/\{T\}/.test(raw)) { segs.push("@legion " + lg[1]); continue; }
       // Optional additional cost ("You may pay {Fury} as an additional cost to play me"); "if you paid ..." effects depend on it.
-      const oc = raw.match(/^(?:As you play me, )?You may pay ((?::rb_energy_\d+:|\{\w+\})+) as an additional cost(?: to play (?:me|this))?\.?$/i);
-      if (oc) { p.optCost = readCost(oc[1]); continue; }
+      const oc = raw.match(/^(?:As you play (?:me|this), )?You may pay ((?::rb_energy_\d+:|\{\w+\})+) as an additional cost(?: to play (?:me|this))?\.?(?:\s*If you do, (.*))?$/i);
+      if (oc) { p.optCost = readCost(oc[1]); if (oc[2]) segs.push("@paid " + oc[2]); continue; }
+      // Modal spells / units (rule 350s): "Choose one —A.B.C" is chosen as the card is played.
+      const ch = raw.match(/^Choose one\s*—\s*(.*)$/i);
+      if (ch) {
+        const opts = ch[1].split(/\.(?=\S)|\.\s*$/).map((x) => x.trim()).filter(Boolean);
+        const modes = [];
+        for (const o of opts) { const e = readEffects(normText(o), "play"); if (e) modes.push({ label: o, effects: e }); else p.unsupported.push("tryb: " + normText(o)); }
+        if (modes.length >= 2 || (modes.length && !p.unsupported.some((x) => x.startsWith("tryb")))) p.modes = modes;
+        else p.unsupported.push("choose one");
+        continue;
+      }
       // Keywords given "this turn" are temporary grants, not this card's own keywords.
       if (/\bgive\b|\bunits (?:here )?have\b|\b\w+s have\b/i.test(raw)) raw = raw.replace(/\[(Assault|Shield|Tank|Ganking|Deflect|Backline)(?: (\d+))?\]/gi, (_, k, v) => `#kw${k.toLowerCase()}${v || ""}`);
       if (/unit tokens? with \[(\w+)\]/i.test(raw)) raw = raw.replace(/unit (tokens?) with \[(\w+)(?: (\d+))?\]/i, (_, t, k, v) => `unit ${t} with #kw${k.toLowerCase()}${v || ""}`);
@@ -233,7 +265,7 @@ const RB = (() => {
       }
     }
     t = t.replace(/:rb_energy_(\d+):/g, "$1 energy").replace(/\{t\}/g, "exhaust");
-    let abIdx = 0;
+    let abIdx = 0, pend = null;
     for (let s of t.split(/[.\n;\/]/)) {
       s = s.trim().replace(/^[ ,:\-—>]+|[ ,:\-—>]+$/g, "");
       if (!s) continue;
@@ -260,6 +292,14 @@ const RB = (() => {
         continue;
       }
       if (/\bexhaust\s*:/.test(s)) { p.unsupported.push(s); continue; }
+      // "... you may pay X. If you do, Y": the second sentence belongs to the first one's trigger.
+      if (pend && /^if you do,?\s*/.test(s)) {
+        const effs = readEffects(s.replace(/^if you do,?\s*/, ""), pend.trigger);
+        if (effs) p.effects.push({ kind: "maypay", amount: 0, trigger: pend.trigger, cost: pend.cost, effects: effs.map((e) => pend.here ? { ...e, here: true } : e) });
+        else p.unsupported.push(s);
+        pend = null; continue;
+      }
+      pend = null;
       // Static auras: "Other friendly units have +1 Might here", "Your Mechs have [Disarm]".
       const au = s.match(/^(other friendly units|friendly units|your other units|your units|your (\w+?)s)(?: here)? have (.+?)(?: here)?$/);
       if (au) {
@@ -286,9 +326,17 @@ const RB = (() => {
         if (mm) { trigger = tr; s = s.slice(mm[0].length).replace(/^[ ,:\-—]+/, ""); break; }
       }
       // "If you paid the additional cost, ...": only when the optional cost was paid.
-      const paid = /^if you paid (?:the|this|its) additional cost,?\s*/.exec(s);
+      const paid = /^(?:if you paid (?:the|this|its) additional cost,?\s*|@paid\s*)/.exec(s);
       if (paid) s = s.slice(paid[0].length);
       s = s.replace(/^you may (?!pay|spend|play|choose)/, "");
+      // "You may pay X to Y" / "You may pay X. If you do, Y": an optional payment while the ability resolves.
+      const mp = s.match(/^you may pay ((?:\d+ energy|\{\w+\}|\s)+?)(?:\s+to\s+(.+))?$/);
+      if (mp) {
+        const cost = costOf(mp[1]);
+        if (!mp[2]) { pend = { trigger, here, cost }; continue; }
+        const effs = readEffects(mp[2], trigger);
+        if (effs) { p.effects.push({ kind: "maypay", amount: 0, trigger, cost, effects: effs.map((e) => here ? { ...e, here: true } : e) }); continue; }
+      }
       // Compound sentences ("discard 1, then draw 1", "ready me and give me +1 might this turn") must be read in full.
       const parts = s.split(/,? then |,? and (?=(?:draw|deal|give|buff|ready|stun|channel|play|predict|gain|discard|kill|score)\b)/).map((x) => x.trim()).filter(Boolean);
       const effs = [];
@@ -704,7 +752,11 @@ const RB = (() => {
         const u = this.spawn(p.idx, card, at, !ready);
         this.log(`${this.pname(p)} zagrywa ${card.name} (${u.might})${at !== BASE ? " na " + this.battlefields[at].card.name : ""}${accel ? ", przyspieszona" : ""}${amb !== null ? " (Ambush)" : ""}`, "play", { card, p: p.idx, loc: at });
         if (prof.weaponmaster) this.weaponmaster(p, u, opts.weapon);
-        this.resolve(p, prof.effects, "play", target, u);
+        this._dest = opts.dest != null ? opts.dest : null;
+        let ue = prof.effects;
+        if (prof.modes) { const mi = opts.mode != null && prof.modes[opts.mode] ? opts.mode : p.agent.pickMode(this, p, card); ue = [...ue, ...prof.modes[mi].effects]; }
+        this.resolve(p, ue, "play", target, u);
+        this._dest = null;
         if (at !== BASE) this.resolve(p, prof.effects, "playbf", null, u); // "when you play me to a battlefield"
       } else if (card.type === "Gear") {
         // Rule 149: gear enters the base ready. Equipment is attached later with its Equip ability (rule 818).
@@ -726,7 +778,15 @@ const RB = (() => {
         }
       } else {
         this.log(`${this.pname(p)} rzuca ${card.name}${target ? " na " + target : ""}`, "spell", { card, p: p.idx });
-        for (let i = 0; i < reps; i++) this.resolve(p, prof.effects, "play", target);
+        this._dest = opts.dest != null ? opts.dest : null;
+        let effs = prof.effects;
+        if (prof.modes) { // modal: the chosen mode's effects (the bot picks the best one)
+          const mi = opts.mode != null && prof.modes[opts.mode] ? opts.mode : p.agent.pickMode(this, p, card);
+          this.log(`${this.pname(p)} wybiera: ${prof.modes[mi].label}`, "spell", { p: p.idx });
+          effs = [...effs, ...prof.modes[mi].effects];
+        }
+        for (let i = 0; i < reps; i++) this.resolve(p, effs, "play", target);
+        this._dest = null;
         if (flow) p.banished.push(card); else p.trash.push(card);
       }
       // "When you play a spell / unit / card": triggered abilities of your other cards.
@@ -819,6 +879,7 @@ const RB = (() => {
             if (!t) continue;
           }
         }
+        if (e.kind === "move_friend" && !(t && t.owner === p.idx)) t = p.agent.moveUnit(this, p);
         if (e.kind === "ready_unit" && !t) t = this.unitsOf(p.idx).filter((u) => u.exhausted && u !== source).sort((a, b) => b.might - a.might)[0] || null;
         if (["buff", "pump"].includes(e.kind) && !t) t = source && e.kind === "buff" && !source.buffed ? source : p.agent.friendlyTarget(this, p, e);
         switch (e.kind) {
@@ -879,6 +940,22 @@ const RB = (() => {
             picks.forEach((u) => (u.damage += e.amount));
             break;
           }
+          case "maypay": { // "you may pay X (to / if you do) Y": the player decides while it resolves
+            const c = { name: "", energy: e.cost.energy, power: e.cost.power, domains: e.cost.domains };
+            if (this.canPay(p, c) && p.agent.mayPay(this, p, c, e.effects, trigger, source)) {
+              this.pay(p, c);
+              this.log(`${this.pname(p)} dopłaca ${c.energy ? c.energy + " Energii" : ""}${c.energy && c.power ? " + " : ""}${c.power ? c.power + " Mocy" : ""}${source ? " (" + source.card.name + ")" : ""}`, "play", { p: p.idx });
+              this.resolve(p, e.effects, trigger, target, source);
+            }
+            break;
+          }
+          case "move_friend": {
+            const u = t && t.owner === p.idx ? t : null;
+            if (!u || this.showdownLoc != null) break; // SIMPLIFIED: no effect moves during a showdown
+            const dest = this._dest != null && this._dest !== u.loc ? this._dest : p.agent.moveDest(this, p, u);
+            if (dest != null && dest !== u.loc) this.moveBy(p, u, dest);
+            break;
+          }
           case "recall_friend": {
             const ms = this.unitsOf(p.idx).filter((u) => u.loc !== BASE).sort((a, b) => (b.damage / b.might) - (a.damage / a.might)).slice(0, e.amount);
             ms.forEach((u) => (u.loc = BASE));
@@ -899,6 +976,16 @@ const RB = (() => {
           }
         }
       }
+    }
+    // A move made by an effect: the unit is not exhausted. Entering an enemy-held battlefield starts a combat.
+    moveBy(p, u, dest) {
+      u.loc = dest;
+      this.onMove(p, [u], dest);
+      if (dest === BASE) { this.log(`${u.card.name} wraca do bazy`, "move"); return; }
+      const bf = this.battlefields[dest];
+      this.log(`${this.pname(p)} przesuwa ${u} na ${bf.card.name}`, "move");
+      if (this.unitsAt(dest).some((x) => x.owner !== p.idx)) this.combat(p.idx, dest); // SIMPLIFIED: no reactions in this combat's showdown
+      else if (bf.controller !== p.idx) this.claim(p, bf);
     }
     // Triggered abilities of a player's units and gear for an event ("cast_spell", "allydies", ...).
     fire(p, trig, exclude = null) {
@@ -1094,6 +1181,21 @@ const RB = (() => {
     *steps() {}
     mainPhase(g, p) { for (const s of this.steps(g, p)) if (s) g.move(p, s[0], s[1]); }
     showdownPlay() { return null; }
+    pickMode(g, p, card) { return 0; }
+    mayPay() { return false; }
+    moveUnit(g, p) { return maxBy(g.unitsOf(p.idx), (u) => u.might); }
+    moveDest(g, p, u) {
+      // A battlefield we don't hold: empty, or one where this unit (with our units there) wins the fight.
+      let best = null, bv = 0;
+      for (const b of g.battlefields) {
+        if (b.idx === u.loc || b.controller === p.idx) continue;
+        const en = g.unitsAt(b.idx).filter((x) => x.owner !== p.idx), mine = [...g.unitsOf(p.idx, b.idx), u];
+        let v = 0;
+        if (!en.length) v = 3; else { const [a, d] = simulate(mine, en); if (a > 0 && d === 0) v = 4; }
+        if (v > bv) { bv = v; best = b.idx; }
+      }
+      return best;
+    }
     enemyTarget(g, p, e) {
       const en = g.unitsOf(g.opp(p.idx));
       if (!en.length) return null;
@@ -1128,6 +1230,7 @@ const RB = (() => {
       if (c.type === "Gear") return prof.equip ? [mine.length ? prof.equip + 0.5 : 0, null] : [prof.deploy ? 1 + prof.auras.length : 0.5, null];
       if (["action", "reaction"].includes(prof.timing) && prof.effects.some((e) => ["pump", "stun"].includes(e.kind))) return [0, null];
       let best = 0, target = null;
+      if (!effOverride && prof.modes) { const mi = this.pickMode(g, p, c); return this.value(g, p, { ...c, text: "" }, [...prof.effects, ...prof.modes[mi].effects]); }
       for (const e of prof.effects) {
         if (e.kind === "damage" || e.kind === "kill") {
           const pool = e.kind === "damage" ? en.filter((u) => u.lethal <= e.amount) : en;
@@ -1143,12 +1246,23 @@ const RB = (() => {
         else if (e.kind === "ready_unit" && mine.some((u) => u.exhausted && u.might >= 2)) best += 1;
         else if (e.kind === "predict") best += 0.3;
         else if (e.kind === "point") best += 4;
+        else if (e.kind === "move_friend" && g.showdownLoc == null) { const u = this.moveUnit(g, p); if (u && this.moveDest(g, p, u) != null) { best += 2.5; target = target || u; } }
         else if (e.kind === "recover") best += 1;
         else if (e.kind === "kill_gear" && g.players[g.opp(p.idx)].gear.length) best += 1.5;
         else if (e.kind === "damage_multi") best += en.filter((u) => u.lethal <= e.amount).slice(0, e.count).reduce((s, u) => s + u.might, 0);
         else if (e.kind === "grant" && c.type !== "Unit" && ["all", "allother", "tag"].includes(e.who)) best += 0.5;
       }
       return [best, target];
+    }
+    pickMode(g, p, card) {
+      const ms = profile(card).modes;
+      let bi = 0, bv = -1;
+      ms.forEach((m, i) => { const v = this.value(g, p, { ...card, energy: 0, power: 0 }, m.effects)[0]; if (v > bv) { bv = v; bi = i; } });
+      return bi;
+    }
+    mayPay(g, p, cost, effs, trigger) {
+      if (["attack", "defend", "fight"].includes(trigger) && effs.some((e) => ["grant", "pump", "buff_self"].includes(e.kind))) return true;
+      return this.value(g, p, { name: "", type: "Spell", energy: 0, power: 0, domains: [], text: "" }, effs)[0] >= 0.8;
     }
     abilityValue(g, p, a) {
       const v = this.value(g, p, { ...a.card, type: "Spell", energy: 0, power: 0, text: "" }, a.ab.effects)[0];
@@ -1287,6 +1401,9 @@ const RB = (() => {
   // the base Agent's automatic choice.
   class HumanAgent extends Agent {
     constructor(ui) { super(); this.ui = ui; this.human = true; }
+    // Decisions while an ability resolves are asked synchronously by the UI.
+    mayPay(g, p, cost, effs, trigger, source) { return this.ui.mayPay ? this.ui.mayPay(g, p, cost, effs, source) : false; }
+    moveDest(g, p, u) { return this.ui.moveDest ? this.ui.moveDest(g, p, u) : super.moveDest(g, p, u); }
   }
 
   class LiveGame extends Game {
@@ -1355,8 +1472,9 @@ const RB = (() => {
       this.showdownLoc = null; this.showdownTurn = null;
     }
     // Which units a person must pick for a card: "enemy", "friendly" or null.
-    targetKind(card) {
-      const prof = profile(card), ks = prof.effects.filter((e) => e.trigger === "play").map((e) => e.kind);
+    targetKind(card, mode = null) {
+      const prof = profile(card);
+      if (prof.modes && mode != null && prof.modes[mode]) return effectsTarget([...prof.effects.filter((e) => e.trigger === "play"), ...prof.modes[mode].effects], card.type === "Unit");
       if (card.type === "Gear") return prof.quickdraw && prof.equip ? "friendly" : null; // other gear goes to the base; Equip is separate (818)
       return effectsTarget(prof.effects.filter((e) => e.trigger === "play" && !(e.paid && !this._uiPaid)), card.type === "Unit");
     }
@@ -1369,14 +1487,15 @@ const RB = (() => {
   function effectsTarget(effs, isUnit) {
     const ks = effs.map((e) => e.kind);
     if (ks.some((k) => ["damage", "kill", "stun", "bounce", "recall", "debuff", "damage_multi"].includes(k))) return "enemy";
-    if (!isUnit && (ks.some((k) => ["buff", "pump", "ready_unit"].includes(k)) || effs.some((e) => e.kind === "grant" && ["friendly", "other"].includes(e.who)))) return "friendly";
+    if (!isUnit && (ks.some((k) => ["buff", "pump", "ready_unit", "move_friend"].includes(k)) || effs.some((e) => e.kind === "grant" && ["friendly", "other"].includes(e.who)))) return "friendly";
     return null;
   }
 
   // Medium: the greedy bot with noise. It sometimes skips a good play, a move or a reaction.
   class MediumAgent extends GreedyAgent {
-    value(g, p, c) {
-      const [v, t] = super.value(g, p, c);
+    value(g, p, c, effOverride = null) {
+      const [v, t] = super.value(g, p, c, effOverride);
+      if (effOverride) return [v, t];
       if (g.rng.random() < 0.3) return [0, null];
       return [v * (0.6 + g.rng.random() * 0.8), t];
     }

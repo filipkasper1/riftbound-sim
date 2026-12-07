@@ -2,7 +2,7 @@
 
 Stan na 2026-12-07. Źródła: oficjalne Core Rules (wersja 2026-07-16, rozdziały 400–832) oraz nowe słowa kluczowe z Radiance (Deploy 830, Disarm 831, Show Off 832, według shonentcg.com). Osobnego oficjalnego dokumentu Q&A nie znalazłem. Rozstrzygnięcia z przykładów w zasadach są wpisane w komentarze w `web/engine.js`.
 
-Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **331 z 956**. Przed pakietem 1 było 223, po pakiecie 1: 273, po pakiecie 2: 322.
+Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **339 z 956**. Przed pakietem 1 było 223, po kolejnych pakietach: 273, 322, 331.
 
 ## Pakiet 1 (zrobione)
 
@@ -42,14 +42,20 @@ Wcześniej obsługiwane: Accelerate, Action/Reaction, Assault, Shield, Tank, Gan
 - **Deploy** (830): ekwipunek zagrywasz na wybrane pole bitwy i tam zostaje. Działają jego aury „Friendly units here have…”, efekty przy zagraniu (cel na tym polu) oraz „when you conquer/hold here”. Ginie, gdy przeciwnik utrzyma pole.
 - **Ruch do bazy**: „Move an enemy unit” wysyła ją do jej bazy. UPROSZCZENIE: nie można wybrać innego celu ruchu. Działa też „Move up to N friendly units to base” i „Move a unit from a battlefield to its base”.
 
+## Pakiet 4 (zrobione)
+
+- **„Choose one —”**: tryb wybierasz przy zagraniu, a cele zależą od trybu. Bot wybiera najlepszy.
+- **„Move a friendly unit (and ready it)”**: wybierasz jednostkę i pole. Ruch z efektu nie wyczerpuje jednostki. Wejście na pole wroga zaczyna walkę, a na puste pole przejmuje je. UPROSZCZENIE: w tej walce nie ma odpowiedzi w starciu, a w samym starciu ten efekt nie działa.
+- **„You may pay X to Y” oraz „You may pay X. If you do, Y”** w trakcie efektu, a także „As you play me, you may pay X as an additional cost. If you do, Y”. Człowiek dostaje okienko z pytaniem, a bot płaci, gdy efekt się opłaca.
+
 ## Braki (kolejne pakiety)
 
 Liczba w nawiasie to liczba kart, którym ten fragment tekstu blokuje pełne pokrycie.
 
 1. **Rzadsze wyzwalacze**: stun, obrażenia, wygrana walka, „become ready/exhausted”, dobieranie, odrzucanie, wydanie XP, Beginning Phase.
 2. **Efekty z warunkiem**: „If you…” (41), „If it's…”, „While I'm…” (14), „if you've…”.
-3. **„You may pay X to Y”** wewnątrz wyzwalaczy i „if you do”. Wymaga pytania w trakcie rozpatrywania efektu.
-4. **Wybory**: „Choose a/an…” (56), „Choose one” (8), podział obrażeń, „up to N units”.
+3. **Inne „you may … If you do”**: kill/discard/spend a buff jako koszt, „Otherwise”.
+4. **Wybory**: „Choose a/an…” z kilkoma celami, „Choose two”, tryby z nieobsługiwanymi opcjami (np. „Return a friendly unit”), podział obrażeń.
 5. **Ruch na wybrane pole**: „move a friendly unit (to a battlefield)”, ruch wroga na inne pole niż baza. Wymaga obsługi walki w trakcie efektu.
 6. **Resztki Deploy**: przenoszenie ekwipunku Deploy (Command: Attack), Bomby, Jarvan IV, „return this to its owner's hand”.
 7. **Show Off** (6 kart, 832).

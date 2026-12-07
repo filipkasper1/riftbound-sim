@@ -118,6 +118,12 @@ function rerollPlay() {
 const humanUi = {
   mulligan() { ui.mode = "mulligan"; ui.mullPick = new Set(); render(); return new Promise((res) => (ui.mullRes = res)); },
   main() { ui.mode = "main"; ui.sel.clear(); render(); return new Promise((res, rej) => { ui.turnRes = res; ui.turnRej = rej; }); },
+  // "You may pay X (to / if you do) Y" while an ability resolves. The engine needs the answer at once.
+  mayPay(g, p, cost, effs, source) {
+    const PL = { draw: "dobierz", grant: "premia do Might / słowo kluczowe", pump: "+Might", xp: "XP", token: "żeton", ready_unit: "przygotuj jednostkę", ready_self: "przygotuj", damage: "obrażenia", point: "1 punkt", buff: "buff", channel: "runa", kill_gear: "zniszcz ekwipunek" };
+    const what = effs.map((e) => PL[e.kind] || e.kind).join(", ");
+    return window.confirm(`${source ? source.card.name + ": z" : "Z"}apłacić ${costTxt(cost)}? (efekt: ${what})`);
+  },
   showdown(g, p, loc) {
     if (!g.canRespond(p)) return Promise.resolve(null); // nothing castable: pass automatically
     const prev = ui.mode; ui.mode = "showdown"; ui.sdLoc = loc; render();
@@ -168,13 +174,28 @@ function targetCandidates(card, loc = null, kind = G.targetKind(card)) {
   const defl = G.canPay(G.players[ME], { energy: card.energy || 0, power: (card.power || 0) + 1, domains: card.domains || [] });
   return G.units.filter((u) => (kind === "enemy" ? u.owner !== ME && (defl || !u.deflect) : u.owner === ME) && (loc === null || u.loc === loc));
 }
-function beginPlay(card, accel, loc = RB.BASE, extra = {}) {
+async function beginPlay(card, accel, loc = RB.BASE, extra = {}) {
   closeSheet();
   const inSd = ui.mode === "showdown";
+  // "Choose one —": pick the mode first; the targets depend on it.
+  const modes = RB.profile(card).modes;
+  if (modes && extra.mode == null) {
+    const i = await pickOption(`Wybierz tryb: ${esc(card.name)}`, modes.map((m) => esc(m.label)));
+    if (i == null) { render(); return; }
+    extra = { ...extra, mode: i };
+  }
   const tloc = extra.fromHidden != null ? extra.fromHidden : inSd ? ui.sdLoc : null;
-  const cands = targetCandidates(extra.flow ? { ...card, ...G.flowCost(card), domains: card.domains } : card, tloc);
+  const cands = targetCandidates(extra.flow ? { ...card, ...G.flowCost(card), domains: card.domains } : card, tloc, G.targetKind(card, extra.mode));
   if (cands.length) { ui.pending = { card, accel, cands, back: ui.mode, loc, extra }; ui.mode = "target"; render(); return; }
   finishPlay(card, null, accel, inSd, loc, extra);
+}
+// Pick one of several labelled options in a sheet. Resolves the index or null.
+function pickOption(title, labels) {
+  return new Promise((res) => {
+    openSheet(`<h3>${title}</h3><div class="btns" style="flex-direction:column;align-items:stretch">${labels.map((l, i) => `<button class="${i ? "" : "primary"}" data-opt="${i}">${l}</button>`).join("")}<button id="optNo">Anuluj</button></div>`);
+    $("sheet").querySelectorAll("[data-opt]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); closeSheet(); res(+b.dataset.opt); }));
+    $("optNo").onclick = () => { closeSheet(); res(null); };
+  });
 }
 // Yes / no question in a sheet. Resolves true / false.
 function askYesNo(title, text, yes = "Tak", no = "Nie") {
@@ -194,6 +215,14 @@ async function finishPlay(card, target, accel, inSd, loc = RB.BASE, extra = {}) 
   // Repeat (rule 820): an optional extra cost; paid, the spell's effect happens twice.
   if (prof.repeat && extra.fromHidden == null && G.canRepeat(me, card, !!extra.flow)) {
     opts.repeat = await askYesNo(`Repeat: ${esc(card.name)}`, `Zapłacić dodatkowo ${costTxt(prof.repeat)}, żeby efekt zadziałał drugi raz?`, "Tak, powtórz", "Nie");
+  }
+  // "Move a friendly unit": choose the battlefield it goes to.
+  const pe = [...prof.effects, ...(prof.modes && extra.mode != null ? prof.modes[extra.mode].effects : [])];
+  if (pe.some((e) => e.kind === "move_friend" && e.trigger === "play") && target && !inSd) {
+    const dests = G.battlefields.filter((b) => b.idx !== target.loc);
+    const i = await pickOption(`Dokąd przesunąć ${esc(target.card.name)}?`, dests.map((b) => `${esc(b.card.name)}${b.controller === ME ? " (Twoje)" : b.controller === BOTI ? " (bota, walka)" : ""}`));
+    if (i == null) { render(); return; }
+    opts.dest = dests[i].idx;
   }
   // Optional additional cost ("You may pay … as an additional cost"): the "if you paid" effects need it.
   if (prof.optCost && extra.fromHidden == null && !extra.flow && G.canOptCost(me, card)) {
