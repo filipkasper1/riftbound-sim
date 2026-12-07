@@ -46,7 +46,7 @@ function bCount(b, c) {
 function bTotal(b) { return Object.values(b.main).reduce((a, v) => a + v, 0) + (b.champion ? 1 : 0); }
 function bSigs(b) { return Object.entries(b.main).reduce((a, [k, v]) => a + (byName(k)?.signature ? v : 0), 0); }
 function bCanAdd(b, c) {
-  if (bCount(b, c) >= 3) return "Limit 3 kopii";
+  if (bCount(b, c) >= 3 && c.baseName !== "Spiderling") return "Limit 3 kopii"; // Spiderling: "Your deck can have any number of cards named Spiderling"
   if (c.signature && bSigs(b) >= 3) return "Limit 3 kart sygnaturowych";
   return null;
 }

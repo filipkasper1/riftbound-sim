@@ -2,7 +2,7 @@
 
 Stan na 2026-12-07. Źródła: oficjalne Core Rules (wersja 2026-07-16, rozdziały 400–832) oraz nowe słowa kluczowe z Radiance (Deploy 830, Disarm 831, Show Off 832, według shonentcg.com). Osobnego oficjalnego dokumentu Q&A nie znalazłem. Rozstrzygnięcia z przykładów w zasadach są wpisane w komentarze w `web/engine.js`.
 
-Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **816 z 941** (wszystkie czary, jednostki A–S). Od pakietu 9 karty z nietypowym tekstem mają ręcznie napisane skrypty w `web/scripts.js`.
+Pełne pokrycie tekstu kart (jednostki, czary, ekwipunek): **878 z 941** (wszystkie czary, wszystkie jednostki poza Neeko). Od pakietu 9 karty z nietypowym tekstem mają ręcznie napisane skrypty w `web/scripts.js`.
 
 ## Pakiet 1 (zrobione)
 

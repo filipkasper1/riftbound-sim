@@ -1008,7 +1008,7 @@
   S("Ol' Poro", { full: true, canPlay: (g, p) => (p.turnsTaken || 0) > 3 });
   S("Orianna - Exquisite", { prof: { noCombatDmg: (g, u) => !(atBf(u) && (g.battlefields[u.loc].gear.some((d) => d.owner === u.owner) || g.unitsOf(u.owner, u.loc).some((v) => (v.equipment || []).length))) } });
   // ------------------------------------------------------------------ units O–S
-  const revealTop = (g, p) => { const c = p.library[p.library.length - 1]; if (c) g.log(`${g.pname(p)} odkrywa ${c.name}`, "play", { p: p.idx }); return c; };
+  const revealTop = async (g, p) => { if (typeof preReveal === "function") await preReveal(g, p); const c = p.library[p.library.length - 1]; if (c) { g.log(`${g.pname(p)} odkrywa ${c.name}`, "play", { p: p.idx }); onRevealed(g, p, [c]); } return c; };
   const mightyCard = (c) => c.type === "Unit" && c.might >= 5;
   const xpOpt = (xp, energy = 0, botUse = true) => ({ xpCut: { xp, energy, botUse } });
   const killFriendlyAny = async (g, p, not) => { const us = g.mine(p).filter((u) => u !== not), gs = g.allGear(p.idx); if (!us.length && !gs.length) return false;
@@ -1021,7 +1021,7 @@
   S("Ornn - Forge God", { prof: { dyn: (g, u) => ({ might: g.allGear(u.owner).length }) } });
   S("Overloaded Traveler", { full: true, prof: { dyn: (g, u) => (atBf(u) && g.battlefields[u.loc].gear.some((d) => d.owner === u.owner) ? { might: 1 } : null) } });
   S("Overzealous Fan", { full: true, defend: async (g, p, x) => { const me = x.src; if (!me) return; const cs = g.foes(p, me.loc); if (!cs.length || !await g.yes(p, "Overzealous Fan: poświęcić się, żeby odesłać atakującego do bazy?", cs.some((u) => u.might > me.might))) return; const u = await g.choose(p, cs, { score: val, label: "do bazy" }); g.killU(me); if (u) { u.loc = BASE; g.log(`${u.card.name} wraca do bazy`, "move"); } await g.cleanup(); } });
-  S("Pakaa Protector", { full: true, move: async (g, p, x) => { const c = revealTop(g, p); if (!c) return; if (c.type === "Unit") g.draw(p, 1); else { p.library.pop(); p.trash.push(c); tempM(x.src, 2); } } });
+  S("Pakaa Protector", { full: true, move: async (g, p, x) => { const c = await revealTop(g, p); if (!c) return; if (c.type === "Unit") g.draw(p, 1); else { p.library.pop(); p.trash.push(c); tempM(x.src, 2); } } });
   S("Party Crasher", { cost: (g, p) => g.mine(p).filter((u) => u.exhausted).length });
   S("Perched Grimwyrm", { full: true, prof: { onlyConq: true }, canPlay: (g, p) => p.conqT === g.turn && (p.conqSet || new Set()).size > 0 });
   S("Petal Pixie", { full: true, prof: { dyn: (g, u) => (atBf(u) ? { might: g.unitsOf(u.owner, u.loc).filter((v) => v.temporary || v.prof.temporary).length } : null) } });
@@ -1045,7 +1045,7 @@
   S("Raging Firebrand", { full: true, play: async (g, p) => { p.nextSpellCutT = g.turn; p.nextSpellCut = 5; } });
   S("Raging Soul", { full: true, prof: { dyn: (g, u) => (g.players[u.owner].discT === g.turn ? { assault: 1, ganking: true } : null) } });
   S("Ravenbloom Prefect", { full: true, prof: { onFoeGear: async (g, me, c, q) => { const p = g.players[me.owner]; if (!q.gear.includes(c) && !g.battlefields.some((b) => b.gear.some((d) => d.card === c))) return; if (!await g.yes(p, `Ravenbloom Prefect: wygnać się, żeby wygnać ${c.name}?`, c.energy >= 3)) return; g.banishU(me); g.removeGear(c); if (!c.isToken) q.banished.push(c); g.log(`${c.name} zostaje wygnany`, "death"); } } });
-  S("Raving Witness", { full: true, move: async (g, p) => { const c = revealTop(g, p); if (!c) return; if (mightyCard(c)) g.draw(p, 1); else { p.library.pop(); g.recycleCards(p, [c]); } } });
+  S("Raving Witness", { full: true, move: async (g, p) => { const c = await revealTop(g, p); if (!c) return; if (mightyCard(c)) g.draw(p, 1); else { p.library.pop(); g.recycleCards(p, [c]); } } });
   S("Reckless Innovator", { full: true, prof: { onExhaust: async (g, u) => { const p = g.players[u.owner]; const k = { energy: 0, power: 1, domains: ["Chaos"], use: "other" }; const i = await g.option(p, "Reckless Innovator: wybierz", ["Żeton Gold (wyczerpany)", "Zapłać {Chaos}: dobierz 1"], 0); if (i === 1 && g.canPay(p, k)) { g.pay(p, k); g.draw(p, 1); } else g.gainGold(p, false); } } });
   S("Red Brambleback", { prof: { doubleConquer: true }, conquer: async (g, p) => { const u = await g.choose(p, g.mine(p).filter((v) => !v.buffed), { score: (v) => v.might, label: "buff" }); if (u) u.buffed = true; } });
   S("Rek'Sai - Breacher", { prof: { accelAll: true } });
@@ -1099,4 +1099,90 @@
   S("Shimmering Swimmer", { full: true, play: async (g, p, x) => { if (!await g.yes(p, "Shimmering Swimmer: zabić swoją jednostkę lub ekwipunek (dodatkowy koszt)?", g.allGear(p.idx).some((c) => c.isToken) && g.foes(p).some((u) => u.lethal <= 2))) return; if (!await killFriendlyAny(g, p, x.src)) return; const u = await g.choose(p, anyAt(g, p), { score: enemyFirst(p, 2), label: "2 obrażenia" }); g.dmg(u, 2); } });
   S("Sivir - Ambitious", { conquer: async (g, p, x) => { const ex = g.lastExcess; if (!x.src || !ex || ex.turn !== g.turn || ex.att !== p.idx || ex.loc !== x.src.loc || ex.n < 5) return; const u = await g.choose(p, enemyAt(g, p), { optional: true, def: maxBy(enemyAt(g, p), val), label: `${ex.n} obrażeń` }); if (u) { const sv = g._actor; g._actor = p.idx; g.dmg(u, ex.n); g._actor = sv; } } });
   S("Sivir - Mercenary", { prof: { dyn: (g, u) => { const p = g.players[u.owner]; return p.powT === g.turn && p.powSpent >= 2 ? { might: 2, ganking: true } : null; } } });
+  // ------------------------------------------------------------------ units S–Z
+  const preReveal = async (g, p) => { // Void Hatchling: look at the top card first, may recycle it
+    if (!g.mine(p).some((u) => u.card.name === "Void Hatchling")) return; const c = p.library[p.library.length - 1]; if (!c) return;
+    if (await g.yes(p, `Void Hatchling: wierzch talii to ${c.name}. Przetasować go na spód?`, c.type === "Rune" || (c.energy > p.runes.length + 2))) { p.library.pop(); g.recycleCards(p, [c]); }
+  };
+  const onRevealed = (g, p, cards) => { for (const c of cards) if (c.name === "Undertitan") { p.pool.push({ e: true }, { e: true }); g.log(`${g.pname(p)} dodaje 2 Energii (Undertitan odkryty)`, "play", { p: p.idx }); } };
+  const revealN = async (g, p, k) => { await preReveal(g, p); const top = g.top(p, k); if (top.length) g.log(`${g.pname(p)} odkrywa ${top.map((c) => c.name).join(", ")}`, "play", { p: p.idx }); onRevealed(g, p, top); return top; };
+  const freeFromTrash = async (g, p, test, title, loc = BASE) => { const cs = p.trash.filter((c) => c.type === "Unit" && test(c)); const [c] = cs.length ? await g.pickCards(p, cs, { min: 0, max: 1, title, def: [maxBy(cs, (k) => k.might)] }) : []; if (c) { p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, loc); } return c; };
+  const ally4 = ["bird", "cat", "dog", "poro"];
+  const swapLoc = (a, b) => { const t = a.loc; a.loc = b.loc; b.loc = t; };
+  S("Sky Cruiser", { full: true, abilities: [{ energy: 1, exhaust: true, text: "Discard a gear, 1, {T}: Deal 4 to a unit at a battlefield.", val: 2, canUse: (g, p) => p.hand.some((c) => c.type === "Gear"),
+    run: async (g, p) => { const gs = p.hand.filter((c) => c.type === "Gear"); const [c] = await g.pickCards(p, gs, { min: 1, max: 1, title: "Odrzuć ekwipunek", def: [[...gs].sort((a, b) => a.energy - b.energy)[0]] }); if (c) { p.hand.splice(p.hand.indexOf(c), 1); p.trash.push(c); await g.discarded(p, c); await g.afterDiscard(p); } g.dmg(await g.choose(p, anyAt(g, p, atBf), { score: enemyFirst(p, 4), label: "4 obrażenia" }), 4); } }] });
+  S("Skystrike Squadron", { prof: { optKill: { energy: 2, max: 1, gear: true } } });
+  S("Solari Chief", { full: true, play: async (g, p) => { const u = await g.choose(p, enemyAt(g, p), { score: (v) => (v.stunned ? 1000 : 0) + val(v), label: "ogłusz / zabij ogłuszoną" }); if (!u) return; if (u.stunned) g.killU(u); else u.stunned = true; } });
+  S("Solari Sunhawk", { prof: { emp: { ...EMP0, might: 1, deflect: 2 } } });
+  S("Soraka - Wanderer", { full: true, prof: { backline: true, guardian: true } });
+  S("Soul Shepherd", { full: true, prof: { auraFn: (g, src, u) => (u.card.isToken ? { might: 1 } : null) } });
+  S("Soulgorger", { full: true, play: async (g, p) => { const cs = p.trash.filter((c) => c.type === "Unit" && g.canPay(p, { energy: 0, power: c.power, domains: c.domains })); const [c] = cs.length ? await g.pickCards(p, cs, { min: 0, max: 1, title: "Zagraj jednostkę z cmentarza (bez Energii)", def: [maxBy(cs, (k) => k.might)] }) : []; if (c) { p.trash.splice(p.trash.indexOf(c), 1); await playIgnoringEnergy(g, p, c); } } });
+  S("Spectral Matron", { full: true, play: async (g, p) => freeFromTrash(g, p, (c) => c.energy <= 3 && c.power <= 1, "Zagraj jednostkę z cmentarza za darmo") });
+  S("Spiderling", { full: true, prof: { dyn: (g, u) => ({ might: g.unitsOf(u.owner, u.loc).filter((v) => v !== u && v.card.name === "Spiderling").length }), anyCopies: true } });
+  S("Spirit of the Forge", { full: true, play: async (g, p, x) => { const gs = [...p.gear]; if (!gs.length || !x.src || !await g.yes(p, "Spirit of the Forge: cofnąć swój ekwipunek na rękę (dodatkowy koszt)?", gs.some((c) => c.energy >= 2))) return; const [c] = await g.pickCards(p, gs, { min: 1, max: 1, title: "Cofnij ekwipunek", def: [maxBy(gs, (k) => k.energy)] }); if (!c) return; p.gear.splice(p.gear.indexOf(c), 1); p.hand.push(c); x.src.exhausted = false; tempM(x.src, c.energy); } });
+  const sprite = async (g, p) => { const u = g.token(p, 3, "Sprite", BASE, true); u.temporary = true; };
+  S("Sprite Queen", { full: true, play: sprite, beginning: sprite });
+  S("Stalking Wolf", { prof: { addCost: { act: "kill", what: "unit", tags: ally4 }, playAtCost: true } });
+  S("Stalwart Goatherd", { play: async (g, p) => { const gs = g.allGear().filter((c) => c.energy <= 4); const [c] = gs.length ? await g.pickCards(p, gs, { min: 0, max: 1, title: "Zniszcz ekwipunek (koszt ≤4)", def: gs.filter((c) => g.gearOwner(c) !== p.idx).slice(0, 1) }) : []; if (c) await g.killGear(c); } });
+  S("Stargazer", { full: true, prof: { flowCut: true } });
+  S("Starhound", { full: true, play: async (g, p) => { const cs = p.trash.filter((c) => c.type === "Unit" && ally4.some((t) => tag(c, t))); const [c] = cs.length ? await g.pickCards(p, cs, { min: 1, max: 1, title: "Weź na rękę", def: [maxBy(cs, (k) => k.energy)] }) : []; if (c) { p.trash.splice(p.trash.indexOf(c), 1); p.hand.push(c); } } });
+  S("Steadfast Outrider", { prof: { dyn: (g, u) => { if (!atBf(u)) return null; const n = g.unitsOf(u.owner, u.loc).filter((v) => v !== u).reduce((a, v) => a + 1 + (v.equipment || []).length, 0) + (u.equipment || []).length + g.battlefields[u.loc].gear.filter((d) => d.owner === u.owner).length; return n >= 2 ? { might: 2 } : null; } } });
+  S("Stoic Ferryman", { playbf: async (g, p, x) => { const me = x.src; if (!me) return; const cs = g.mine(p).filter((u) => u !== me && u.loc === me.loc); const u = await g.choose(p, cs, { optional: true, def: maxBy(cs.filter((v) => v.damage > 0), val), label: "do bazy" }); if (u) { u.loc = BASE; g.log(`${u.card.name} wraca do bazy`, "move"); } } });
+  S("Strigian Oracle", { full: true, prof: { onExhaust: async (g, u) => g.fx(g.players[u.owner], "predict", 1) } });
+  S("Suave Negotiator", { full: true, play: async (g, p) => { g.draw(p, 1); g.draw(opp(g, p), 1); } });
+  S("Swain - Visionary", { conquer: async (g, p) => { if (p.typesT === g.turn && ["Unit", "Gear", "Spell"].every((t) => p.types.has(t))) await g.fx(p, "point", 1); } });
+  S("Syndra - Transcendent", { full: true, prof: { syndra: true } });
+  S("Tail-Cloaked Matriarch", { full: true, empowered: async (g, p) => freeFromTrash(g, p, (c) => c.energy <= 3 && c.power <= 1, "Zagraj jednostkę z cmentarza do bazy za darmo") });
+  const teemo = async (g, p, x) => { const me = x.src; if (!me) return; const top = await revealN(g, p, 5); const n = top.filter((c) => RB.profile(c).hidden).length; const sv = g._actor; g._actor = p.idx; for (let i = 0; i < n; i++) { const cs = enemyAt(g, p, (u) => u.loc === me.loc); if (!cs.length) break; g.dmg(await g.choose(p, cs, { score: bestKill(1), label: "1 obrażenie" }), 1); } g._actor = sv; g.recycleCards(p, top); };
+  S("Teemo - Strategist", { full: true, defend: teemo, play: async (g, p, x) => { if (x.hidden) await teemo(g, p, x); } });
+  S("The Empyrean", { play: async (g, p, x) => { if (!x.shown) return; await g.fx(p, "predict", x.shown.power || 0); g.draw(p, 2); } });
+  S("Thousand-Tailed Watcher", { full: true, play: async (g, p) => { for (const u of g.foes(p)) await g.reduceMight(u, Math.max(0, Math.min(3, u.might - 1)), p.idx); } });
+  S("Tianna Crownguard", { full: true, prof: { noFoeScore: true } });
+  S("Tideturner", { full: true, play: async (g, p, x) => { const me = x.src; if (!me) return; const cs = g.mine(p).filter((u) => u !== me && u.loc !== me.loc); const u = await g.choose(p, cs, { optional: true, def: null, label: "zamień się miejscami" }); if (u) { swapLoc(me, u); g.log(`${me.card.name} i ${u.card.name} zamieniają się miejscami`, "move"); } } });
+  S("Tomb-Raider Barbara", { full: true, play: async (g, p) => { if (p.runes.length < 7) return; const gs = g.allGear(g.opp(p.idx)); const [c] = gs.length ? await g.pickCards(p, gs, { min: 1, max: 1, title: "Wybierz ekwipunek przeciwnika", def: [maxBy(gs, (k) => k.energy)] }) : []; if (!c) return; if (c.empowered) c.empowered = false; else await g.killGear(c); } });
+  S("Tornado Warrior", { full: true, play: async (g, p, x) => { const me = x.src; if (!me || !x.hidden) return; const cs = g.mine(p).filter((u) => u.loc === me.loc && !u.empowered); const u = await g.choose(p, cs, { optional: true, def: maxBy(cs.filter((v) => v.prof.emp && (v.prof.emp.might || v.prof.emp.deflect || v.prof.emp.ganking)), (v) => v.might), label: "wzmocnij do końca tury" }); if (!u) return; u.empowered = true; u.empN = (u.empN || 0) + 1; (g.endFns ||= []).push(() => { u.empowered = false; u.empN = 0; }); } });
+  S("Transpositionist", { full: true, abilities: [{ power: 1, domains: ["Chaos"], exhaust: true, text: "{Chaos}, {T}: Return a friendly unit to hand. You may play a unit with less Might than it had, ignoring its cost.", val: 0.5,
+    run: async (g, p, x) => { const u = await g.choose(p, g.mine(p), { score: (v) => (v.damage > 0 ? 10 : 0) + v.might - (v === x.src ? 20 : 0), label: "na rękę" }); if (!u) return; const m = u.might; g.bounceU(u); const cs = p.hand.filter((c) => c.type === "Unit" && c.might < m); const [c] = cs.length ? await g.pickCards(p, cs, { min: 0, max: 1, title: "Zagraj jednostkę za darmo", def: [maxBy(cs, (k) => k.might)] }) : []; if (c) { p.hand.splice(p.hand.indexOf(c), 1); await g.playFree(p, c, BASE); } } }] });
+  S("Trifarian Captain", { full: true, play: async (g, p) => lookPick(g, p, 4, (c) => (c.type === "Unit" || c.type === "Gear") && c.energy <= 3 && c.power <= 1, "Weź jednostkę lub ekwipunek") });
+  S("Trusty Ramhound", { full: true, prof: { dyn: (g, u) => (g.unitsOf(u.owner, u.loc).length > 1 ? { might: 1 } : null) } });
+  S("Tryndamere - Barbarian", { full: true, conquer: async (g, p, x) => { const ex = g.lastExcess; if (x.src && ex && ex.turn === g.turn && ex.att === p.idx && ex.loc === x.src.loc && ex.n >= 5) await g.fx(p, "point", 1); } });
+  S("Twisted Fate - Gambler", { full: true, attack: async (g, p, x) => {
+    const me = x.src, r = p.runeDeck.shift(); if (!me || !r) return; p.runeDeck.push(r); const d = (r.domains || [])[0]; g.log(`${g.pname(p)} odkrywa runę ${r.name}`, "play", { p: p.idx });
+    const sv = g._actor; g._actor = p.idx;
+    if (d === "Fury") { const cs = g.foes(p, me.loc); const u = await g.choose(p, cs.filter((v) => !v.untgt), { score: bestKill(2), label: "2 obrażenia" }); if (u) g.dmg(u, 2); for (const v of cs) if (v !== u) g.dmg(v, 1); }
+    else if (d === "Mind") g.draw(p, 1);
+    else if (d === "Order") { const u = await g.choose(p, enemyAt(g, p), { score: val, label: "ogłusz" }); if (u) u.stunned = true; }
+    g._actor = sv;
+  } });
+  S("Undertitan", { full: true, play: async (g, p, x) => { for (const u of g.mine(p).filter((v) => v !== x.src)) tempM(u, 2); } });
+  S("Undying Legion", { full: true, prof: { trashPlay: { when: () => true, cost: { energy: 3, power: 1, domains: ["Fury"] } } } });
+  S("Vayne - Hunter", { prof: { enterReadyIf: { k: "script", f: (g, pi) => g.battlefields.some((b) => b.controller === g.opp(pi)) } }, conquer: async (g, p, x) => { if (x.src && await payIf(g, p, { energy: 1 }, "Vayne: zapłacić 1, żeby wróciła na rękę?", false)) g.bounceU(x.src); } });
+  S("Vex - Apathetic", { prof: { onFoeUnit: async (g, me, u) => { if (atBf(me)) { u.stunned = true; u.noMove = true; g.log(`${u.card.name} zostaje ogłuszona (Vex)`, "play"); } } } });
+  S("Vex - Cheerless", { full: true, prof: { vexC: true } });
+  S("Vi - Destructive", { abilities: [{ text: "Recycle 1 from your trash: Give me +1 Might this turn.", val: 0.3, canUse: (g, p) => p.trash.length > 0, run: async (g, p, x) => { const [c] = await g.pickCards(p, [...p.trash], { min: 1, max: 1, title: "Przetasuj kartę z cmentarza", def: [p.trash[0]] }); if (!c) return; p.trash.splice(p.trash.indexOf(c), 1); g.recycleCards(p, [c]); tempM(x.src, 1); } }] });
+  S("Vi - Hotheaded", { abilities: [{ energy: 2, power: 1, domains: ["Fury"], text: "2{Fury}: Double my Might this turn.", val: 1, run: async (g, p, x) => tempM(x.src, x.src ? x.src.might : 0) }] });
+  S("Vilemaw", { full: true, prof: { vilemaw: true }, hold: async (g, p) => g.draw(p, 1) });
+  S("Void Drone", { full: true, cost: (g, p, c) => (p.hand.includes(c) ? 0 : 2) });
+  S("Void Hatchling", { full: true });
+  S("Volibear - Furious", { attack: async (g, p, x) => { const me = x.src; if (!me) return; const sv = g._actor; g._actor = p.idx; await splitDamage(g, p, 5, g.foes(p, me.loc), me); g._actor = sv; } });
+  S("Walking Roost", { play: async (g, p) => { g.token(opp(g, p), 1, "Bird", BASE, false, { deflect: true }); } });
+  S("Warwick - Hunter", { full: true, prof: { enterReady: true }, attack: async (g, p, x) => { const me = x.src; if (me) for (const u of g.foes(p, me.loc).filter((v) => v.damage > 0)) g.killU(u); } });
+  S("Watchful Curator", { full: true, prof: { gearDeflect: true } });
+  S("Wielder of Water", { full: true, prof: { dyn: (g, u) => (g.combatLoc === u.loc && g.unitsOf(u.owner, u.loc).length === 1 ? { might: 2 } : null) } });
+  S("Wily Newtfish", { full: true, prof: { dyn: (g, u) => (g.players[u.owner].xpT === g.turn ? { might: 1, ganking: true } : null) } });
+  S("Wuju Apprentice", { play: async (g, p) => { if (p.xp >= 6) g.draw(p, 1); } });
+  S("Yasuo - Remorseful", { full: true, attack: async (g, p, x) => { const me = x.src; if (!me) return; const u = await g.choose(p, enemyAt(g, p, (v) => v.loc === me.loc), { score: bestKill(me.might), label: "obrażenia" }); const sv = g._actor; g._actor = p.idx; g.dmg(u, me.might); g._actor = sv; } });
+  S("Yasuo - Windrider", { thirdmove: async (g, p) => g.fx(p, "point", 1) });
+  S("Yeti Brawler", { full: true, conquer: async (g, p, x) => { const ex = g.lastExcess; if (x.src && ex && ex.turn === g.turn && ex.att === p.idx && ex.loc === x.src.loc && ex.n >= 3) { g.gainGold(p, false); g.gainGold(p, false); } } });
+  S("Yone - Blademaster", { conquer: async (g, p, x) => { const me = x.src, pc = g.prevCtl; if (!me || !pc || pc.turn !== g.turn || pc.loc !== me.loc || pc.ctl !== null) return; const u = await g.choose(p, enemyAt(g, p, (v) => v.loc === BASE), { score: bestKill(me.might), label: "obrażenia" }); const sv = g._actor; g._actor = p.idx; g.dmg(u, me.might); g._actor = sv; } });
+  const yuumi = async (g, p, x) => { const me = x.src; if (!me) return; const u = await g.choose(p, g.mine(p).filter((v) => v !== me && v.loc === me.loc), { score: (v) => v.might, label: "+3 Might i Tank" }); if (u) { tempM(u, 3); u.tk.tank = true; } };
+  S("Yuumi - Magical Cat", { full: true, attack: yuumi, defend: yuumi });
+  S("Zaun Punk", { full: true, play: async (g, p) => { const mine = g.allGear(p.idx); if (!mine.length || !await g.yes(p, "Zaun Punk: zniszczyć swój ekwipunek (dodatkowy koszt), żeby zniszczyć ekwipunek?", g.allGear(g.opp(p.idx)).length > 0 && mine.some((c) => c.isToken))) return; const [a] = await g.pickCards(p, mine, { min: 1, max: 1, title: "Zniszcz swój ekwipunek (koszt)", def: [[...mine].sort((x, y) => x.energy - y.energy)[0]] }); if (!a) return; await g.killGear(a); const gs = g.allGear(); const [c] = gs.length ? await g.pickCards(p, gs, { min: 1, max: 1, title: "Zniszcz ekwipunek", def: [maxBy(gs, (k) => (g.gearOwner(k) !== p.idx ? 100 : 0) + k.energy)] }) : []; if (c) await g.killGear(c); } });
+  S("Zed - From the Shadows", { full: true, play: async (g, p, x) => { if (!p.hand.length || !await g.yes(p, "Zed: odrzucić 1 (dodatkowy koszt), żeby dostać Shadow Clone?", p.hand.length > 2)) return; await discard(g, p, 1); g.token(p, 0, "Shadow Clone"); } });
+  S("Zed - Without a Sound", { full: true, conquer: async (g, p) => g.token(p, 0, "Shadow Clone"), abilities: [{ energy: 1, power: 1, domains: ["Chaos"], timing: "action", text: "[Action] 1{Chaos}: Move me and a Shadow Clone you control to each other's locations.", val: 0.3, canUse: (g, p, a) => g.mine(p).some((u) => u.card.name === "Shadow Clone" && u.loc !== a.unit.loc),
+    run: async (g, p, x) => { const me = x.src; if (!me) return; const u = await g.choose(p, g.mine(p).filter((v) => v.card.name === "Shadow Clone" && v.loc !== me.loc), { score: (v) => (atBf(v) ? 10 : 0), label: "zamień z klonem" }); if (!u) return; swapLoc(me, u); for (const v of [me, u]) await g.onMove(p, [v], v.loc); for (const v of [me, u]) if (atBf(v) && g.battlefields[v.loc].controller !== p.idx) await g.contest(p, v.loc); } }] });
+  S("Ziggs - Explosive", { full: true, abilities: [{ energy: 1, exhaust: true, text: "1, {T}: Play a Bomb gear token to a battlefield.", val: 1, run: async (g, p) => { bomb(g, p, await bombSpot(g, p)); } }],
+    defend: async (g, p, x) => { const gs = g.allGear(p.idx); if (!x.src || !gs.length || !await g.yes(p, "Ziggs: zniszczyć swój ekwipunek, żeby dostać +2 Might?", gs.some((c) => c.isToken))) return; const [c] = await g.pickCards(p, gs, { min: 1, max: 1, title: "Zniszcz ekwipunek", def: [[...gs].sort((a, b) => a.energy - b.energy)[0]] }); if (c) { await g.killGear(c); tempM(x.src, 2); } } });
+  S("Ziggs - Short-Fused", { full: true, play: async (g, p) => { bomb(g, p, await bombSpot(g, p)); }, prof: { bonusDmg: (g) => (g._gearSrc ? 1 : 0) } });
+  S("Zilean - Time Mage", { full: true, prof: { zilean: true } });
 })(typeof module !== "undefined" ? require("./engine.js") : RB);
