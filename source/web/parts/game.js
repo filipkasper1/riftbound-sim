@@ -702,7 +702,8 @@ function render() {
   };
   const okSet = new Set(myMain ? G.playable(me) : ui.mode === "showdown" ? G.playable(me, sdT()) : []);
   const champ = me.championZone ? cardFrame(me.championZone, 'data-champ="1"', okSet.has(me.championZone) ? "ok" : "") : "";
-  const hand = me.hand.map((c, i) => cardFrame(c, `data-hand="${i}"`, okSet.has(c) ? "ok" : "")).join("");
+  // Cards you may play only until the end of the turn (Runeblade Anvil, Akali): orange with sparkles.
+  const hand = me.hand.map((c, i) => cardFrame(c, `data-hand="${i}"${c._temp ? ' title="Playable only until the end of this turn"' : ""}`, (okSet.has(c) ? "ok" : "") + (c._temp ? " temp" : ""))).join("");
   const empty = '<span class="emptyz">empty</span>';
   // Base: units in the middle, gear tucked to the right edge as a small overlapping stack.
   // Deck and trash as piles on the table (right edge of each base); cards fly from / to them (flyFx).

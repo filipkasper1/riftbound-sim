@@ -399,6 +399,17 @@ summary { cursor: pointer; font-weight: 600; }
 @media (max-width: 699px) { .tpile { width: 42px; height: 59px; } .tpile b { font-size: .9rem; } .zone > .zp { gap: 5px; padding-left: 6px; } }
 
 .tpile.ok { box-shadow: inset 0 0 0 2px var(--glow-ok, #5be38a), 0 0 12px rgba(91,227,138,.55); }
+
+/* Playable only until the end of the turn: orange frame, sparkles and a tag */
+.cf.temp .fr { box-shadow: 0 0 0 2px #ff9a2e, 0 0 18px #ff8a1a, 0 6px 14px rgba(0,0,0,.45) !important; }
+.cf.temp .scan { box-shadow: 0 0 0 2px #ff9a2e, 0 0 18px #ff8a1a !important; }
+.cf.temp::before { content: "Until end of turn"; position: absolute; z-index: 6; left: 50%; top: -9px; transform: translateX(-50%); padding: 1px 7px; border-radius: 999px; white-space: nowrap;
+  font: 700 .55rem/1.5 var(--rb-title, sans-serif); letter-spacing: .08em; text-transform: uppercase; color: #2a1400; background: linear-gradient(180deg, #ffc46b, #ff8a1a); box-shadow: 0 0 8px rgba(255,138,26,.8); pointer-events: none; }
+.cf.temp::after { content: ""; position: absolute; inset: -6px; z-index: 5; pointer-events: none; border-radius: 10px;
+  background-image: radial-gradient(circle, #fff 0 1.2px, transparent 2px), radial-gradient(circle, #ffd28a 0 1.5px, transparent 2.5px), radial-gradient(circle, #fff3c4 0 1px, transparent 1.8px), radial-gradient(circle, #ffb347 0 1.4px, transparent 2.4px);
+  background-size: 37px 41px, 53px 47px, 29px 61px, 61px 33px; background-position: 0 0, 13px 7px, 21px 17px, 5px 29px; animation: tempSpark 2.4s linear infinite; mix-blend-mode: screen; opacity: .9; }
+@keyframes tempSpark { 0% { background-position: 0 0, 13px 7px, 21px 17px, 5px 29px; opacity: .55; } 50% { opacity: 1; } 100% { background-position: 0 -41px, 13px -40px, 21px -44px, 5px 62px; opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .cf.temp::after { animation: none; } }
 /* ================= SCREENS, MENU, BUILDER, LAYOUTS ================= */
 h1, h2, h3 { font-family: var(--display); }
 .panel h2 { font-weight: 700; letter-spacing: .04em; }
@@ -3718,7 +3729,9 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       const mat = (i) => g.unitsOf(i).reduce((s, u) => s + Math.max(0, u.might) + u.card.energy * 0.35 + (u.card.isChampion ? 1 : 0), 0);
       const ctl = g.battlefields.reduce((s, b) => s + (b.controller === me ? 1 : b.controller === op ? -1 : 0), 0);
       const close = (x) => (x >= g.winPts() - 1 ? 1.5 : x >= g.winPts() - 2 ? 0.5 : 0) * W.cl; // a player one point from winning is a real threat
-      return (P.points - O.points) + close(P.points) - close(O.points) + (mat(me) - mat(op)) * W.em + (P.hand.length - O.hand.length) * W.eh
+      let pot = 0; // the position's attacking potential: our best moves now and the opponent's reply (planner score)
+      if (W.ep) { const a = new GreedyAgent(); a.roll = true; try { pot = a.planScore(g, P); } catch (e) { pot = 0; } }
+      return pot * (W.ep || 0) + (P.points - O.points) + close(P.points) - close(O.points) + (mat(me) - mat(op)) * W.em + (P.hand.length - O.hand.length) * W.eh
         + (P.runes.length - O.runes.length) * W.er + ctl * W.ec;
     }
     // Board value after our best moves this turn and the opponent's reply (see bestPlan), optionally without unit `gone`.
@@ -4159,7 +4172,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
   }
 
   // Medium: the greedy bot with noise. It sometimes skips a good play, a move or a reaction.
-  GreedyAgent.T = { W: 0.16, Wl: 0.1, hold: 0.9, opp: 1, trN: 1, trX: 1, bad: 3, thr: 0.05, ks: 0, kp: 1, dp: 0, dpf: 0.3, look: 1, ms: 250, mn: 3, var: 2, mul: 0, sd: 1, sdk: 3, sdh: 0.05, mv: 1, mk: 5, mh: 0.05, depth: 0, rk: 6, rn: 5, rh: 0.05, rstop: 0, cl: 1, em: 0.15, eh: 0.3, er: 0.35, ec: 0.6 };
+  GreedyAgent.T = { W: 0.16, Wl: 0.1, hold: 0.9, opp: 1, trN: 1, trX: 1, bad: 3, thr: 0.05, ks: 0, kp: 1, dp: 0, dpf: 0.3, look: 1, ms: 250, mn: 3, var: 2, mul: 0, sd: 1, sdk: 3, sdh: 0.05, mv: 1, mk: 5, mh: 0.05, depth: 0, rk: 6, rn: 5, rh: 0.05, rstop: 0, cl: 1, ep: 0, em: 0.15, eh: 0.3, er: 0.35, ec: 0.6 };
   class MediumAgent extends GreedyAgent {
     get look() { return false; }
     value(g, p, c, effOverride = null) {
@@ -4850,8 +4863,8 @@ if (typeof module !== "undefined") { module.exports = RB; require("./scripts.js"
   const chooseOpenBf = (g) => g.battlefields.filter((b) => b.controller === null && !g.unitsAt(b.idx).length);
   S("Ahri - Confident", { prof: { onReduce: async (g, s, u) => { if (u.loc === s.loc) s.temp += 1; } } });
   S("Akali - Brash", { secondmove: async (g, p) => {
-    const c = p.library.pop(); if (!c) return; p.hand.push(c); g.log(`${g.pname(p)} banished ${c.name} from the deck: may play it until the end of their turn`, "play", { p: p.idx });
-    (g.endFns ||= []).push(async (gg) => { if (gg.active !== p.idx) return true; const i = p.hand.indexOf(c); if (i >= 0) { p.hand.splice(i, 1); p.banished.push(c); } });
+    const c = p.library.pop(); if (!c) return; p.hand.push(c); c._temp = 1; g.log(`${g.pname(p)} banished ${c.name} from the deck: may play it until the end of their turn`, "play", { p: p.idx });
+    (g.endFns ||= []).push(async (gg) => { if (gg.active !== p.idx) return true; delete c._temp; const i = p.hand.indexOf(c); if (i >= 0) { p.hand.splice(i, 1); p.banished.push(c); } });
   } });
   S("Akali - Silent", { prof: { untargetable: (g, u) => g.combatLoc !== u.loc } });
   S("Akshan - Mischievous", { play: async (g, p, x) => {
@@ -5466,8 +5479,8 @@ if (typeof module !== "undefined") { module.exports = RB; require("./scripts.js"
   S("Rage Amplifier", { full: true, prof: { gearAura: (g, c) => ({ might: gEmp(g, c) ? 2 : 1 }) }, abilities: [empAb({ energy: 6, power: 1, domains: ["Fury"] }, "6{Fury}")] });
   S("Ravenborn Tome", { full: true, abilities: [{ exhaust: true, text: "{T}: The next spell you play this turn deals 1 Bonus Damage.", val: 0.3, run: async (g, p) => { p.nextBonusT = g.turn; } }] });
   S("Resource Extractor", { full: true, endturn: async (g, p) => { const loc = here(g); if (loc != null && g.battlefields[loc].controller === p.idx) g.gainGold(p, false); } });
-  const anvil = async (g, p) => { const c = p.library.pop(); if (!c) return; p.banished.push(c); g.log(`${g.pname(p)} banished ${c.name} (may play it until the end of their next turn)`, "play", { p: p.idx }); p.banished.splice(p.banished.lastIndexOf(c), 1); p.hand.push(c); const t0 = g.turn;
-    (g.endFns ||= []).push((g2) => { if (g2.active !== p.idx || g2.turn === t0 && g2.active !== p.idx) return true; const i = p.hand.indexOf(c); if (i >= 0) { p.hand.splice(i, 1); p.banished.push(c); } return false; }); };
+  const anvil = async (g, p) => { const c = p.library.pop(); if (!c) return; p.banished.push(c); g.log(`${g.pname(p)} banished ${c.name} (may play it until the end of their next turn)`, "play", { p: p.idx }); p.banished.splice(p.banished.lastIndexOf(c), 1); p.hand.push(c); c._temp = 1; const t0 = g.turn; // _temp: playable only for now (UI marks it orange)
+    (g.endFns ||= []).push((g2) => { if (g2.active !== p.idx || g2.turn === t0 && g2.active !== p.idx) return true; delete c._temp; const i = p.hand.indexOf(c); if (i >= 0) { p.hand.splice(i, 1); p.banished.push(c); } return false; }); };
   S("Runeblade Anvil", { full: true, play: anvil, prof: { onLeave: async (g, q) => anvil(g, q) }, abilities: [{ energy: 2, power: 1, domains: ["Fury"], exhaust: true, text: "2{Fury}, {T}: Kill this.", val: 0.5, run: async (g, p, x) => g.killGear(x.card) }] });
   S("Scrutinizing Scope", { full: true, abilities: [{ energy: 1, exhaust: true, text: "1, {T}: An opponent guesses a card type. Reveal the top card: if it has that type, recycle it; otherwise draw it.", val: 0.8,
     run: async (g, p) => { const o = opp(g, p), types = ["Unit", "Spell", "Gear"]; const counts = types.map((t) => p.library.filter((c) => c.type === t).length); const gi = await g.option(o, "Guess the type of the opponent's top card", ["Unit", "Spell", "Gear"], counts.indexOf(Math.max(...counts)));
@@ -6968,7 +6981,8 @@ function render() {
   };
   const okSet = new Set(myMain ? G.playable(me) : ui.mode === "showdown" ? G.playable(me, sdT()) : []);
   const champ = me.championZone ? cardFrame(me.championZone, 'data-champ="1"', okSet.has(me.championZone) ? "ok" : "") : "";
-  const hand = me.hand.map((c, i) => cardFrame(c, `data-hand="${i}"`, okSet.has(c) ? "ok" : "")).join("");
+  // Cards you may play only until the end of the turn (Runeblade Anvil, Akali): orange with sparkles.
+  const hand = me.hand.map((c, i) => cardFrame(c, `data-hand="${i}"${c._temp ? ' title="Playable only until the end of this turn"' : ""}`, (okSet.has(c) ? "ok" : "") + (c._temp ? " temp" : ""))).join("");
   const empty = '<span class="emptyz">empty</span>';
   // Base: units in the middle, gear tucked to the right edge as a small overlapping stack.
   // Deck and trash as piles on the table (right edge of each base); cards fly from / to them (flyFx).
