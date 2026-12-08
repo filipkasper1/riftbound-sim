@@ -725,6 +725,34 @@ function openSheet(html, lock = false) { $("sheet").innerHTML = html; $("sheetBg
 function closeSheet() { $("sheetBg").hidden = true; $("sheet")._card = null; delete $("sheetBg").dataset.viewing; delete $("sheetBg").dataset.lock; }
 $("sheetBg").addEventListener("click", (e) => { if (e.target === $("sheetBg") && !$("sheetBg").dataset.lock && ui.mode !== "mulligan" && G?.phase !== "over") closeSheet(); });
 
+// "What affects this card": every source changing a unit right now (buffs, equipment, auras, legend, battlefield, ...).
+let affCards = [];
+function bonusText(d) {
+  const out = [];
+  if (d.might) out.push(`${d.might > 0 ? "+" : ""}${d.might} Might`);
+  for (const [k, nm] of [["assault", "Assault"], ["shield", "Shield"]]) if (d[k]) out.push(`${nm} ${d[k]}`);
+  for (const [k, nm] of [["tank", "Tank"], ["ganking", "Ganking"], ["deflect", "Deflect"], ["backline", "Backline"], ["hidden", "Hidden"], ["accelerate", "Accelerate"]]) if (d[k]) out.push(nm);
+  return out.join(", ");
+}
+function affectsHtml(u) {
+  affCards = []; const rows = [];
+  const row = (card, label, txt) => { let th = ""; if (card) { affCards.push(card); th = `<div role="button" tabindex="0" class="affth" data-affcard="${affCards.length - 1}" title="Show ${esc(card.name)}">${cardFrame(card, 'tabindex="-1"')}</div>`; }
+    rows.push(`<div class="affrow">${th || '<div class="affth none">·</div>'}<div><b>${esc(card ? card.name : label)}</b>${card ? ` <small>${esc(label)}</small>` : ""}<div>${txt}</div></div></div>`); };
+  const base = u.card.might || 0;
+  rows.push(`<div class="affbase">Printed Might ${base} → now ${u.might}</div>`);
+  if (u.buffed) row(null, "Buff", `+${1 + (u.xbuff || 0)} Might`);
+  if (u.temp) row(null, "This turn", `${u.temp > 0 ? "+" : ""}${u.temp} Might until end of turn`);
+  for (const c of u.equipment || []) { const pr = RB.profile(c), ex = pr.eqProf ? prettyText({ text: (c.text || "").split(/\s+\/\s+/).map((x) => x.match(/^[+-]?\d+ Might\s+(.+)$/i)).filter(Boolean).map((m) => m[1]).join(" ") }).html : "";
+    row(c, "equipment", `${pr.equip ? `+${pr.equip} Might` : "+0 Might"}${ex ? ` · ${ex}` : ""}`); }
+  for (const x of u.bonusList()) { const t = bonusText(x.d); if (!t) continue; if (x.card === u.card) row(null, x.why === "own ability" ? "Its own ability" : x.why[0].toUpperCase() + x.why.slice(1), t); else row(x.card, x.why, t); }
+  if (u.cmbBonus) row(null, "Combat", `${u.cmbBonus > 0 ? "+" : ""}${u.cmbBonus} Might (Assault/Shield while ${u.owner === G.attacker ? "attacking" : "defending"})`);
+  if (u.damage) row(null, "Damage", `${u.damage} damage marked`);
+  if (u.stunned) row(null, "Stunned", "doesn't deal combat damage this turn");
+  if (u.temporary) row(null, "Temporary", "dies at the start of its controller's turn");
+  const n = rows.length - 1;
+  return `<details class="affects" ${n ? "open" : ""}><summary>What affects this card${n ? ` (${n})` : ": nothing"}</summary>${rows.join("")}</details>`;
+}
+document.addEventListener("click", (e) => { const t = e.target.closest("[data-affcard]"); if (!t) return; const c = affCards[+t.dataset.affcard]; if (c) { e.stopPropagation(); cardSheet(c); } }, true);
 function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}) {
   const t = prettyText(card), prof = RB.profile(card);
   let actions = "", info = "";
@@ -764,7 +792,7 @@ function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}
   openSheet(`<div class="bigcard">${card.type === "Battlefield" ? bfCardHtml(card, 'style="width:min(420px,92vw)"') : cardFrame(card, 'tabindex="-1"', "big")}</div>
     <div class="note">${TYPEPL[card.type] || card.type}${card.isChampion ? " · champion" : ""}${card.signature ? " · signature" : ""}${card.domains.length ? " · " + card.domains.map((d) => DOMPL[d] || d).join(", ") : ""}${card.tags.length ? " · " + esc(card.tags.join(", ")) : ""}</div>
     ${t.unsup.length ? `<div class="warn">Engine skips: ${esc(t.unsup.join("; "))}</div>` : ""}
-    ${info ? `<div class="note">${info}</div>` : ""}
+    ${info ? `<div class="note">${info}</div>` : ""}${unit ? affectsHtml(unit) : ""}
     <div class="btns">${actions}<button data-act="close">Close</button></div>`);
   $("sheet")._card = card;
 }

@@ -453,3 +453,12 @@ body:not(.ingame) .wrap { padding-top: max(16px, calc(env(safe-area-inset-top, 0
 .sheet { max-height: calc(88vh - env(safe-area-inset-top, 0px)); }
 .bbar { bottom: env(safe-area-inset-bottom, 0px); }
 .banner, .spot { margin-top: env(safe-area-inset-top, 0px); }
+/* "What affects this card" list in a unit's sheet */
+.affects { margin: 8px 0 4px; border: 1px solid rgba(200,170,110,.35); border-radius: 8px; padding: 6px 10px; background: rgba(0,0,0,.25); }
+.affects summary { cursor: pointer; font-weight: 700; color: #f0e6d2; }
+.affbase { font-size: .82rem; color: #cdbe91; margin: 6px 0; }
+.affrow { display: grid; grid-template-columns: 46px 1fr; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.06); font-size: .85rem; }
+.affrow small { color: #a09b8c; }
+.affth { width: 46px; height: 64px; overflow: hidden; border-radius: 4px; cursor: pointer; position: relative; }
+.affth .cf { width: 180px !important; transform: scale(.2556); transform-origin: 0 0; pointer-events: none; }
+.affth.none { display: grid; place-items: center; background: rgba(255,255,255,.05); cursor: default; color: #777; }

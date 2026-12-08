@@ -26,7 +26,11 @@ const RB = (() => {
   }
 
   // ---------------------------------------------------------------- cards
+  // Official token art (front faces; ".2" = the back face of a double-sided token card), from the dotgg card database.
+  const TOKEN_IMG = { Recruit: "OGN-271", Bird: "UNL-T02", Mech: "RAD-T06", Sprite: "OGN-274", "Sand Soldier": "SFD-T02", "Shadow Clone": "VEN-T05",
+    Tentacle: "VEN-T05.2", Reflection: "UNL-T04.2", Gold: "SFD-T03", Bomb: "RAD-T02", Brush: "UNL-T03", "Baron Pit": "UNL-T01g" };
   function makeCard(o) {
+    if (!o.img && TOKEN_IMG[o.name] && (o.supertype === "Token" || o.isToken)) o = { ...o, img: TOKEN_IMG[o.name] };
     const c = {
       id: o.id || o.name, name: o.name, type: o.type, domains: o.domains || [],
       energy: o.energy || 0, power: o.power || 0, might: o.might || 0,
@@ -629,26 +633,30 @@ const RB = (() => {
         this._mp = m; this._mpk = key; this._mpb = base; return m; },
       get emp() { return this.empowered ? this.prof.emp : null; },
       // Active status bonuses: Empowered (rule 828) and every [Level N] line the owner has the XP for (rule 728).
-      get bonuses() {
-        const b = this.prof.lvl.filter((l) => this.pl && this.pl.xp >= l.n); if (this.emp) b.push(this.emp); b.push(this.tk); if (this.tokenKw) b.push(this.tokenKw);
+      get bonuses() { return this.bonusList().map((x) => x.d); },
+      // Every static modifier on this unit with the card it comes from (used by the "What affects this card" view).
+      bonusList() {
+        const out = [], P = (d, card, why) => { if (d) out.push({ d, card: card || null, why }); };
+        for (const l of this.prof.lvl) if (this.pl && this.pl.xp >= l.n) P(l, this.card, `Level ${l.n}`);
+        if (this.emp) P(this.emp, this.card, "Empowered"); P(this.tk, null, "granted this turn"); if (this.tokenKw) P(this.tokenKw, this.card, "token keywords");
         const g0 = this.pl && this.pl.game;
-        if (g0 && this.prof.dyn) { const d = this.prof.dyn(g0, this); if (d) b.push(d); } // scripted "I have +N Might / [Assault] equal to ..."
-        if (g0) { const ow = g0.players[this.owner]; for (const c of new Set(ow.gear)) { const f = profile(c).gearAura; if (f) { const d = f(g0, c, this, null); if (d) b.push(d); } }
-          if (this.loc !== BASE) for (const dg of g0.battlefields[this.loc].gear) if (dg.owner === this.owner && profile(dg.card).gearAura) { const d = profile(dg.card).gearAura(g0, dg.card, this, this.loc); if (d) b.push(d); } }
-        if (g0) for (const L of g0.legendsOf(g0.players[this.owner])) if (profile(L).legAura) { const d = profile(L).legAura(g0, L, this); if (d) b.push(d); } // legend static abilities
-        if (g0 && this.loc !== BASE && profile(g0.battlefields[this.loc].card).bfAura) { const d = profile(g0.battlefields[this.loc].card).bfAura(g0, g0.battlefields[this.loc], this); if (d) b.push(d); }
-        if (g0) for (const src of g0.units) if (src.owner !== this.owner && src.prof.foeAura) { const d = src.prof.foeAura(g0, src, this); if (d) b.push(d); } // auras on enemy units
-        if (g0) for (const src of g0.units) if (src.owner === this.owner && src.prof.auraFn) { const d = src.prof.auraFn(g0, src, this); if (d) b.push(d); } // scripted auras
+        if (g0 && this.prof.dyn) P(this.prof.dyn(g0, this), this.card, "own ability"); // scripted "I have +N Might / [Assault] equal to ..."
+        if (g0) { const ow = g0.players[this.owner]; for (const c of new Set(ow.gear)) { const f = profile(c).gearAura; if (f) P(f(g0, c, this, null), c, "gear"); }
+          if (this.loc !== BASE) for (const dg of g0.battlefields[this.loc].gear) if (dg.owner === this.owner && profile(dg.card).gearAura) P(profile(dg.card).gearAura(g0, dg.card, this, this.loc), dg.card, "gear here"); }
+        if (g0) for (const L of g0.legendsOf(g0.players[this.owner])) if (profile(L).legAura) P(profile(L).legAura(g0, L, this), L, "legend"); // legend static abilities
+        if (g0 && this.loc !== BASE && profile(g0.battlefields[this.loc].card).bfAura) P(profile(g0.battlefields[this.loc].card).bfAura(g0, g0.battlefields[this.loc], this), g0.battlefields[this.loc].card, "battlefield");
+        if (g0) for (const src of g0.units) if (src.owner !== this.owner && src.prof.foeAura) P(src.prof.foeAura(g0, src, this), src.card, "enemy unit"); // auras on enemy units
+        if (g0) for (const src of g0.units) if (src.owner === this.owner && src.prof.auraFn) P(src.prof.auraFn(g0, src, this), src.card, src === this ? "own ability" : "friendly unit"); // scripted auras
         const g = this.pl && this.pl.game;
-        if (g) for (const cb of this.prof.condBonus) if (g.condOk(cb.cond, this.owner, this)) b.push({ might: cb.might });
-        if (g && this.loc !== BASE) for (const dg of g.battlefields[this.loc].gear) if (dg.owner === this.owner) for (const a of profile(dg.card).auras) b.push({ might: a.might, ...a.kws });
+        if (g) for (const cb of this.prof.condBonus) if (g.condOk(cb.cond, this.owner, this)) P({ might: cb.might }, this.card, "own condition");
+        if (g && this.loc !== BASE) for (const dg of g.battlefields[this.loc].gear) if (dg.owner === this.owner) for (const a of profile(dg.card).auras) P({ might: a.might, ...a.kws }, dg.card, "gear here");
         if (g) for (const src of g.units) if (src.owner === this.owner && src.prof.auras.length) for (const a of src.prof.auras) {
           if (a.who === "allother" && src === this) continue;
           if (a.here && src.loc !== this.loc) continue;
           if (a.who === "tag" && !uTags(this).some((x) => x.toLowerCase() === a.tag || x.toLowerCase() + "s" === a.tag)) continue;
-          b.push({ might: a.might, ...a.kws });
+          P({ might: a.might, ...a.kws }, src.card, src === this ? "own ability" : "friendly unit");
         }
-        return b;
+        return out;
       },
       bsum(k) { return this.bonuses.reduce((a, x) => a + (x[k] || 0), 0); },
       bany(k) { return !!this.prof[k] || this.bonuses.some((x) => x[k]); },
