@@ -252,3 +252,12 @@
 .avwrap.tapout .avatar { animation: lgOut .42s ease-out both; animation-delay: var(--tapd, 0ms); }
 @keyframes lgIn { from { transform: none; } to { transform: rotate(90deg); } }
 @keyframes lgOut { from { transform: rotate(90deg); } to { transform: none; } }
+
+/* Base zone: units centred, gear stacked at the right edge. */
+.zone > .zu { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; align-content: center; justify-content: center; }
+.zone > .zg { flex: 0 0 auto; display: flex; align-items: flex-end; align-self: stretch; margin-left: auto; padding: 12px 2px 0 8px; border-left: 1px dashed rgba(216,178,90,.28); }
+.zone > .zg .gtile { position: relative; transition: transform .15s ease, margin .15s ease; }
+.zone > .zg .gtile + .gtile { margin-left: -34px; }
+@media (min-width: 700px) { .zone > .zg .gtile + .gtile { margin-left: -42px; } }
+.zone > .zg .gtile:hover, .zone > .zg .gtile:focus-visible { z-index: 5; transform: translateY(-8px); }
+.zone > .zg:hover .gtile + .gtile { margin-left: -14px; }

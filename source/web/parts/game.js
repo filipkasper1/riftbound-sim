@@ -608,6 +608,8 @@ function render() {
   const champ = me.championZone ? cardFrame(me.championZone, 'data-champ="1"', okSet.has(me.championZone) ? "ok" : "") : "";
   const hand = me.hand.map((c, i) => cardFrame(c, `data-hand="${i}"`, okSet.has(c) ? "ok" : "")).join("");
   const empty = '<span class="emptyz">empty</span>';
+  // Base: units in the middle, gear tucked to the right edge as a small overlapping stack.
+  const baseIn = (units, gear) => units || gear ? `<div class="zu">${units}</div>${gear ? `<div class="zg">${gear}</div>` : ""}` : empty;
   const board = $("board");
   const keep = { open: board.querySelector("details")?.open, scroll: board.querySelector(".hand")?.scrollLeft || 0 };
 
@@ -648,9 +650,9 @@ function render() {
   {
   board.innerHTML = `<div class="arena">
     <div class="a-bothud">${hudHtml(bot, false)}</div>
-    <div class="a-botbase zone"><span class="zl">Bot's base</span>${G.unitsOf(BOTI, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, BOTI) + gearTiles(bot) || empty}</div>
+    <div class="a-botbase zone"><span class="zl">Bot's base</span>${baseIn(G.unitsOf(BOTI, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, BOTI), gearTiles(bot))}</div>
     <div class="a-bfs bfs">${G.battlefields.map(bfHtml).join("")}</div>
-    <div class="a-mybase zone" data-drop="${RB.BASE}"><span class="zl">Your base</span>${sendBtn(RB.BASE, "base")}${G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME) + gearTiles(me) || empty}</div>
+    <div class="a-mybase zone" data-drop="${RB.BASE}"><span class="zl">Your base</span>${sendBtn(RB.BASE, "base")}${baseIn(G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME), gearTiles(me))}</div>
     <div class="a-myhud">${hudHtml(me, true)}</div>
     <div class="a-hand handwrap"><span class="handlbl">Your hand · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · drag a card onto the table" : ""}</span><div class="hand" aria-label="Your hand" style="--n:${me.hand.length + (me.championZone ? 1 : 0)}">${champ}${hand || '<span class="emptyz">Empty hand</span>'}</div></div>
     <details class="a-log" ${keep.open || SET.layout === "panorama" ? "open" : ""}><summary>Game log</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}" style="${l.kind === "turn" || l.p < 0 ? "" : `border-left:3px solid var(--p${l.p + 1});padding-left:8px`}">${richText(l.msg)}</div>`).join("")}</div></details>
@@ -666,7 +668,9 @@ function render() {
     cs.forEach((c, i) => { const k = n > 1 ? i / (n - 1) - 0.5 : 0; c.style.setProperty("--r", (k * Math.min(24, n * 4)) + "deg"); c.style.setProperty("--y", (Math.abs(k) * Math.min(18, n * 3)) + "px"); });
   }
   document.body.style.setProperty("--abh", $("actionbar").offsetHeight + "px");
+  layoutHand();
   fitUi();
+  layoutHand();
   if (ui.mode === "mulligan") openMulligan();
   if (G.phase === "over" && !$("sheetBg").dataset.viewing) openOver();
 
@@ -905,12 +909,110 @@ document.addEventListener("click", (e) => {
 // target. A ready unit dragged onto a battlefield or your base moves there (with the other selected units).
 const drag = { el: null, card: null, unit: null, on: false, ghost: null, pid: null };
 let suppressClick = false;
-function dragEnd() {
-  if (drag.ghost) drag.ghost.remove();
-  document.querySelectorAll(".lifted, .dropon").forEach((x) => x.classList.remove("lifted", "dropon"));
+function dragEnd(how) {
+  const g = drag.ghost, src = drag.el;
+  if (g && drag.phys && !reduced && how) {
+    // Physical drop: an invalid drop flies back to its place, a valid one sinks into the table.
+    const z = UIZ(); g.style.transition = "transform .22s cubic-bezier(.3,.7,.3,1), opacity .22s";
+    if (how === "back" && src && src.isConnected) {
+      src.classList.remove("lifted"); layoutHand();
+      const r = src.getBoundingClientRect(); src.classList.add("lifted");
+      g.style.transform = `translate(${(r.left + r.width / 2 - drag.ox) / z}px, ${(r.top + r.height / 2 - drag.oy) / z}px) scale(1)`;
+      setTimeout(() => { g.remove(); document.querySelectorAll(".lifted").forEach((x) => x.classList.remove("lifted")); }, 230);
+    } else {
+      g.style.transform = `translate(${drag.cx / z}px, ${drag.cy / z}px) scale(${drag.card ? 0.55 : 0.9})`; g.style.opacity = "0";
+      setTimeout(() => g.remove(), 230);
+      document.querySelectorAll(".lifted").forEach((x) => x.classList.remove("lifted"));
+    }
+  } else {
+    if (g) g.remove();
+    document.querySelectorAll(".lifted").forEach((x) => x.classList.remove("lifted"));
+  }
+  document.querySelectorAll(".dropon").forEach((x) => x.classList.remove("dropon"));
   document.body.classList.remove("isdragging");
-  Object.assign(drag, { el: null, card: null, unit: null, on: false, ghost: null, pid: null });
+  Object.assign(drag, { el: null, card: null, unit: null, on: false, ghost: null, pid: null, phys: false, browsed: false, browseOnly: false });
+  if (fanOn()) layoutHand();
 }
+function dragTick() {
+  if (!drag.on || !drag.ghost || !drag.phys) return;
+  const z = UIZ(), cl = (v, m) => Math.max(-m, Math.min(m, v));
+  const tx = drag.px - drag.ox, ty = drag.py - drag.oy;
+  drag.cx += (tx - drag.cx) * 0.4; drag.cy += (ty - drag.cy) * 0.4;
+  const vx = drag.cx - drag.lx, vy = drag.cy - drag.ly; drag.lx = drag.cx; drag.ly = drag.cy;
+  drag.tz += (cl(vx * 0.8, 16) - drag.tz) * 0.22;
+  drag.ry += (cl(vx * 1.1, 28) - drag.ry) * 0.22;
+  drag.rx += (cl(-vy * 1.1, 28) - drag.rx) * 0.22;
+  const hw = document.querySelector(".a-hand"), overHand = hw && drag.py > hw.getBoundingClientRect().top;
+  const want = drag.card ? (overHand ? 1.12 : 0.86) : 1.06;
+  drag.sc += (want - drag.sc) * 0.2;
+  drag.ghost.style.transform = `translate(${drag.cx / z}px, ${drag.cy / z}px) perspective(800px) rotateX(${drag.rx.toFixed(2)}deg) rotateY(${drag.ry.toFixed(2)}deg) rotate(${drag.tz.toFixed(2)}deg) scale(${drag.sc.toFixed(3)})`;
+  requestAnimationFrame(dragTick);
+}
+
+// ------------------------------------------------------------------ Hearthstone-style hand (Settings: "Fanned hand")
+// The hand is an arc of overlapping cards. Hovering (mouse) or sliding a finger along it raises and enlarges one card
+// and pushes its neighbours aside; the rest of the table is untouched.
+const fanOn = () => !!SET.fan;
+const hf = { key: null, big: false };
+const handKey = (c) => (c.dataset.champ ? "c" : c.dataset.hand);
+const handCards = () => [...document.querySelectorAll("#board .hand > .cf")];
+const handEl = (k) => handCards().find((c) => handKey(c) === k);
+function setHandFocus(k, big) { if (hf.key === k && hf.big === big) return; hf.key = k; hf.big = !!big; layoutHand(); }
+function clearHandFocus() { if (hf.key == null) return; hf.key = null; layoutHand(); }
+function handKeyAt(x) {
+  const h = document.querySelector("#board .hand"); if (!h) return null;
+  const lx = (x - h.getBoundingClientRect().left) / UIZ();
+  let best = null, bd = 1e9;
+  for (const c of handCards()) { if (c.classList.contains("lifted")) continue; const d = Math.abs(+c.dataset.cx - lx); if (d < bd) { bd = d; best = handKey(c); } }
+  return best;
+}
+function layoutHand() {
+  const h = document.querySelector("#board .hand"); if (!h) return;
+  h.classList.toggle("fan", fanOn());
+  if (!fanOn()) return;
+  const cs = handCards().filter((c) => !c.classList.contains("lifted")), n = cs.length;
+  if (!n) { h.style.height = ""; return; }
+  const W = h.clientWidth, cw = cs[0].offsetWidth, ch = cs[0].offsetHeight;
+  const step = n > 1 ? Math.min(cw * 0.86, (W - cw - 40) / (n - 1)) : 0;
+  const x0 = (W - (step * (n - 1) + cw)) / 2, mid = (n - 1) / 2, R = Math.max(W * 1.5, 900);
+  const fi = cs.findIndex((c) => handKey(c) === hf.key);
+  const big = hf.big, lift = big ? ch * 0.62 : ch * 0.3, scl = big ? 1.55 : 1.22;
+  const push = fi < 0 ? 0 : Math.max(0, cw * (big ? 1.05 : 0.8) - step);
+  let maxY = 0;
+  cs.forEach((c, i) => {
+    const dx = (i - mid) * step, cx = x0 + i * step;
+    let y = R - Math.sqrt(R * R - dx * dx), r = Math.asin(dx / R) * 180 / Math.PI, s = 1, x = cx, z = i + 1;
+    maxY = Math.max(maxY, y);
+    if (fi >= 0) {
+      const d = i - fi;
+      if (d === 0) { y = -lift; r = 0; s = scl; z = 100; }
+      else if (Math.abs(d) <= 3) x += Math.sign(d) * push / Math.abs(d);
+    }
+    c.dataset.cx = cx + cw / 2;
+    c.style.setProperty("--fx", x.toFixed(1) + "px"); c.style.setProperty("--fy", y.toFixed(1) + "px");
+    c.style.setProperty("--fr", r.toFixed(2) + "deg"); c.style.setProperty("--fs", s); c.style.zIndex = z;
+    c.classList.toggle("foc", i === fi);
+  });
+  h.style.height = Math.ceil(ch + maxY + 10) + "px"; h.style.setProperty("--fb", Math.ceil(maxY + 6) + "px");
+}
+addEventListener("resize", () => fanOn() && layoutHand());
+// Mouse: hovering a card in the fanned hand raises it.
+addEventListener("pointermove", (e) => {
+  if (!fanOn() || e.pointerType !== "mouse" || drag.on || !G || screen !== "game") return;
+  // Hit-test by the card's slot in the fan (not the raised card), so a raised card never slides out from under the pointer.
+  const h = document.querySelector("#board .hand.fan"); if (!h) return;
+  const r = h.getBoundingClientRect(), fe = hf.key != null && handEl(hf.key);
+  const onFoc = fe && e.target.closest && e.target.closest("#board .hand > .cf") === fe;
+  if (onFoc) return;
+  if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) setHandFocus(handKeyAt(e.clientX), false);
+  else clearHandFocus();
+});
+// A click on the fan's empty space (below a raised card) belongs to the raised card.
+document.addEventListener("click", (e) => {
+  if (!fanOn() || suppressClick || !e.target.classList || !e.target.classList.contains("fan")) return;
+  const fe = hf.key != null && handEl(hf.key); if (fe) { e.stopPropagation(); fe.click(); }
+}, true);
+document.addEventListener("focusin", (e) => { if (!fanOn()) return; const c = e.target.closest && e.target.closest("#board .hand > .cf"); if (c) setHandFocus(handKey(c), false); });
 function dragUnits() {
   const u = drag.unit;
   const sel = [...ui.sel].map(unitById).filter((x) => x && x.loc === u.loc);
@@ -943,46 +1045,75 @@ function dropTarget(x, y) {
 }
 document.addEventListener("pointerdown", (e) => {
   if (!G || screen !== "game" || !SET.drag || e.button > 0 || drag.el) return;
-  const h = e.target.closest(".hand .cf, .unit.can, .unit.sel");
+  let h = e.target.closest(".hand .cf, .unit.can, .unit.sel");
+  if (!h && fanOn() && e.target.closest(".hand.fan")) h = handEl(hf.key != null ? hf.key : handKeyAt(e.clientX));
   if (!h) return;
   const myMain = ui.mode === "main" && G.active === ME && !ui.busy, sd = ui.mode === "showdown";
   if (h.classList.contains("cf")) {
-    if (!(myMain || sd)) return;
+    if (!(myMain || sd)) { if (fanOn() && e.pointerType !== "mouse") { Object.assign(drag, { el: h, card: null, unit: null, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId, browsed: false, touch: true, browseOnly: true }); setHandFocus(handKey(h), true); } return; }
     const me = G.players[ME];
     Object.assign(drag, { card: h.dataset.champ ? me.championZone : me.hand[+h.dataset.hand], unit: null });
   } else {
     if (!myMain) return;
     Object.assign(drag, { card: null, unit: unitById(h.dataset.unit) });
   }
-  Object.assign(drag, { el: h, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId });
+  Object.assign(drag, { el: h, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId, browsed: false, touch: e.pointerType !== "mouse" });
+  if (fanOn() && drag.card && drag.touch) setHandFocus(handKey(h), true);
 });
 addEventListener("pointermove", (e) => {
   if (!drag.el || e.pointerId !== drag.pid) return;
   const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
   if (!drag.on) {
-    if (Math.hypot(dx, dy) < 12) return;
-    if (drag.card && Math.abs(dx) > Math.abs(dy) * 1.3) { dragEnd(); return; } // sideways swipe = scroll the hand
+    if (fanOn() && (drag.card || drag.browseOnly) && drag.touch) {
+      // Fanned hand on a touch screen: slide along the hand to pop cards up, pull upwards to take the raised card out.
+      if (drag.browseOnly || !(dy < -26 && Math.abs(dy) > Math.abs(dx) * 0.7)) {
+        const k = handKeyAt(e.clientX); if (k != null && k !== hf.key) { setHandFocus(k, true); drag.browsed = true; }
+        if (Math.abs(dx) > 10) drag.browsed = true;
+        return;
+      }
+      const fe = handEl(hf.key); if (fe && fe !== drag.el) { const me = G.players[ME]; drag.el = fe; drag.card = fe.dataset.champ ? me.championZone : me.hand[+fe.dataset.hand]; }
+    } else {
+      if (Math.hypot(dx, dy) < (fanOn() ? 6 : 12)) return;
+      if (!fanOn() && drag.card && Math.abs(dx) > Math.abs(dy) * 1.3) { dragEnd(); return; } // sideways swipe = scroll the hand
+    }
+    if (drag.browseOnly) return;
     drag.on = true; pressing = true;
     const r = drag.el.getBoundingClientRect();
     drag.ox = drag.x0 - r.left; drag.oy = drag.y0 - r.top;
     const g = drag.el.cloneNode(true);
     g.classList.add("dragging"); g.classList.remove("lifted");
-    const z = UIZ(); g.style.zoom = z; g.style.width = r.width / z + "px"; g.style.height = r.height / z + "px";
+    const z = UIZ(); g.style.zoom = z; g.style.width = (fanOn() ? drag.el.offsetWidth : r.width / z) + "px"; g.style.height = (fanOn() ? drag.el.offsetHeight : r.height / z) + "px";
     $("draglayer").appendChild(g); drag.ghost = g;
     drag.el.classList.add("lifted");
     document.body.classList.add("isdragging");
+    if (fanOn()) {
+      // Physical card: the ghost springs after the pointer, leans into the movement and shrinks once it leaves the hand.
+      g.classList.remove("foc"); g.style.transform = "none";
+      const rr = g.getBoundingClientRect(); // unrotated size of the copy
+      drag.ox = rr.width / 2; drag.oy = rr.height * 0.42;
+      g.style.transformOrigin = `${drag.ox / z}px ${drag.oy / z}px`;
+      Object.assign(drag, { cx: r.left + r.width / 2 - drag.ox, cy: r.top + r.height / 2 - drag.oy, lx: 0, ly: 0, tz: 0, rx: 0, ry: 0, sc: drag.card ? 1.12 : 1, px: e.clientX, py: e.clientY, phys: true });
+      drag.lx = drag.cx; drag.ly = drag.cy; clearHandFocus(); layoutHand();
+      requestAnimationFrame(dragTick);
+    }
   }
   e.preventDefault();
-  const gz = UIZ(); drag.ghost.style.transform = `translate(${(e.clientX - drag.ox) / gz}px, ${(e.clientY - drag.oy) / gz}px) rotate(${Math.max(-10, Math.min(10, dx / 25))}deg) scale(1.06)`;
+  const gz = UIZ();
+  if (drag.phys) { drag.px = e.clientX; drag.py = e.clientY; }
+  else drag.ghost.style.transform = `translate(${(e.clientX - drag.ox) / gz}px, ${(e.clientY - drag.oy) / gz}px) rotate(${Math.max(-10, Math.min(10, dx / 25))}deg) scale(1.06)`;
   const t = dropTarget(e.clientX, e.clientY);
   document.querySelectorAll(".dropon").forEach((x) => x !== t?.el && x.classList.remove("dropon"));
   if (t) t.el.classList.add("dropon");
 }, { passive: false });
 addEventListener("pointerup", (e) => {
   if (!drag.el || e.pointerId !== drag.pid) return;
-  if (!drag.on) { drag.el = null; return; }
+  if (!drag.on) {
+    if (drag.browsed) { suppressClick = true; setTimeout(() => (suppressClick = false), 60); }
+    if (fanOn() && drag.touch) { clearHandFocus(); layoutHand(); }
+    Object.assign(drag, { el: null, browsed: false, browseOnly: false }); return;
+  }
   const t = dropTarget(e.clientX, e.clientY), card = drag.card;
-  dragEnd();
+  dragEnd(t ? "drop" : "back");
   suppressClick = true; setTimeout(() => (suppressClick = false), 60);
   if (!t) return;
   const me = G.players[ME], sd = ui.mode === "showdown";

@@ -37,6 +37,8 @@ $("reroll").addEventListener("click", rerollPlay);
 $("imgOn").checked = IMG.on;
 $("imgOn").addEventListener("change", () => { IMG.on = $("imgOn").checked; store.set("rb-img", IMG.on ? "1" : "0"); });
 $("dragOn").checked = SET.drag;
+$("fanOn").checked = SET.fan;
+$("fanOn").addEventListener("change", () => { SET.fan = $("fanOn").checked; store.set("rb-fan", SET.fan ? "1" : "0"); });
 $("dragOn").addEventListener("change", () => { SET.drag = $("dragOn").checked; store.set("rb-drag", SET.drag ? "1" : "0"); });
 $("sfxOn").checked = SFX.S.on; $("sfxVol").value = SFX.S.vol;
 $("sfxOn").addEventListener("change", () => SFX.setOn($("sfxOn").checked));

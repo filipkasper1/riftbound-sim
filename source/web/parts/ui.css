@@ -261,3 +261,16 @@ body.ingame .wrap { padding-top: 8px; }
 .rc { background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--g) 55%, #1a1a22), #14141b); }
 .rc .rimg { position: absolute; inset: 14% 8%; width: auto; height: auto; }
 .chip.ok { border-color: var(--glow-ok); box-shadow: 0 0 8px var(--glow-ok); color: #fff; }
+
+/* --- Fanned hand (Settings: "Fanned hand, physical cards") --- */
+.hand.fan { display: block; position: relative; overflow: visible; padding: 0; scroll-snap-type: none; touch-action: none; }
+.hand.fan > .cf { position: absolute; left: 0; bottom: var(--fb, 4px); margin: 0; touch-action: none; transform-origin: 50% 100%;
+  transform: translate(var(--fx, 0px), var(--fy, 0px)) rotate(var(--fr, 0deg)) scale(var(--fs, 1));
+  transition: transform .2s cubic-bezier(.2,.8,.3,1.15), opacity .15s; will-change: transform; }
+.hand.fan > .cf.foc { filter: drop-shadow(0 16px 22px rgba(0,0,0,.6)); }
+.hand.fan > .cf.lifted { opacity: 0; transition: none; }
+.hand.fan > .emptyz { display: block; padding: 20px; }
+.a-hand:has(.hand.fan) { position: relative; z-index: 20; }
+#draglayer > .cf.dragging { will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .hand.fan > .cf { transition: none; } }
+body.land .hand.fan > .cf { --w: 118px; }

@@ -20,6 +20,7 @@ const SET = {
   layout: "panorama",  // the only table layout (user decision 2026-12-06)
   diff: store.get("rb-diff") || "medium",
   drag: store.get("rb-drag") !== "0",
+  fan: store.get("rb-fan") === "1",   // Hearthstone-style fanned hand + physical dragging (off = classic row)
 };
 let screen = "menu";
 // ------------------------------------------------------------------ display: UI scale + full screen
