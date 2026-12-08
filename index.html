@@ -7260,7 +7260,8 @@ document.addEventListener("click", (e) => {
   if (d.champview) { cardSheet(G.players[BOTI].championZone); return; }
   if (d.trash !== undefined) { trashSheet(+d.trash); return; }
   if (d.banish !== undefined) { banishSheet(+d.banish); return; }
-  if (d.flow !== undefined) { const c = G.players[ME].trash[+d.flow]; if (c) beginPlay(c, false, RB.BASE, { flow: true }); return; }
+  if (d.flow !== undefined) { const c = G.players[ME].trash[+d.flow]; if (!c) return; // a unit from the trash: base or a battlefield you control (player's choice)
+    (async () => { let loc = RB.BASE; if (c.type === "Unit") { closeSheet(); const ls = G.deployLocs(G.players[ME], c); if (ls.length > 1) loc = await humanUi.pickLoc(G, G.players[ME], c, ls); } beginPlay(c, false, loc, { flow: true }); })(); return; }
   if (d.legend !== undefined) { cardSheet(G.players[+d.legend].deck.legend, { mineKind: +d.legend === ME ? "legend" : null }); return; }
   if (d.bfcard !== undefined) { cardSheet(G.battlefields[+d.bfcard].card, { mineKind: "bf" }); return; }
   if (d.send !== undefined) {
