@@ -2254,7 +2254,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
         const e = u.prof.emp;
         if ((e.might || e.assault || e.shield || e.tank) && g.canEmpower(p, u)) { await g.empower(p, u); yield null; }
       }
-      yield* this.planMoves(g, p);
+      if ((this.look ?? GreedyAgent.T.look) && !this.roll && GreedyAgent.T.mv) yield* this.planMovesLook(g, p); else yield* this.planMoves(g, p);
     }
     async doOpt(g, p, [v, t, c, extra]) {
       extra = { ...extra };
@@ -2293,13 +2293,19 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       p2.agent = mk(); q2.agent = mk();
       try {
         if (o === "stop") p2.agent.noPlay = true;
+        else if (o.moves) { for (const [us, d] of [...p2.agent.movesInOrder(g2, p2, o.moves.map(([u, d]) => [map.get(u), d]).filter(([u]) => u))]) await g2.move(p2, us, d); }
         else { const [v, t, c, extra] = o, x = { ...extra }; if (x.ability) x.ability = { key: x.ability.key };
           if (!await p2.agent.doOpt(g2, p2, [v, t ? map.get(t) || null : null, map.get(c) || c, x])) return null; }
-        for await (const s of p2.agent.steps(g2, p2)) if (s) await g2.move(p2, s[0], s[1]);
+        if (!o.moves) for await (const s of p2.agent.steps(g2, p2)) if (s) await g2.move(p2, s[0], s[1]);
         p2.agent.noPlay = false;
         await g2.endTurn(p2);
         g2.active = q2.idx; g2.turn++; await g2.takeTurn(q2);
         g2.active = p2.idx; g2.turn++; await g2.startTurn(p2);
+        for (let d = 0; d < (GreedyAgent.T.depth || 0); d++) { // look further: our whole next turn and the opponent's reply
+          await p2.agent.mainPhase(g2, p2); await g2.endTurn(p2);
+          g2.active = q2.idx; g2.turn++; await g2.takeTurn(q2);
+          g2.active = p2.idx; g2.turn++; await g2.startTurn(p2);
+        }
       } catch (e) {
         if (!(e instanceof GameOver)) { if (GreedyAgent.debug) console.log("rollout error", e.stack.split("\n").slice(0, 3).join(" | ")); return null; }
       }
@@ -2435,7 +2441,31 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       if (pts + myHold >= win) score += 30;
       return score + (mat - lost * 0.8) * W;
     }
+    // Look-ahead version: the planner's best few move plans (and staying put) are each played out through the
+    // opponent's next turn on a copy of the game; the best one is carried out.
+    async *planMovesLook(g, p) {
+      this._wantTop = true; let plans;
+      try { this.bestPlan(g, p); plans = this._topPlans || []; } finally { this._wantTop = false; this._topPlans = null; }
+      const T = GreedyAgent.T, seen = new Set(), cands = [];
+      for (const [v, mv] of plans) { const key = mv.map(([u, d]) => u.uid + ">" + d).sort().join(","); if (seen.has(key)) continue; seen.add(key); cands.push([v, mv]); if (cands.length >= (T.mk || 3)) break; }
+      if (!seen.has("")) cands.push([plans.length ? Math.min(...plans.map((x) => x[0])) : 0, []]);
+      if (cands.length < 2) { yield* this.planMoves(g, p); return; }
+      this._rs = (this._rs || 0) + 1;
+      const seed = (g.turn * 7919 + this._rs * 104729) >>> 0;
+      let best = null, bv = -Infinity;
+      for (const c of cands) { const r = await this.rollout(g, p, { moves: c[1] }, seed); if (r == null) continue; const v = r + c[0] * (T.mh ?? 0.05); if (v > bv) { bv = v; best = c; } }
+      if (!best) { yield* this.planMoves(g, p); return; }
+      yield* this.movesInOrder(g, p, best[1]);
+    }
+    *movesInOrder(g, p, plan) {
+      const dests = [...new Set(plan.map((m) => m[1]))].sort((a, b) => g.unitsAt(a).some((u) => u.owner !== p.idx) - g.unitsAt(b).some((u) => u.owner !== p.idx));
+      for (const d of dests) {
+        const us = plan.filter((m) => m[1] === d).map((m) => m[0]).filter((u) => g.units.includes(u) && !u.exhausted && u.loc !== d && u.owner === p.idx);
+        if (us.length) yield [us, d];
+      }
+    }
     *planMoves(g, p) {
+      if (this.noMoves) return;
       for (let it = 0; it < 8; it++) {
         const plan = this.bestPlan(g, p);
         if (!plan) return;
@@ -2472,11 +2502,14 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       const stay = this.planEval(g, p, ctx, assign);
       let best = stay, bestA = [...assign];
       const rec = (k) => {
-        if (k === n) { const v = this.planEval(g, p, ctx, assign); if (v > best + 1e-9) { best = v; bestA = [...assign]; } return; }
+        if (k === n) { const v = this.planEval(g, p, ctx, assign); if (v > best + 1e-9) { best = v; bestA = [...assign]; }
+          if (top) { top.push([v, [...assign]]); if (top.length > 24) { top.sort((x, y) => y[0] - x[0]); top.length = 12; } } return; }
         for (const d of optsFor[k]) { assign[k] = d; rec(k + 1); }
         assign[k] = R[k].u.loc;
       };
+      const top = this._wantTop ? [] : null;
       rec(0);
+      if (top) this._topPlans = top.sort((x, y) => y[0] - x[0]).map(([v, A]) => [v, R.map((x, k) => [x.u, A[k]]).filter(([u, d]) => d !== u.loc)]);
       this._planScore = best;
       if (best <= stay + T.thr) return null;
       const moves = R.map((x, k) => [x.u, bestA[k]]).filter(([u, d]) => d !== u.loc);
@@ -2682,7 +2715,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
   }
 
   // Medium: the greedy bot with noise. It sometimes skips a good play, a move or a reaction.
-  GreedyAgent.T = { W: 0.16, Wl: 0.1, hold: 0.9, opp: 1, trN: 1, trX: 1, bad: 3, thr: 0.05, ks: 0, kp: 1, dp: 0, dpf: 0.3, look: 1, rk: 4, rn: 1, rh: 0.05, rstop: 0, em: 0.15, eh: 0.3, er: 0.35, ec: 0.6 };
+  GreedyAgent.T = { W: 0.16, Wl: 0.1, hold: 0.9, opp: 1, trN: 1, trX: 1, bad: 3, thr: 0.05, ks: 0, kp: 1, dp: 0, dpf: 0.3, look: 1, mv: 1, mk: 3, mh: 0.05, depth: 0, rk: 4, rn: 1, rh: 0.05, rstop: 0, em: 0.15, eh: 0.3, er: 0.35, ec: 0.6 };
   class MediumAgent extends GreedyAgent {
     get look() { return false; }
     value(g, p, c, effOverride = null) {
