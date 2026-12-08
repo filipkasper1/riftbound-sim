@@ -2179,7 +2179,10 @@ const RB = (() => {
       const ready = p.runes.filter((r) => !r.exhausted).sort((a, b) => doms.has(a.card.domains[0]) - doms.has(b.card.domains[0]));
       ready.slice(0, plan.ne).forEach((r) => (r.exhausted = true));
       const matching = p.runes.filter((r) => doms.has(r.card.domains[0])).sort((a, b) => b.exhausted - a.exhausted);
-      for (const r of matching.slice(0, plan.np)) { p.runes.splice(p.runes.indexOf(r), 1); p.runeDeck.push(r.card); p.runeRecT = this.turn; (this._runeRecQ ||= new Set()).add(p.idx); }
+      // Rule 164.2: a rune that is still ready is first exhausted for [1] (floating Energy in the pool until end of turn), then recycled for its Power.
+      let fl = 0;
+      for (const r of matching.slice(0, plan.np)) { if (!r.exhausted) { p.pool.push({ e: true }); fl++; } p.runes.splice(p.runes.indexOf(r), 1); p.runeDeck.push(r.card); p.runeRecT = this.turn; (this._runeRecQ ||= new Set()).add(p.idx); }
+      if (fl) this.log(`${this.pname(p)} exhausts ${fl} rune${fl > 1 ? "s" : ""} before recycling: +${fl} floating Energy this turn`, "play", { p: p.idx });
       return true;
     }
     playable(p, timing = "main") {
