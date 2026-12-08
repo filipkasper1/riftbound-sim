@@ -498,10 +498,10 @@ function flowOk(c) {
 function trashSheet(pi) {
   const t = G.players[pi].trash, mine = pi === ME;
   const items = t.map((c, i) => [c, i]).reverse().map(([c, i]) => {
-    const f = RB.profile(c).flow, ok = mine && f && flowOk(c);
-    return `<div class="trashit">${cardFrame(c, 'tabindex="-1"')}${f && mine ? `<button class="${ok ? "primary" : ""}" ${ok ? `data-flow="${i}"` : "disabled"}>Flow · ${costTxt(f)}</button>` : ""}</div>`;
+    const f = mine ? G.flowCost(c) : null, ok = mine && f && flowOk(c); // Flow, Endless Riches, "you may play this from your trash"...
+    return `<div class="trashit">${cardFrame(c, 'tabindex="-1"')}${f && mine ? `<button class="${ok ? "primary" : ""}" ${ok ? `data-flow="${i}"` : "disabled"}>${f.all ? "Play" : "Flow"} · ${costTxt(f)}</button>` : ""}</div>`;
   }).join("");
-  openSheet(`<h3>Trash · ${t.length}</h3>${mine && t.some((c) => RB.profile(c).flow) ? '<p class="note">You can play spells with Flow from here for their Flow cost. Then they are banished.</p>' : ""}<div class="mull">${items}</div><div class="btns"><button class="primary" data-act="close">Close</button></div>`);
+  openSheet(`<h3>Trash · ${t.length}</h3>${mine && t.some((c) => G.flowCost(c)) ? '<p class="note">Cards with a button can be played from your trash (Flow, Endless Riches and similar effects).</p>' : ""}<div class="mull">${items}</div><div class="btns"><button class="primary" data-act="close">Close</button></div>`);
 }
 // Banishment (rule 433): face-up cards out of the game.
 function banishSheet(pi) {
@@ -708,7 +708,7 @@ function render() {
   // Deck and trash as piles on the table (right edge of each base); cards fly from / to them (flyFx).
   const piles = (pl) => { const n = pl.library.length, t = pl.trash.length, top = pl.trash[t - 1], who = pl.idx === ME ? "Your" : "Bot's";
     return `<div class="zp"><button class="tpile deck" id="pile-deck-${pl.idx}" title="${who} deck: ${n} cards" aria-label="${who} deck, ${n} cards">${n ? '<i></i>'.repeat(Math.min(4, Math.ceil(n / 10))) : ""}<b>${n}</b><small>Deck</small></button>
-      <button class="tpile trash${t ? "" : " empty"}" id="pile-trash-${pl.idx}" data-trash="${pl.idx}" title="${who} trash: ${t} cards" aria-label="${who} trash, ${t} cards">${top ? `<span class="tp-top" style="${artBg(top)}"><em>${esc(shortName(top))}</em></span>` : ""}<b>${t}</b><small>Trash</small></button></div>`; };
+      <button class="tpile trash${t ? "" : " empty"}${pl.idx === ME && t && G.flowPlayable(pl, ui.mode === "showdown" ? sdT() : "main").length && (ui.mode === "showdown" || (ui.mode === "main" && G.active === ME)) ? " ok" : ""}" id="pile-trash-${pl.idx}" data-trash="${pl.idx}" title="${who} trash: ${t} cards" aria-label="${who} trash, ${t} cards">${top ? `<span class="tp-top" style="${artBg(top)}"><em>${esc(shortName(top))}</em></span>` : ""}<b>${t}</b><small>Trash</small></button></div>`; };
   const baseIn = (units, gear, pl) => `${units || gear ? `<div class="zu">${units}</div>${gear ? `<div class="zg">${gear}</div>` : ""}` : `<div class="zu">${empty}</div>`}${pl ? piles(pl) : ""}`;
   const board = $("board");
   const keep = { open: board.querySelector("details")?.open, scroll: board.querySelector(".hand")?.scrollLeft || 0 };

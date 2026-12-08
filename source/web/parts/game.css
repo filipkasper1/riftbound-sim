@@ -290,3 +290,5 @@
 .flycard .cf { --w: 64px; } .flycard .cf .tx, .flycard .cf .ty { display: none; }
 .flycard.back { background: var(--img-back) center / cover, linear-gradient(135deg, #3b2a5c, #1c1430); }
 @media (max-width: 699px) { .tpile { width: 42px; height: 59px; } .tpile b { font-size: .9rem; } .zone > .zp { gap: 5px; padding-left: 6px; } }
+
+.tpile.ok { box-shadow: inset 0 0 0 2px var(--glow-ok, #5be38a), 0 0 12px rgba(91,227,138,.55); }
