@@ -1,9 +1,9 @@
 /* ================= Phone held sideways (body.land, ~640-940 x 320-430 css px) =================
    Real size, no zoom: HUDs in a narrow left column, the table in the middle, the hand as a list of
    tappable rows on the right, a one-line action bar at the bottom. Everything sized for a thumb. */
-body.land.ingame { --lw: 118px; --hw: 172px; --ab: 44px; --bh: 74px; overflow: hidden; }
+body.land.ingame { min-height: var(--apph, 100dvh); --lw: 118px; --hw: 172px; --ab: 44px; --bh: 74px; overflow: hidden; }
 body.land.ingame .wrap { zoom: 1; max-width: none; padding: 0 max(4px, env(safe-area-inset-right)) 0 max(4px, env(safe-area-inset-left)); }
-body.land .L-panorama .arena { height: calc(100dvh - var(--abh, 50px)); margin: 0; padding: 4px 0; gap: 4px; box-sizing: border-box;
+body.land .L-panorama .arena { height: calc(var(--apph, 100dvh) - var(--abh, 50px)); margin: 0; padding: 4px 0; gap: 4px; box-sizing: border-box;
   grid-template-columns: var(--lw) minmax(0, 1fr) var(--hw); grid-template-rows: var(--bh) minmax(0, 1fr) minmax(0, 1fr) var(--bh);
   grid-template-areas: "bothud botbase hand" "bothud bfs hand" "myhud bfs hand" "myhud mybase hand"; align-items: stretch; overflow: hidden; }
 body.land .L-panorama .a-log { display: none; }
@@ -94,7 +94,7 @@ body.land .hand > .cf:hover, body.land .hand > .cf:focus-visible { transform: no
 body.land .hand > .emptyz { padding: 10px 4px; font-size: .7rem; }
 
 /* Action bar: one line, menu + prompt + buttons. The last log lines live in the menu (Game log). */
-body.land.ingame .actionbar { padding: 3px max(6px, env(safe-area-inset-right)) max(3px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
+body.land.ingame .actionbar { top: calc(var(--apph, 100dvh) - var(--abh, 50px)); bottom: auto; padding: 3px max(6px, env(safe-area-inset-right)) max(3px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
 body.land.ingame .actionbar .in { zoom: 1; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto; gap: 8px; min-height: 38px; }
 body.land .actionbar .recent { display: none; }
 body.land .actionbar .prompt { grid-column: 2; grid-row: 1; font-size: .78rem; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

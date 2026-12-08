@@ -50,12 +50,24 @@ function setViewport() {
 }
 setViewport(); addEventListener("orientationchange", () => setTimeout(() => { setViewport(); applyUiScale(); }, 150));
 matchMedia("(orientation: landscape)").addEventListener?.("change", () => { setViewport(); setTimeout(applyUiScale, 150); });
+// Phone landscape: the height the page really gets. A home-screen app (or Safari with its bars hidden) can report a
+// shorter layout viewport than the screen after rotating, leaving an empty band at the bottom; use the larger value.
+function landHeight() {
+  const vv = window.visualViewport, st = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || FS.is();
+  const h = Math.round(Math.max(innerHeight, vv ? vv.height : 0, document.documentElement.clientHeight, st ? Math.min(window.screen.width, window.screen.height) : 0));
+  const bar = $("actionbar"), b = document.body.style;
+  b.setProperty("--apph", h + "px"); if (bar) b.setProperty("--abh", bar.offsetHeight + "px");
+}
+window.visualViewport?.addEventListener("resize", () => { if (document.body.classList.contains("land")) landHeight(); });
+// iOS can report a stale height right after launch or a turn; check again a little later.
+const reLand = () => [60, 400, 1200].forEach((t) => setTimeout(() => { applyUiScale(); if (typeof G !== "undefined" && G && screen === "game") render(); }, t));
+addEventListener("load", reLand); addEventListener("pageshow", reLand); addEventListener("orientationchange", reLand);
 function fitUi() {
   const land = phoneLand(); document.body.classList.toggle("land", land);
   if (land && uiz !== 1) { uiz = 1; document.documentElement.style.setProperty("--uiz", 1); }
   if ((store.get("rb-uiscale") || "auto") !== "auto" && !land || !document.body.classList.contains("ingame")) return;
   const w = innerWidth, h = innerHeight, wrap = document.querySelector(".wrap"), bar = $("actionbar");
-  if (land) { if (bar) document.body.style.setProperty("--abh", bar.offsetHeight + "px"); return; } // phone landscape: own layout at real size, no zoom
+  if (land) { landHeight(); return; } // phone landscape: own layout at real size, no zoom
   if (!wrap || !bar || w < 1100 || h < 600) return;
   const r = wrap.getBoundingClientRect(), natural = (r.height + Math.max(0, r.top + scrollY)) / uiz; // .wrap already reserves room for the bar (padding-bottom)
   if (!natural) return;
