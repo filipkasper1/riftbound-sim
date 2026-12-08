@@ -93,7 +93,7 @@ function tapCls(key, ex) { const pv = exPrev.get(key); exPrev.set(key, ex); if (
 
 function resetFx() {
   Object.assign(fx, { prev: new Map(), enter: new Map(), moved: new Map(), hit: new Map(), float: new Map(), ghosts: [], clash: null, spot: null, banner: null,
-    ptsPrev: [0, 0], ptsT: [0, 0], ptsFrom: [0, 0], lineIdx: 0 });
+    ptsPrev: [0, 0], ptsT: [0, 0], ptsFrom: [0, 0], lineIdx: 0, zones: null, flights: [] });
 }
 
 function diffFx() {
@@ -123,7 +123,51 @@ function diffFx() {
     if (l.kind === "spell" || (l.kind === "play" && l.card && l.card.type === "Spell")) snd.push("spell");
     if (l.kind === "play" && l.card && l.card.type === "Gear") snd.push("gear");
   }
+  // Cards moving between deck, hand and trash: queue flights, played after the render (flyFx).
+  const zs = G.players.map((p) => ({ lib: new Set(p.library), hand: new Set(p.hand), trash: new Set(p.trash) }));
+  if (fx.zones) {
+    const dead = new Set(fx.ghosts.filter((gh) => now() - gh.t0 < 60).map((gh) => gh.card && (gh.card._orig || gh.card)));
+    G.players.forEach((p, i) => {
+      const pv = fx.zones[i];
+      let k = 0;
+      for (const c of p.hand) if (!pv.hand.has(c) && pv.lib.has(c)) fx.flights.push({ kind: "draw", p: i, card: c, idx: p.hand.indexOf(c), n: k++ });
+      for (const c of p.trash) if (!pv.trash.has(c)) {
+        if (pv.lib.has(c)) fx.flights.push({ kind: "mill", p: i, card: c, n: k++ });
+        else if (!dead.has(c)) fx.flights.push({ kind: "trash", p: i, card: c, from: pv.hand.has(c) ? "hand" : "table", n: k++ });
+      }
+    });
+  }
+  fx.zones = zs;
   if (snd.length) SFX.burst(snd);
+}
+// Fly a card from one place to another over the table (Web Animations; skipped with reduced motion).
+function flyFx() {
+  const fl = fx.flights.splice(0);
+  if (reduced || !fl.length || !$("board").offsetParent) return;
+  const rect = (el) => el && el.getBoundingClientRect();
+  const center = () => { const r = rect($("board")); return { left: r.left + r.width / 2 - 40, top: r.top + r.height / 2 - 56, width: 80, height: 112 }; };
+  const handEl = (p, idx) => p === ME ? ($("board").querySelector(`.hand [data-hand="${idx}"]`) || $("board").querySelector(".hand")) : $("board").querySelector(".a-bothud .hud");
+  fl.slice(0, 8).forEach((f) => {
+    const deck = rect(document.getElementById("pile-deck-" + f.p)), trash = rect(document.getElementById("pile-trash-" + f.p));
+    let from, to, face;
+    if (f.kind === "draw") { from = deck; to = rect(handEl(f.p, f.idx)); face = false; }
+    else if (f.kind === "mill") { from = deck; to = trash; face = true; }
+    else { from = f.from === "hand" ? rect(handEl(f.p, 0)) || center() : center(); to = trash; face = true; }
+    if (!from || !to) return;
+    const el = document.createElement("div");
+    el.className = "flycard" + (face ? "" : " back");
+    el.innerHTML = face ? cardFrame(f.card, 'tabindex="-1"') : "";
+    const w = 64, h = 90;
+    Object.assign(el.style, { width: w + "px", height: h + "px", left: "0px", top: "0px" });
+    document.body.appendChild(el);
+    const at = (r, s = 1) => `translate(${r.left + r.width / 2 - w / 2}px, ${r.top + r.height / 2 - h / 2}px) scale(${s})`;
+    const big = f.kind === "draw" && f.p === ME ? 1.35 : 1;
+    const a = el.animate([{ transform: at(from) + " rotate(0deg)", opacity: 0.2 }, { transform: at(from) + " translateY(-18px) rotate(-6deg)", opacity: 1, offset: 0.2 },
+      { transform: at(to, big) + (f.kind === "draw" ? " rotate(0deg)" : " rotate(8deg)"), opacity: f.kind === "draw" ? 0.9 : 1 }],
+      { duration: f.kind === "draw" ? 520 : 600, delay: f.n * 140, easing: "cubic-bezier(.3,.7,.25,1)", fill: "backwards" });
+    a.onfinish = a.oncancel = () => el.remove();
+    setTimeout(() => el.remove(), 2000 + f.n * 140);
+  });
 }
 
 function rerollPlay() {
@@ -660,7 +704,11 @@ function render() {
   const hand = me.hand.map((c, i) => cardFrame(c, `data-hand="${i}"`, okSet.has(c) ? "ok" : "")).join("");
   const empty = '<span class="emptyz">empty</span>';
   // Base: units in the middle, gear tucked to the right edge as a small overlapping stack.
-  const baseIn = (units, gear) => units || gear ? `<div class="zu">${units}</div>${gear ? `<div class="zg">${gear}</div>` : ""}` : empty;
+  // Deck and trash as piles on the table (right edge of each base); cards fly from / to them (flyFx).
+  const piles = (pl) => { const n = pl.library.length, t = pl.trash.length, top = pl.trash[t - 1], who = pl.idx === ME ? "Your" : "Bot's";
+    return `<div class="zp"><button class="tpile deck" id="pile-deck-${pl.idx}" title="${who} deck: ${n} cards" aria-label="${who} deck, ${n} cards">${n ? '<i></i>'.repeat(Math.min(4, Math.ceil(n / 10))) : ""}<b>${n}</b><small>Deck</small></button>
+      <button class="tpile trash${t ? "" : " empty"}" id="pile-trash-${pl.idx}" data-trash="${pl.idx}" title="${who} trash: ${t} cards" aria-label="${who} trash, ${t} cards">${top ? `<span class="tp-top" style="${artBg(top)}"><em>${esc(shortName(top))}</em></span>` : ""}<b>${t}</b><small>Trash</small></button></div>`; };
+  const baseIn = (units, gear, pl) => `${units || gear ? `<div class="zu">${units}</div>${gear ? `<div class="zg">${gear}</div>` : ""}` : `<div class="zu">${empty}</div>`}${pl ? piles(pl) : ""}`;
   const board = $("board");
   const keep = { open: board.querySelector("details")?.open, scroll: board.querySelector(".hand")?.scrollLeft || 0 };
 
@@ -701,9 +749,9 @@ function render() {
   {
   board.innerHTML = `<div class="arena">
     <div class="a-bothud">${hudHtml(bot, false)}</div>
-    <div class="a-botbase zone"><span class="zl">Bot's base</span>${baseIn(G.unitsOf(BOTI, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, BOTI), gearTiles(bot))}</div>
+    <div class="a-botbase zone"><span class="zl">Bot's base</span>${baseIn(G.unitsOf(BOTI, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, BOTI), gearTiles(bot), bot)}</div>
     <div class="a-bfs bfs">${G.battlefields.map(bfHtml).join("")}</div>
-    <div class="a-mybase zone" data-drop="${RB.BASE}"><span class="zl">Your base</span>${sendBtn(RB.BASE, "base")}${baseIn(G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME), gearTiles(me))}</div>
+    <div class="a-mybase zone" data-drop="${RB.BASE}"><span class="zl">Your base</span>${sendBtn(RB.BASE, "base")}${baseIn(G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME), gearTiles(me), me)}</div>
     <div class="a-myhud">${hudHtml(me, true)}</div>
     <div class="a-hand handwrap"><span class="handlbl">Your hand · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · drag a card onto the table" : ""}</span><div class="hand" aria-label="Your hand" style="--n:${me.hand.length + (me.championZone ? 1 : 0)}">${champ}${hand || '<span class="emptyz">Empty hand</span>'}</div></div>
     <details class="a-log" ${keep.open || SET.layout === "panorama" ? "open" : ""}><summary>Game log</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}" style="${l.kind === "turn" || l.p < 0 ? "" : `border-left:3px solid var(--p${l.p + 1});padding-left:8px`}">${richText(l.msg)}</div>`).join("")}</div></details>
@@ -713,6 +761,7 @@ function render() {
 
   renderOverlays();
   renderBar(myMain, okSet);
+  flyFx();
   // Compact layout: fan the hand like cards held in a hand.
   if (SET.layout === "compact") {
     const cs = [...board.querySelectorAll(".hand > .cf")], n = cs.length;

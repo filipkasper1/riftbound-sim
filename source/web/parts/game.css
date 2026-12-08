@@ -271,3 +271,22 @@
 .bfopt .bfcard { width: 100%; pointer-events: none; }
 .bfopt b { font-size: 1rem; } .bfopt .bft { font-size: .85rem; opacity: .85; line-height: 1.3; }
 .matchlist { text-align: left; margin: 4px auto; padding-left: 18px; }
+
+/* Deck and trash piles at the right edge of each base, and cards flying between deck, hand and trash */
+.zone > .zu:only-of-type { flex: 1 1 auto; }
+.zone > .zp { flex: 0 0 auto; display: flex; gap: 8px; align-items: center; align-self: stretch; padding: 12px 2px 0 10px; margin-left: 6px; border-left: 1px dashed rgba(216,178,90,.28); }
+.tpile { position: relative; width: 58px; height: 81px; padding: 0; border: 0; border-radius: 6px; background: rgba(0,0,0,.28); box-shadow: inset 0 0 0 1px rgba(216,178,90,.3); cursor: pointer; overflow: visible; }
+.tpile i { position: absolute; inset: 0; border-radius: 6px; background: var(--img-back) center / cover, linear-gradient(135deg, #3b2a5c, #1c1430); box-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.tpile i:nth-child(2) { transform: translate(-2px, 2px); } .tpile i:nth-child(3) { transform: translate(-4px, 4px); } .tpile i:nth-child(4) { transform: translate(-6px, 6px); }
+.tpile i:first-child { transform: none; }
+.tpile .tp-top { position: absolute; inset: 0; border-radius: 6px; transform: rotate(-4deg); filter: saturate(.8) brightness(.8); box-shadow: 0 1px 4px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.25); background-size: cover !important; }
+.tpile .tp-top em { position: absolute; left: 2px; right: 2px; bottom: 3px; font-style: normal; font-size: .5rem; line-height: 1.1; color: #fff; text-shadow: 0 0 3px #000; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tpile b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; font-size: 1.1rem; color: #fff; text-shadow: 0 0 4px #000, 0 0 8px #000, 0 1px 2px #000; }
+.tpile small { position: absolute; left: 0; right: 0; bottom: -15px; text-align: center; font-size: .58rem; letter-spacing: .14em; text-transform: uppercase; color: rgba(232,210,150,.75); }
+.tpile.empty { background: transparent; box-shadow: inset 0 0 0 1px rgba(216,178,90,.25); outline: 1px dashed rgba(216,178,90,.25); outline-offset: -5px; }
+.tpile:hover { box-shadow: inset 0 0 0 1px rgba(255,210,87,.8), 0 0 10px rgba(255,210,87,.3); }
+.a-botbase .zp { padding: 0 2px 12px 10px; } .a-botbase .tpile small { bottom: auto; top: -14px; }
+.flycard { position: fixed; z-index: 60; pointer-events: none; border-radius: 6px; overflow: hidden; box-shadow: 0 8px 22px rgba(0,0,0,.55); will-change: transform; }
+.flycard .cf { --w: 64px; } .flycard .cf .tx, .flycard .cf .ty { display: none; }
+.flycard.back { background: var(--img-back) center / cover, linear-gradient(135deg, #3b2a5c, #1c1430); }
+@media (max-width: 699px) { .tpile { width: 42px; height: 59px; } .tpile b { font-size: .9rem; } .zone > .zp { gap: 5px; padding-left: 6px; } }

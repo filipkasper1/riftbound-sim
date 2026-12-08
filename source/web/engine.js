@@ -1946,7 +1946,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
         const p = this.players[cur];
         this.showdownTurn = cur;
         let ch = null;
-        if (this.canRespond(p)) ch = p.agent.human ? await p.agent.ui.showdown(this, p, loc) : p.agent.showdownPlay(this, p, loc);
+        if (this.canRespond(p)) ch = p.agent.human ? await p.agent.ui.showdown(this, p, loc) : await p.agent.showdownPlay(this, p, loc);
         if (ch && await this.doChoice(p, ch)) { passes = 0; await this.pause(); } else passes++;
         cur = this.opp(cur);
       }
@@ -2145,7 +2145,13 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       const u = mkUnit(c, p.idx, BASE, false, -1, p), mine = g.unitsOf(p.idx).filter((x) => !x.exhausted && x.loc === BASE);
       return g.battlefields.some((b) => b.controller !== p.idx && !g.unitsOf(p.idx, b.idx).length && (() => { const en = g.unitsAt(b.idx).filter((x) => x.owner !== p.idx); if (!en.length) return true; const [a, d] = simulate([u, ...mine], en); return a > 0 && d === 0; })());
     }
-    mulligan(g, p) { return p.hand.filter((c) => c.energy + c.power >= 5).sort((a, b) => (b.energy + b.power) - (a.energy + a.power)).slice(0, 2); }
+    mulligan(g, p) {
+      if (GreedyAgent.T.mul) { // keep a curve: early units stay, expensive cards and situational reactions go
+        const early = p.hand.filter((c) => c.type === "Unit" && c.energy <= 3).length;
+        const bad = (c) => (c.energy + c.power >= 5 ? 3 : 0) + (c.energy >= 4 && !early ? 2 : 0) + (profile(c).timing === "reaction" ? 1 : 0) + (c.power >= 2 ? 1 : 0) - (c.type === "Unit" && c.energy <= 3 ? 3 : 0);
+        return p.hand.filter((c) => bad(c) >= GreedyAgent.T.mul).sort((a, b) => bad(b) - bad(a)).slice(0, 2);
+      }
+      return p.hand.filter((c) => c.energy + c.power >= 5).sort((a, b) => (b.energy + b.power) - (a.energy + a.power)).slice(0, 2); }
     value(g, p, c, effOverride = null) {
       const prof = effOverride ? { effects: effOverride.map((e) => ({ ...e, trigger: "play" })), timing: "normal" } : profile(c);
       const en = g.unitsOf(g.opp(p.idx)), mine = g.unitsOf(p.idx), cost = c.energy + c.power;
@@ -2257,12 +2263,12 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       if ((this.look ?? GreedyAgent.T.look) && !this.roll && GreedyAgent.T.mv) yield* this.planMovesLook(g, p); else yield* this.planMoves(g, p);
     }
     async doOpt(g, p, [v, t, c, extra]) {
-      extra = { ...extra };
+      extra = { ...extra }; const W0 = extra._where, A0 = extra._acc; delete extra._where; delete extra._acc;
       if (extra.ability) return !!await g.activate(p, extra.ability.key);
       if (c.type === "Spell" && v >= 1 && g.canRepeat(p, c, !!extra.flow)) extra.repeat = true;
       if (!extra.flow && g.canOptCost(p, c) && profile(c).effects.some((e) => e.paid)) extra.optCost = true;
-      const where = c.type === "Unit" ? this.deployAt(g, p, c) : profile(c).deploy ? this.gearSpot(g, p) : BASE;
-      const acc = g.hasAccel(p, c) && g.canPay(p, c, true) && this.accelUseful(g, p, c) && this.pwCost(g, p, 1) < 1.6;
+      const where = W0 ?? (c.type === "Unit" ? this.deployAt(g, p, c) : profile(c).deploy ? this.gearSpot(g, p) : BASE);
+      const acc = A0 ?? (g.hasAccel(p, c) && g.canPay(p, c, true) && this.accelUseful(g, p, c) && this.pwCost(g, p, 1) < 1.6);
       return !!await g.playCard(p, c, t, acc, where, extra);
     }
     // Rollouts: each of the best few plays (and "play nothing more") is tried on a copy of the game where hidden
@@ -2271,6 +2277,14 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
     async lookAhead(g, p, opts) {
       const T = GreedyAgent.T, K = T.rk || 4;
       const top = [...opts].sort((a, b) => b[0] - a[0]).slice(0, K);
+      if (T.var) for (const o of top.slice(0, T.var)) { // variants of the best plays: other targets, other places, with / without Accelerate
+        const [v, t, c, x] = o; if (x.ability || !c) continue;
+        if (t && t.uid != null) { const side = g.units.filter((u) => u !== t && (u.owner === t.owner) && !(u.owner !== p.idx && u.untgt)).sort((a, b) => b.might - a.might).slice(0, 2);
+          for (const u of side) top.push([v - 0.3, u, c, x]); }
+        if (c.type === "Unit") { const ls = g.deployLocs(p, c).filter((l) => l === BASE || g.battlefields[l].controller === p.idx);
+          const cur = this.deployAt(g, p, c); for (const l of ls) if (l !== cur) top.push([v - 0.3, t, c, { ...x, _where: l }]);
+          if (g.hasAccel(p, c) && g.canPay(p, c, true)) { const a0 = this.accelUseful(g, p, c) && this.pwCost(g, p, 1) < 1.6; top.push([v - 0.3, t, c, { ...x, _acc: !a0 }]); } }
+      }
       if (top.length === 1 && !T.rstop) return null;
       const cands = [...top, ...(T.rstop ? ["stop"] : [])];
       this._rs = (this._rs || 0) + 1;
@@ -2568,7 +2582,44 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       if (g.attacker === p.idx) { const [a, d] = simulate(mine, theirs); return (a > 0 && d === 0 ? 5 : 0) + a - d; }
       const [a, d] = simulate(theirs, mine); return (d > 0 && a === 0 ? 5 : 0) + d - a;
     }
-    showdownPlay(g, p, loc) {
+    async showdownPlay(g, p, loc) {
+      if (!(this.look ?? GreedyAgent.T.look) || this.roll || !GreedyAgent.T.sd) return this.showdownPick(g, p, loc);
+      const rank = []; this._sdRank = rank;
+      try { this.showdownPick(g, p, loc); } finally { this._sdRank = null; }
+      if (!rank.length) return null;
+      const seen = new Set(), cands = [];
+      for (const [v, ch] of rank.sort((a, b) => b[0] - a[0])) { const k = (ch[0] ? ch[0].name : ch[2].ability) + "|" + (ch[1] ? ch[1].uid : ""); if (seen.has(k)) continue; seen.add(k); cands.push([v, ch]); if (cands.length >= (GreedyAgent.T.sdk || 3)) break; }
+      cands.push([0, null]);
+      this._rs = (this._rs || 0) + 1;
+      const seed = (g.turn * 7919 + this._rs * 104729) >>> 0;
+      let best = cands[0][1], bv = -Infinity;
+      for (const [v0, ch] of cands) { const r = await this.rolloutSd(g, p, loc, ch, seed); if (r == null) continue; const v = r + v0 * (GreedyAgent.T.sdh ?? 0.05); if (v > bv) { bv = v; best = ch; } }
+      return best;
+    }
+    // Play out the rest of a showdown (and its combat) on a copy of the game after choosing `ch` (null = pass), then the
+    // rest of the turn, the next turn and the start of the one after; value of the position for p.
+    async rolloutSd(g, p, loc, ch, seed) {
+      let g2, map;
+      try { [g2, map] = cloneGame(g, seed); } catch (e) { return null; }
+      const mk = () => { const a = new GreedyAgent(); a.roll = true; return a; };
+      g2.players.forEach((x) => (x.agent = mk()));
+      const p2 = g2.players[p.idx], att = g.attacker, inCombat = g.combatLoc === loc;
+      try {
+        if (ch) { const x = { ...(ch[2] || {}) }; if (!await g2.doChoice(p2, [ch[0] ? map.get(ch[0]) || ch[0] : null, ch[1] ? map.get(ch[1]) || null : null, x])) return null; }
+        await g2.showdown(g2.opp(p.idx), p.idx, loc);
+        if (inCombat && att != null) { await g2.fight(att, loc); g2.combatLoc = null; }
+        else if (att != null && g2.unitsAt(loc).some((u) => u.owner === att)) await g2.claim(g2.players[att], g2.battlefields[loc]);
+        await g2.cleanup();
+        const A = g2.players[g.active], B = g2.players[g2.opp(g.active)];
+        for await (const s of A.agent.steps(g2, A)) if (s) await g2.move(A, s[0], s[1]);
+        await g2.endTurn(A); g2.active = B.idx; g2.turn++; await g2.takeTurn(B);
+        g2.active = A.idx; g2.turn++; await g2.startTurn(A);
+      } catch (e) {
+        if (!(e instanceof GameOver)) { if (GreedyAgent.debug) console.log("sd rollout error", e.stack.split("\n").slice(0, 3).join(" | ")); return null; }
+      }
+      return this.evalState(g2, p.idx);
+    }
+    showdownPick(g, p, loc) {
       // Candidates: [card, extra opts, effects]. Spells from hand / hidden / trash (Flow), Quick-Draw gear, abilities, Ambush units.
       const cands = [];
       for (const c of g.playable(p, "showdown")) {
@@ -2587,6 +2638,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
           const u = g.spawn(p.idx, c, loc, true), gain = this.outcome(g, p, loc) - base - 0.5;
           g.units.splice(g.units.indexOf(u), 1); g.uid--;
           if (gain > best) { best = gain; choice = [c, null, extra]; }
+          if (this._sdRank && gain > 0) this._sdRank.push([gain, [c, null, extra]]);
           continue;
         }
         const pen = a && a.ab.sacrifice ? (a.kind === "unit" ? 2 : 1) : 0;
@@ -2603,6 +2655,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
           for (const t of here.filter((u) => (u.owner === p.idx) === friendly && !(a && a.kind === "unit" && a.ab.sacrifice && u === a.unit))) {
             const gain = this.tryEffect(g, p, loc, e, t) - base - pen - pw0;
             if (gain > best) { best = gain; choice = [c, t, extra]; }
+            if (this._sdRank && gain > 0) this._sdRank.push([gain, [c, t, extra]]);
           }
         }
       }
@@ -2715,7 +2768,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
   }
 
   // Medium: the greedy bot with noise. It sometimes skips a good play, a move or a reaction.
-  GreedyAgent.T = { W: 0.16, Wl: 0.1, hold: 0.9, opp: 1, trN: 1, trX: 1, bad: 3, thr: 0.05, ks: 0, kp: 1, dp: 0, dpf: 0.3, look: 1, mv: 1, mk: 3, mh: 0.05, depth: 0, rk: 4, rn: 1, rh: 0.05, rstop: 0, cl: 1, em: 0.15, eh: 0.3, er: 0.35, ec: 0.6 };
+  GreedyAgent.T = { W: 0.16, Wl: 0.1, hold: 0.9, opp: 1, trN: 1, trX: 1, bad: 3, thr: 0.05, ks: 0, kp: 1, dp: 0, dpf: 0.3, look: 1, var: 0, mul: 0, sd: 1, sdk: 3, sdh: 0.05, mv: 1, mk: 3, mh: 0.05, depth: 0, rk: 4, rn: 1, rh: 0.05, rstop: 0, cl: 1, em: 0.15, eh: 0.3, er: 0.35, ec: 0.6 };
   class MediumAgent extends GreedyAgent {
     get look() { return false; }
     value(g, p, c, effOverride = null) {
