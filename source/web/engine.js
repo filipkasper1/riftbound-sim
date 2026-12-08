@@ -2020,6 +2020,46 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
   }
   const maxBy = (arr, f) => arr.reduce((best, x) => (best === null || f(x) > f(best) ? x : best), null);
 
+  // Copy of a game for bot look-ahead. Callbacks that scripts store in game state (this-turn hooks, end-of-turn
+  // callbacks, onDie) close over the real game's objects, so they are dropped; profiles (shared, read-only) are not copied. Hidden information is
+  // re-dealt: the opponent's hand is drawn again from their unseen cards and both libraries are shuffled.
+  function cloneGame(g, seed) {
+    const memo = new Map(), G2 = Object.create(Game.prototype);
+    memo.set(g, G2);
+    const isProf = (v) => v && Array.isArray(v.effects) && Array.isArray(v.unsupported);
+    const cl = (v) => {
+      if (v === null || typeof v !== "object") return v;
+      if (memo.has(v)) return memo.get(v);
+      if (isProf(v) || v instanceof Agent) return v;
+      if (v instanceof Map) { const m = new Map(); memo.set(v, m); for (const [k, x] of v) m.set(cl(k), cl(x)); return m; }
+      if (v instanceof Set) { const m = new Set(); memo.set(v, m); for (const x of v) m.add(cl(x)); return m; }
+      if (Array.isArray(v)) { const a = []; memo.set(v, a); for (const x of v) a.push(cl(x)); return a; }
+      const o = Object.create(Object.getPrototypeOf(v)); memo.set(v, o);
+      for (const k of Object.getOwnPropertyNames(v)) {
+        if (k === "_mp" || k === "_mpb" || k === "_mpk" || k === "tkHooks" || k === "onDie") continue;
+        const d = Object.getOwnPropertyDescriptor(v, k);
+        if ("value" in d) d.value = cl(d.value);
+        else if (v === g || g.players.includes(v)) continue; // closures over the real game (xp) are rebuilt below
+        Object.defineProperty(o, k, d);
+      }
+      return o;
+    };
+    for (const k of Object.getOwnPropertyNames(g)) {
+      if (["rng", "onUpdate", "endFns", "lines"].includes(k)) continue;
+      const d = Object.getOwnPropertyDescriptor(g, k);
+      if ("value" in d) { if (typeof d.value === "function") continue; d.value = cl(d.value); }
+      Object.defineProperty(G2, k, d);
+    }
+    G2.rng = makeRng(seed); G2.endFns = []; G2.lines = []; G2.logOn = false;
+    g.players.forEach((p, i) => { const p2 = G2.players[i]; let xp = p.xp;
+      Object.defineProperty(p2, "xp", { enumerable: true, configurable: true, get: () => xp, set: (v) => { if (v > xp) p2.xpT = G2.turn; xp = v; } }); });
+    const me = G2.players[g.active], op = G2.players[g.opp(g.active)];
+    const unseen = G2.rng.shuffle([...op.hand, ...op.library]), n = op.hand.length;
+    op.hand.splice(0, n, ...unseen.slice(0, n)); op.library.splice(0, op.library.length, ...unseen.slice(n));
+    me.library = G2.rng.shuffle(me.library);
+    return [G2, memo];
+  }
+
   class Agent {
     // Where to play a unit an effect puts onto the board (choices: base / battlefields we control).
     playLoc(g, p, card, locs) { const l = this.deployAt ? this.deployAt(g, p, card) : BASE; return locs.includes(l) ? l : BASE; }
@@ -2128,8 +2168,12 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
         if (e.kind === "damage" || e.kind === "kill") {
           const pool = e.kind === "damage" ? en.filter((u) => u.lethal <= e.amount) : en;
           const held = (u) => (u.loc !== BASE && g.battlefields[u.loc].controller === u.owner ? 2 : 0); // a unit holding a battlefield scores every turn
-          const t = maxBy(pool, (u) => u.might + u.card.energy + held(u));
-          if (t) { const v = t.might + t.card.energy * 0.5 + held(t) * 0.5; if (v > best) { best = v; target = t; } }
+          let t, pv = null;
+          if (GreedyAgent.T.kp && mainPh && pool.length) { // removal that opens a battlefield for this turn's attack is worth more
+            const s0 = this.planScore(g, p); pv = new Map(pool.map((u) => [u, (this.planScore(g, p, u) - s0) * GreedyAgent.T.kp]));
+            t = maxBy(pool, (u) => u.might + u.card.energy + held(u) + pv.get(u) * 2);
+          } else t = maxBy(pool, (u) => u.might + u.card.energy + held(u));
+          if (t) { const v = t.might + t.card.energy * 0.5 + held(t) * 0.5 + (pv ? pv.get(t) : 0); if (v > best) { best = v; target = t; } }
         } else if (e.kind === "damage_all_enemy") best += en.filter((u) => u.lethal <= e.amount).reduce((s, u) => s + u.might, 0);
         else if (e.kind === "draw") best += 1.5 * e.amount;
         else if (e.kind === "channel") best += e.amount;
@@ -2181,14 +2225,14 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
           .concat(g.flowPlayable(p).map((c) => { const [v, t] = this.value(g, p, c); return [v - 0.5 - this.pwCost(g, p, (g.flowCost(c) || {}).power || 0), t, c, { flow: true }]; }))
           .concat(g.usableAbilities(p).filter((a) => a.ab.effects.some((e) => e.kind === "script") && !this.combatOnly(a)).map((a) => [this.abilityValue(g, p, a) - 0.4, null, a.card, { ability: a }])) // scripted abilities compete with cards
           .filter((o) => o[0] > 0);
-        if (!opts.length) break;
-        const [v, t, c, extra] = maxBy(opts, (o) => o[0]);
-        if (extra.ability) { if (!await g.activate(p, extra.ability.key)) break; yield null; continue; }
-        if (c.type === "Spell" && v >= 1 && g.canRepeat(p, c, !!extra.flow)) extra.repeat = true;
-        if (!extra.flow && g.canOptCost(p, c) && profile(c).effects.some((e) => e.paid)) extra.optCost = true;
-        const where = c.type === "Unit" ? this.deployAt(g, p, c) : profile(c).deploy ? this.gearSpot(g, p) : BASE;
-        const acc = g.hasAccel(p, c) && g.canPay(p, c, true) && this.accelUseful(g, p, c) && this.pwCost(g, p, 1) < 1.6;
-        if (!await g.playCard(p, c, t, acc, where, extra)) break;
+        if (this.noPlay || !opts.length) break;
+        let pick = GreedyAgent.T.ks ? this.pickByBudget(g, p, opts) : maxBy(opts, (o) => o[0]);
+        if ((this.look ?? GreedyAgent.T.look) && !this.roll) { // think ahead: play out the rest of this turn and the opponent's next turn for the best few plays
+          const r = await this.lookAhead(g, p, opts);
+          if (r === "stop") break;
+          if (r) pick = r;
+        }
+        if (!await this.doOpt(g, p, pick)) break;
         yield null;
       }
       for (const gc of [...p.gear]) if (g.canEquip(p, gc)) { // attaching costs Power (a rune) more often than not: only when it pays off
@@ -2212,6 +2256,82 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       }
       yield* this.planMoves(g, p);
     }
+    async doOpt(g, p, [v, t, c, extra]) {
+      extra = { ...extra };
+      if (extra.ability) return !!await g.activate(p, extra.ability.key);
+      if (c.type === "Spell" && v >= 1 && g.canRepeat(p, c, !!extra.flow)) extra.repeat = true;
+      if (!extra.flow && g.canOptCost(p, c) && profile(c).effects.some((e) => e.paid)) extra.optCost = true;
+      const where = c.type === "Unit" ? this.deployAt(g, p, c) : profile(c).deploy ? this.gearSpot(g, p) : BASE;
+      const acc = g.hasAccel(p, c) && g.canPay(p, c, true) && this.accelUseful(g, p, c) && this.pwCost(g, p, 1) < 1.6;
+      return !!await g.playCard(p, c, t, acc, where, extra);
+    }
+    // Rollouts: each of the best few plays (and "play nothing more") is tried on a copy of the game where hidden
+    // information is re-dealt (the opponent's hand comes from their unseen cards, libraries are shuffled). Both sides
+    // then play on with the plain greedy policy to the start of our next turn, and the resulting positions are compared.
+    async lookAhead(g, p, opts) {
+      const T = GreedyAgent.T, K = T.rk || 4;
+      const top = [...opts].sort((a, b) => b[0] - a[0]).slice(0, K);
+      if (top.length === 1 && !T.rstop) return null;
+      const cands = [...top, ...(T.rstop ? ["stop"] : [])];
+      this._rs = (this._rs || 0) + 1;
+      const seeds = Array.from({ length: T.rn || 1 }, (_, i) => (g.turn * 7919 + this._rs * 104729 + i * 15485863) >>> 0);
+      let best = null, bv = -Infinity;
+      for (const o of cands) {
+        let sum = 0, n = 0;
+        for (const sd of seeds) { const v = await this.rollout(g, p, o, sd); if (v == null) continue; sum += v; n++; }
+        if (!n) continue;
+        const v = sum / n + (o === "stop" ? 0 : o[0] * (T.rh ?? 0.05));
+        if (v > bv) { bv = v; best = o; }
+      }
+      return best;
+    }
+    async rollout(g, p, o, seed) {
+      let g2, map;
+      try { [g2, map] = cloneGame(g, seed); } catch (e) { return null; }
+      const p2 = g2.players[p.idx], q2 = g2.players[g2.opp(p.idx)];
+      const mk = () => { const a = new GreedyAgent(); a.roll = true; return a; };
+      p2.agent = mk(); q2.agent = mk();
+      try {
+        if (o === "stop") p2.agent.noPlay = true;
+        else { const [v, t, c, extra] = o, x = { ...extra }; if (x.ability) x.ability = { key: x.ability.key };
+          if (!await p2.agent.doOpt(g2, p2, [v, t ? map.get(t) || null : null, map.get(c) || c, x])) return null; }
+        for await (const s of p2.agent.steps(g2, p2)) if (s) await g2.move(p2, s[0], s[1]);
+        p2.agent.noPlay = false;
+        await g2.endTurn(p2);
+        g2.active = q2.idx; g2.turn++; await g2.takeTurn(q2);
+        g2.active = p2.idx; g2.turn++; await g2.startTurn(p2);
+      } catch (e) {
+        if (!(e instanceof GameOver)) { if (GreedyAgent.debug) console.log("rollout error", e.stack.split("\n").slice(0, 3).join(" | ")); return null; }
+      }
+      return this.evalState(g2, p.idx);
+    }
+    evalState(g, me) {
+      const op = g.opp(me), P = g.players[me], O = g.players[op];
+      if (g.winner === me) return 1000; if (g.winner === op) return -1000; if (g.winner === null && g.endReason) return 0;
+      const W = GreedyAgent.T;
+      const mat = (i) => g.unitsOf(i).reduce((s, u) => s + Math.max(0, u.might) + u.card.energy * 0.35 + (u.card.isChampion ? 1 : 0), 0);
+      const ctl = g.battlefields.reduce((s, b) => s + (b.controller === me ? 1 : b.controller === op ? -1 : 0), 0);
+      const close = (x) => (x >= g.winPts() - 1 ? 1.5 : x >= g.winPts() - 2 ? 0.5 : 0); // a player one point from winning is a real threat
+      return (P.points - O.points) + close(P.points) - close(O.points) + (mat(me) - mat(op)) * W.em + (P.hand.length - O.hand.length) * W.eh
+        + (P.runes.length - O.runes.length) * W.er + ctl * W.ec;
+    }
+    // Board value after our best moves this turn and the opponent's reply (see bestPlan), optionally without unit `gone`.
+    planScore(g, p, gone = null) {
+      const i = gone ? g.units.indexOf(gone) : -1;
+      if (i >= 0) g.units.splice(i, 1);
+      try { this.bestPlan(g, p, true); return this._planScore || 0; } finally { if (i >= 0) g.units.splice(i, 0, gone); }
+    }
+    // Rune efficiency: pick the play that, together with the best set of other plays still affordable with the Energy
+    // left, gives the most value this turn (a small knapsack), instead of the single biggest card.
+    pickByBudget(g, p, opts) {
+      const E = p.runes.filter((r) => !r.exhausted).length + (p.pool || []).filter((t) => t.e).length;
+      const ec = (o) => { try { return o[3].ability ? (g.abilityCost(o[3].ability).energy || 0) : o[3].flow ? ((g.flowCost(o[2]) || {}).energy || 0) : g.cost(o[2], false, p)[0]; } catch (e) { return 0; } };
+      const items = opts.map((o) => [o, Math.max(0, Math.min(E, ec(o)))]);
+      const ks = (skip, cap) => { const dp = new Array(cap + 1).fill(0);
+        for (const [o, w] of items) { if (o === skip || (skip && o[2] === skip[2] && !o[3].ability)) continue; for (let e = cap; e >= w; e--) dp[e] = Math.max(dp[e], dp[e - w] + o[0]); }
+        return dp[cap]; };
+      return maxBy(items, ([o, w]) => o[0] + ks(o, Math.max(0, E - w)) * GreedyAgent.T.ks + (w === 0 ? 0.01 : 0))[0];
+    }
     // Deploy gear: where we hold the field (most of our units), else the field we will attack.
     gearSpot(g, p) {
       const mine = g.battlefields.filter((b) => b.controller === p.idx);
@@ -2227,6 +2347,13 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
           const en = g.unitsAt(l).filter((x) => x.owner !== p.idx);
           if (!en.length && pr.playOpen) return l;
           if (en.length && pr.playEnemy) { const [a, d] = simulate([mkUnit(c, p.idx, l, false, -1, p)], en); if (a > 0 && d === 0) return l; }
+        }
+      }
+      if (c && GreedyAgent.T.dp) { // guard where the opponent's reply hurts most (a unit in base stays free to attack anywhere next turn)
+        const locs = g.deployLocs(p, c).filter((l) => l === BASE || g.battlefields[l].controller === p.idx);
+        if (locs.length > 1) {
+          const sc = (l) => { const u = mkUnit(c, p.idx, l, true, -5, p); g.units.push(u); try { return this.planScore(g, p) - (l !== BASE && !u.ganking ? GreedyAgent.T.dpf : 0); } finally { g.units.splice(g.units.indexOf(u), 1); } };
+          return maxBy(locs, sc);
         }
       }
       const bare = g.deployLocs(p).filter((l) => l !== BASE && !g.unitsAt(l).some((u) => u.owner === p.idx));
@@ -2320,10 +2447,11 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
         yield [us, d];
       }
     }
-    bestPlan(g, p) {
+    bestPlan(g, p, score = false) {
       const me = p.idx, op = g.opp(me), T = GreedyAgent.T;
       const Ru = g.unitsOf(me).filter((u) => !u.exhausted && !u.noMove && (u.loc === BASE || u.ganking));
-      if (!Ru.length) return null;
+      this._planScore = null;
+      if (!Ru.length && !score) return null;
       const snaps = new Map(); for (const u of g.units) snaps.set(u, this.snapU(u));
       const nextOf = new Map(); for (const u of g.units) nextOf.set(u, this.snapU(u, true));
       const R = Ru.sort((a, b) => b.combat(true) - a.combat(true)).slice(0, 7).map((u) => snaps.get(u));
@@ -2349,6 +2477,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
         assign[k] = R[k].u.loc;
       };
       rec(0);
+      this._planScore = best;
       if (best <= stay + T.thr) return null;
       const moves = R.map((x, k) => [x.u, bestA[k]]).filter(([u, d]) => d !== u.loc);
       return moves.length ? moves : null;
@@ -2553,8 +2682,9 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
   }
 
   // Medium: the greedy bot with noise. It sometimes skips a good play, a move or a reaction.
-  GreedyAgent.T = { W: 0.16, Wl: 0.1, hold: 0.9, opp: 1, trN: 1, trX: 1, bad: 3, thr: 0.05 };
+  GreedyAgent.T = { W: 0.16, Wl: 0.1, hold: 0.9, opp: 1, trN: 1, trX: 1, bad: 3, thr: 0.05, ks: 0, kp: 1, dp: 0, dpf: 0.3, look: 1, rk: 4, rn: 1, rh: 0.05, rstop: 0, em: 0.15, eh: 0.3, er: 0.35, ec: 0.6 };
   class MediumAgent extends GreedyAgent {
+    get look() { return false; }
     value(g, p, c, effOverride = null) {
       const [v, t] = super.value(g, p, c, effOverride);
       if (effOverride) return [v, t];
