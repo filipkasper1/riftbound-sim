@@ -55,7 +55,7 @@ $("pace").addEventListener("change", () => store.set("rb-pace", $("pace").value)
 function renderDiff() { document.querySelectorAll("[data-diff]").forEach((b) => b.setAttribute("aria-checked", b.dataset.diff === SET.diff)); }
 document.querySelectorAll("[data-diff]").forEach((b) => b.addEventListener("click", () => { SET.diff = b.dataset.diff; store.set("rb-diff", SET.diff); renderDiff(); }));
 renderDiff();
-$("startGame").addEventListener("click", startGame);
+$("startGame").addEventListener("click", startMatch);
 $("run").addEventListener("click", runSim);
 $("replay").addEventListener("click", replay);
 

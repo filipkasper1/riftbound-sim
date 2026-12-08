@@ -683,7 +683,7 @@ const RB = (() => {
   }
 
   class Game {
-    constructor(deckA, deckB, agentA, agentB, { seed = 1, first = null, log = false, names = null } = {}) {
+    constructor(deckA, deckB, agentA, agentB, { seed = 1, first = null, log = false, names = null, bfs = null } = {}) {
       this.rng = makeRng(seed);
       this.players = [deckA, deckB].map((deck, idx) => ({ idx, deck, agent: [agentA, agentB][idx], library: [], runeDeck: [],
         runes: [], hand: [], trash: [], gear: [], championZone: null, points: 0, scored: new Set(), burnouts: 0,
@@ -703,7 +703,7 @@ const RB = (() => {
       this.names = names || null;
       this.stats = { combats: 0, conquers: [0, 0], holds: [0, 0], blocked: [0, 0] };
       // Rule 485.5 (Duel): each player's battlefield is picked at random from their three.
-      this.battlefields = this.players.map((p, i) => ({ card: this.rng.choice(p.deck.battlefields), idx: i, controller: null, gear: [] }));
+      this.battlefields = this.players.map((p, i) => ({ card: (bfs && bfs[i]) || this.rng.choice(p.deck.battlefields), idx: i, controller: null, gear: [] })); // Best of 3: chosen battlefields
     }
     log(msg, kind = "", extra = null) { if (this.logOn) this.lines.push({ turn: this.turn, p: this.active, msg, kind, ...extra }); }
     opp(i) { return 1 - i; }
@@ -2317,7 +2317,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       const W = GreedyAgent.T;
       const mat = (i) => g.unitsOf(i).reduce((s, u) => s + Math.max(0, u.might) + u.card.energy * 0.35 + (u.card.isChampion ? 1 : 0), 0);
       const ctl = g.battlefields.reduce((s, b) => s + (b.controller === me ? 1 : b.controller === op ? -1 : 0), 0);
-      const close = (x) => (x >= g.winPts() - 1 ? 1.5 : x >= g.winPts() - 2 ? 0.5 : 0); // a player one point from winning is a real threat
+      const close = (x) => (x >= g.winPts() - 1 ? 1.5 : x >= g.winPts() - 2 ? 0.5 : 0) * W.cl; // a player one point from winning is a real threat
       return (P.points - O.points) + close(P.points) - close(O.points) + (mat(me) - mat(op)) * W.em + (P.hand.length - O.hand.length) * W.eh
         + (P.runes.length - O.runes.length) * W.er + ctl * W.ec;
     }
@@ -2715,7 +2715,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
   }
 
   // Medium: the greedy bot with noise. It sometimes skips a good play, a move or a reaction.
-  GreedyAgent.T = { W: 0.16, Wl: 0.1, hold: 0.9, opp: 1, trN: 1, trX: 1, bad: 3, thr: 0.05, ks: 0, kp: 1, dp: 0, dpf: 0.3, look: 1, mv: 1, mk: 3, mh: 0.05, depth: 0, rk: 4, rn: 1, rh: 0.05, rstop: 0, em: 0.15, eh: 0.3, er: 0.35, ec: 0.6 };
+  GreedyAgent.T = { W: 0.16, Wl: 0.1, hold: 0.9, opp: 1, trN: 1, trX: 1, bad: 3, thr: 0.05, ks: 0, kp: 1, dp: 0, dpf: 0.3, look: 1, mv: 1, mk: 3, mh: 0.05, depth: 0, rk: 4, rn: 1, rh: 0.05, rstop: 0, cl: 1, em: 0.15, eh: 0.3, er: 0.35, ec: 0.6 };
   class MediumAgent extends GreedyAgent {
     get look() { return false; }
     value(g, p, c, effOverride = null) {

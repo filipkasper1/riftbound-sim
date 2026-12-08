@@ -239,12 +239,51 @@ const humanUi = {
   },
 };
 
-function startGame() {
+// Best of 3 (rule: each game both players secretly pick one of their 3 battlefields, never one they used earlier in
+// the match; the loser of the previous game chooses who goes first). MATCH = null for a single game.
+let MATCH = null;
+const matchOn = () => MATCH && !MATCH.done;
+function startMatch() {
+  if (!playDecks) return;
+  MATCH = $("matchSel").value === "bo3" ? { wins: [0, 0], used: [[], []], game: 0, done: false, results: [] } : null;
+  if (MATCH) nextMatchGame(); else startGame();
+}
+async function nextMatchGame() {
+  const M = MATCH; M.game++;
+  const avail = (i) => playDecks[i].battlefields.filter((b) => !M.used[i].includes(b.name));
+  const mine = await pickMatchBf(avail(0));
+  const bots = avail(1), bot = bots[Math.floor(Math.random() * bots.length)];
+  M.used[0].push(mine.name); M.used[1].push(bot.name);
+  let first;
+  const last = M.results[M.results.length - 1];
+  if (M.game === 1) { const f = $("firstSel").value; first = f === "r" ? null : +f; }
+  else if (last === ME) first = BOTI; // the bot lost the last game: it chooses to go first
+  else if (last === BOTI) first = await pickFirst(); // you lost: your choice
+  else first = null;
+  startGame({ bfs: [mine, bot], first });
+}
+function pickMatchBf(list) {
+  const M = MATCH;
+  return new Promise((res) => {
+    ui.bfPickRes = (i) => { ui.bfPickRes = null; closeSheet(); res(list[i]); };
+    const usedHtml = M.used[0].length ? `<p class="note">Already used: ${M.used[0].map(esc).join(", ")}</p>` : "";
+    openSheet(`<h3>Game ${M.game} of best of 3 · You ${M.wins[0]} : ${M.wins[1]} Bot</h3><p class="note">Choose your battlefield for this game. A battlefield can be used only once per match.</p>${usedHtml}
+      <div class="bfpick">${list.map((c, i) => `<button class="bfopt" data-bfpick="${i}">${bfCardHtml(c, 'tabindex="-1"')}<b>${esc(c.name)}</b><span class="bft">${prettyText(c).html}</span></button>`).join("")}</div>`, true);
+  });
+}
+function pickFirst() {
+  return new Promise((res) => {
+    ui.firstRes = (v) => { ui.firstRes = null; closeSheet(); res(v); };
+    openSheet(`<h3>You lost the last game</h3><p class="note">The loser of the previous game chooses who goes first.</p>
+      <div class="btns"><button class="primary" data-firstpick="0">I go first</button><button data-firstpick="1">Bot goes first</button></div>`, true);
+  });
+}
+function startGame(mo = {}) {
   if (!playDecks) return;
   closeSheet();
   const f = $("firstSel").value;
   const g = new RB.LiveGame(playDecks[0], playDecks[1], new RB.HumanAgent(humanUi), new RB.AGENTS[SET.diff](), {
-    seed: Math.floor(Math.random() * 1e9), first: f === "r" ? null : +f, names: ["Player", "Bot"], delay: +$("pace").value, onUpdate: () => G === g && render() });
+    seed: Math.floor(Math.random() * 1e9), first: "first" in mo ? mo.first : f === "r" ? null : +f, bfs: mo.bfs || null, names: ["Player", "Bot"], delay: +$("pace").value, onUpdate: () => G === g && render() });
   G = g; resetFx();
   Object.assign(ui, { mode: "busy", sel: new Set(), pending: null, busy: false });
   go("game");
@@ -684,7 +723,7 @@ function render() {
   fitUi();
   layoutHand();
   if (ui.mode === "mulligan") openMulligan();
-  if (G.phase === "over" && !$("sheetBg").dataset.viewing) openOver();
+  if (G.phase === "over" && !$("sheetBg").dataset.viewing && !ui.bfPickRes && !ui.firstRes) openOver();
 
   // One follow-up render when the longest running effect ends, so ghosts and flashes clear.
   const ends = [...fx.ghosts.map((g) => g.t0 + 800), fx.clash ? fx.clash.t0 + 1400 : 0, fx.spot ? fx.spot.t0 + 1900 : 0, fx.banner ? fx.banner.t0 + 1500 : 0]
@@ -818,7 +857,8 @@ function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}
 
 function openMulligan() {
   const me = G.players[ME];
-  openSheet(`<h3>Starting hand</h3><p class="note">Going first: ${G.first === ME ? "You" : "Bot"}. Tap up to ${RB.MULLIGAN_MAX} cards you want to replace. They go to the bottom of your deck.</p>
+  const mt = matchOn() ? `<p class="note">Game ${MATCH.game} of best of 3 · You ${MATCH.wins[0]} : ${MATCH.wins[1]} Bot</p>` : "";
+  openSheet(`<h3>Starting hand</h3>${mt}<div class="firstbanner ${G.first === ME ? "me" : "bot"}">${G.first === ME ? "You go first" : "Bot goes first · you go second"}</div><p class="note">Tap up to ${RB.MULLIGAN_MAX} cards you want to replace. They go to the bottom of your deck.</p>
     <div class="mull">${me.hand.map((c, i) => cardFrame(c, `data-mull="${i}"`, ui.mullPick.has(i) ? "picked" : "")).join("")}</div>
     <div class="btns"><button class="primary" data-act="mullok">${ui.mullPick.size ? `Replace ${ui.mullPick.size}` : "Keep hand"}</button></div>`);
 }
@@ -826,18 +866,31 @@ function openMulligan() {
 function openGameMenu() {
   openSheet(`<h3>Game menu</h3>
     <div class="btns"><button class="primary" data-act="close">Back to the game</button></div>
-    <div class="note">Turn ${G.turn} · You ${G.players[ME].points} : ${G.players[BOTI].points} Bot · bot: ${DIFFPL[G.players[BOTI].agent.constructor.name] || ""}</div>
+    <div class="note">${matchOn() ? `Game ${MATCH.game} of best of 3 (match ${MATCH.wins[0]} : ${MATCH.wins[1]}) · ` : ""}Turn ${G.turn} · You ${G.players[ME].points} : ${G.players[BOTI].points} Bot · bot: ${DIFFPL[G.players[BOTI].agent.constructor.name] || ""}</div>
     <div class="btns"><button data-act="showlog">Game log</button><button data-go="rules">How to play</button><button data-act="sfx">Sound: ${SFX.S.on ? "on" : "off"}</button>${FS.ok() ? `<button data-act="fs">${FS.is() ? "Exit full screen" : "Full screen"} (F)</button>` : ""}</div>
     <div class="btns"><button data-act="tomenu">Main menu</button>${G.phase !== "over" ? '<button data-act="concede" style="color:#ff9b8c">Concede</button>' : ""}</div>`);
 }
 const DIFFPL = { RandomAgent: "easy", MediumAgent: "medium", GreedyAgent: "hard" };
 function openOver() {
   const w = G.winner;
+  if (matchOn() && !G._matchCounted) { G._matchCounted = 1; MATCH.results.push(w); if (w === ME || w === BOTI) MATCH.wins[w]++; if (MATCH.wins[0] >= 2 || MATCH.wins[1] >= 2 || MATCH.game >= 5) MATCH.done = true; }
+  if (MATCH && G._matchCounted) return openMatchOver(w);
   const title = G.error ? "Engine error" : w === null ? "Draw" : w === ME ? "Victory!" : "Defeat";
   if (!G._overSnd) { G._overSnd = 1; SFX.play(w === ME ? "win" : "lose"); }
   openSheet(`<div class="over ${w === ME ? "" : "lose"}"><h2>${title}</h2><p class="bigpts" style="font-size:1.4rem">You ${G.players[ME].points} : ${G.players[BOTI].points} Bot</p>
     <p class="note">${G.turn} turns · ${esc(G.endReason)}</p>
     <div class="btns" style="width:100%"><button data-act="newgame">Change decks</button><button data-act="view">View table</button><button class="primary" data-act="rematch">Rematch</button></div></div>`);
+}
+
+function openMatchOver(w) {
+  const M = MATCH, title = G.error ? "Engine error" : w === null ? "Draw" : w === ME ? "Victory!" : "Defeat";
+  if (!G._overSnd) { G._overSnd = 1; SFX.play(w === ME ? "win" : "lose"); }
+  const fin = M.done, mw = M.wins[0] > M.wins[1];
+  const games = M.results.map((r, i) => `<li>Game ${i + 1}: ${esc(M.used[0][i] || "")} / ${esc(M.used[1][i] || "")} → ${r === ME ? "you won" : r === BOTI ? "bot won" : "draw"}</li>`).join("");
+  openSheet(`<div class="over ${(fin ? mw : w === ME) ? "" : "lose"}"><h2>${fin ? (mw ? "Match won!" : "Match lost") : title}</h2>
+    <p class="bigpts" style="font-size:1.4rem">Match: You ${M.wins[0]} : ${M.wins[1]} Bot</p>
+    <p class="note">This game: You ${G.players[ME].points} : ${G.players[BOTI].points} Bot · ${G.turn} turns · ${esc(G.endReason)}</p><ul class="note matchlist">${games}</ul>
+    <div class="btns" style="width:100%"><button data-act="newgame">Change decks</button><button data-act="view">View table</button>${fin ? '<button class="primary" data-act="newmatch">New match</button>' : '<button class="primary" data-act="nextgame">Next game</button>'}</div></div>`);
 }
 
 // ------------------------------------------------------------------ clicks
@@ -863,9 +916,13 @@ document.addEventListener("click", (e) => {
       case "tomenu": closeSheet(); go("menu"); break;
       case "concede": if (G && G.phase !== "over") { G.winner = BOTI; G.endReason = "Concession"; G.phase = "over"; G.lines.push({ turn: G.turn, p: ME, msg: "You concede the game", kind: "score" }); closeSheet(); render(); } break;
       case "rematch": startGame(); break;
+      case "nextgame": closeSheet(); nextMatchGame(); break;
+      case "newmatch": closeSheet(); startMatch(); break;
     }
     return;
   }
+  if (d.bfpick !== undefined && ui.bfPickRes) { ui.bfPickRes(+d.bfpick); return; }
+  if (d.firstpick !== undefined && ui.firstRes) { ui.firstRes(+d.firstpick); return; }
   if (!G) return;
   if (d.mull !== undefined) { const i = +d.mull; if (ui.mullPick.has(i)) ui.mullPick.delete(i); else if (ui.mullPick.size < RB.MULLIGAN_MAX) ui.mullPick.add(i); openMulligan(); return; }
   if (d.equip !== undefined) {
