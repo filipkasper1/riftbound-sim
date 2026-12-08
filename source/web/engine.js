@@ -2289,14 +2289,14 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       const cands = [...top, ...(T.rstop ? ["stop"] : [])];
       this._rs = (this._rs || 0) + 1;
       const seeds = Array.from({ length: T.rn || 1 }, (_, i) => (g.turn * 7919 + this._rs * 104729 + i * 15485863) >>> 0);
-      let best = null, bv = -Infinity;
-      for (const o of cands) {
-        let sum = 0, n = 0;
-        for (const sd of seeds) { const v = await this.rollout(g, p, o, sd); if (v == null) continue; sum += v; n++; }
-        if (!n) continue;
-        const v = sum / n + (o === "stop" ? 0 : o[0] * (T.rh ?? 0.05));
-        if (v > bv) { bv = v; best = o; }
+      // Rounds of one sample per candidate (same re-deal for all, so they are compared fairly) until the time budget is spent.
+      const sum = cands.map(() => 0), n = cands.map(() => 0), t0 = Date.now();
+      for (let r = 0; r < seeds.length; r++) {
+        if (r > 0 && Date.now() - t0 > (T.ms || 250)) break;
+        for (let i = 0; i < cands.length; i++) { const v = await this.rollout(g, p, cands[i], seeds[r]); if (v == null) continue; sum[i] += v; n[i]++; }
       }
+      let best = null, bv = -Infinity;
+      cands.forEach((o, i) => { if (!n[i]) return; const v = sum[i] / n[i] + (o === "stop" ? 0 : o[0] * (T.rh ?? 0.05)); if (v > bv) { bv = v; best = o; } });
       return best;
     }
     async rollout(g, p, o, seed) {
@@ -2465,9 +2465,14 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       if (!seen.has("")) cands.push([plans.length ? Math.min(...plans.map((x) => x[0])) : 0, []]);
       if (cands.length < 2) { yield* this.planMoves(g, p); return; }
       this._rs = (this._rs || 0) + 1;
-      const seed = (g.turn * 7919 + this._rs * 104729) >>> 0;
+      const sum = cands.map(() => 0), n = cands.map(() => 0), t0 = Date.now();
+      for (let r = 0; r < (T.mn || 1); r++) {
+        if (r > 0 && Date.now() - t0 > (T.ms || 250)) break;
+        const seed = (g.turn * 7919 + this._rs * 104729 + r * 15485863) >>> 0;
+        for (let i = 0; i < cands.length; i++) { const v = await this.rollout(g, p, { moves: cands[i][1] }, seed); if (v == null) continue; sum[i] += v; n[i]++; }
+      }
       let best = null, bv = -Infinity;
-      for (const c of cands) { const r = await this.rollout(g, p, { moves: c[1] }, seed); if (r == null) continue; const v = r + c[0] * (T.mh ?? 0.05); if (v > bv) { bv = v; best = c; } }
+      cands.forEach((c, i) => { if (!n[i]) return; const v = sum[i] / n[i] + c[0] * (T.mh ?? 0.05); if (v > bv) { bv = v; best = c; } });
       if (!best) { yield* this.planMoves(g, p); return; }
       yield* this.movesInOrder(g, p, best[1]);
     }
@@ -2768,7 +2773,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
   }
 
   // Medium: the greedy bot with noise. It sometimes skips a good play, a move or a reaction.
-  GreedyAgent.T = { W: 0.16, Wl: 0.1, hold: 0.9, opp: 1, trN: 1, trX: 1, bad: 3, thr: 0.05, ks: 0, kp: 1, dp: 0, dpf: 0.3, look: 1, var: 0, mul: 0, sd: 1, sdk: 3, sdh: 0.05, mv: 1, mk: 3, mh: 0.05, depth: 0, rk: 4, rn: 1, rh: 0.05, rstop: 0, cl: 1, em: 0.15, eh: 0.3, er: 0.35, ec: 0.6 };
+  GreedyAgent.T = { W: 0.16, Wl: 0.1, hold: 0.9, opp: 1, trN: 1, trX: 1, bad: 3, thr: 0.05, ks: 0, kp: 1, dp: 0, dpf: 0.3, look: 1, ms: 250, mn: 1, var: 0, mul: 0, sd: 1, sdk: 3, sdh: 0.05, mv: 1, mk: 3, mh: 0.05, depth: 0, rk: 4, rn: 1, rh: 0.05, rstop: 0, cl: 1, em: 0.15, eh: 0.3, er: 0.35, ec: 0.6 };
   class MediumAgent extends GreedyAgent {
     get look() { return false; }
     value(g, p, c, effOverride = null) {

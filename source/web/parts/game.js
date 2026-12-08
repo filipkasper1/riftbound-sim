@@ -685,8 +685,9 @@ function render() {
   const U = (u) => unitHtml(u, myMain, tgt);
   const ghostsAt = (loc, owner) => fx.ghosts.filter((g) => g.loc === loc && g.owner === owner).map(ghostHtml).join("");
   const selUnits = [...ui.sel].map(unitById).filter(Boolean);
-  const sendBtn = (dest, cls = "") => myMain && selUnits.length && selUnits.every((u) => canMoveTo(u, dest))
-    ? `<button class="send ${cls}" data-send="${dest}">${dest === RB.BASE ? "Back to base" : "Send here"} (${selUnits.length})</button>` : "";
+  // Units selected anywhere (base, or other battlefields with Ganking) move together in one move.
+  const sendBtn = (dest, cls = "") => { const n = myMain ? selUnits.filter((u) => canMoveTo(u, dest)).length : 0;
+    return n ? `<button class="send ${cls}" data-send="${dest}">${dest === RB.BASE ? "Back to base" : "Send here"} (${n})</button>` : ""; };
   const bfHtml = (bf) => {
     const here = G.unitsAt(bf.idx);
     const ctl = bf.controller === null ? "none" : bf.controller === ME ? "yours" : "bot";
@@ -1014,8 +1015,6 @@ document.addEventListener("click", (e) => {
       return;
     }
     if (ui.mode === "main" && G.active === ME && !ui.busy && u.owner === ME && !u.exhausted) {
-      const first = [...ui.sel].map(unitById).filter(Boolean)[0];
-      if (first && first.loc !== u.loc) ui.sel.clear();
       if (ui.sel.has(u.uid)) ui.sel.delete(u.uid); else ui.sel.add(u.uid);
       render(); return;
     }
@@ -1134,7 +1133,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("focusin", (e) => { if (!fanOn()) return; const c = e.target.closest && e.target.closest("#board .hand > .cf"); if (c) setHandFocus(handKey(c), false); });
 function dragUnits() {
   const u = drag.unit;
-  const sel = [...ui.sel].map(unitById).filter((x) => x && x.loc === u.loc);
+  const sel = [...ui.sel].map(unitById).filter(Boolean);
   return ui.sel.has(u.uid) ? sel : [u];
 }
 function dropTarget(x, y) {
@@ -1159,8 +1158,9 @@ function dropTarget(x, y) {
   const strip = el.closest("[data-bfcard]"), z = el.closest("[data-drop]") || (strip && strip.closest(".bf") ? strip.closest(".bf") : null);
   if (!z) return null;
   const dest = z.dataset.drop !== undefined ? +z.dataset.drop : +strip.dataset.bfcard, units = dragUnits();
-  if (!units.length || !units.every((u) => canMoveTo(u, dest))) return null;
-  return { kind: "move", dest, units, el: z.closest(".bf") || z };
+  const ok = units.filter((u) => canMoveTo(u, dest)); // selected units that can't go there (already there, no Ganking) stay put
+  if (!ok.length || !canMoveTo(drag.unit, dest)) return null;
+  return { kind: "move", dest, units: ok, el: z.closest(".bf") || z };
 }
 document.addEventListener("pointerdown", (e) => {
   if (!G || screen !== "game" || !SET.drag || e.button > 0 || drag.el) return;
