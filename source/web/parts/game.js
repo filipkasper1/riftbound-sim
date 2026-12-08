@@ -266,6 +266,12 @@ const humanUi = {
       draw();
     });
   },
+  // The bot's spell / ability waits on the chain and you have no Reaction: show it and its target for a moment.
+  announce(g, p, item) {
+    if (!item.target && item.kind !== "spell") return Promise.resolve();
+    ui.annItem = item; render();
+    return new Promise((r) => setTimeout(r, Math.max(900, Math.min(2200, (g.delay || 0) * 2 + 900)))).then(() => { if (ui.annItem === item) { ui.annItem = null; render(); } });
+  },
   // A spell or ability of the bot is on the chain: respond with a Reaction (e.g. counter it) or pass.
   respond(g, p, item) {
     const prev = ui.mode, pl = ui.sdLoc, pt = ui.sdTiming;
@@ -601,7 +607,7 @@ function unitHtml(u, myMain, tgt) {
   const tags = [u.tank ? `<i title="Tank" style="color:#9ad3ff">${ICON.tank}</i>` : "",
     u.empowered ? '<i class="emp on" title="Empowered">⚡</i>' : canEmp ? '<i class="emp can" title="You can Empower: right-click or long-press">⚡</i>' : "", u.stunned ? '<i title="Stunned" style="color:#ffd257">✶</i>' : "",
     u.damage ? `<i title="Damage" style="background:#7a120a;color:#fff">−${u.damage}</i>` : ""].join("");
-  return `<button class="unit o${u.owner} ${u.exhausted ? "ex" : ""} ${sel ? "sel" : movable ? "can" : ""} ${tgt.has(u) ? "tgt" : ""} ${anim}${tp.cls}" style="${style};${tp.st}" data-unit="${u.uid}"
+  return `<button class="unit o${u.owner} ${u.exhausted ? "ex" : ""} ${sel ? "sel" : movable ? "can" : ""} ${tgt.has(u) ? "tgt" : ""} ${isAimed(u) ? "aimed" : ""} ${anim}${tp.cls}" style="${style};${tp.st}" data-unit="${u.uid}"
     aria-label="${esc(u.card.name)}, Might ${u.might}${u.exhausted ? ", exhausted" : ""}">
     <span class="body mc">${miniCard(u.card, u.might, boosted ? "up" : u.might < (u.card.might || 0) ? "down" : "")}${hit}</span>
     <span class="tags">${tags}</span>${float}</button>`;
@@ -662,7 +668,7 @@ function gearTiles(p) {
     const can = myMain && G.canEquip(p, c), [e, pw] = prof.equipCost || [0, 0];
     const abl = isMe && G.abilitiesOf(p).some((a) => a.kind === "gear" && a.card === c && abilityOk(a));
     const badge = prof.equip != null ? (can ? `Equip ${e}${pw ? "+" + pw : ""}` : `+${prof.equip}`) : "⚙";
-    return `<button class="unit gtile o${p.idx} ${ex ? "ex" : ""}${tp.cls} ${can || abl ? "gok" : ""}" style="${tp.st}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}${can ? " · click to attach" : ""}" aria-label="Gear ${esc(c.name)}${ex ? ", exhausted" : ""}">
+    return `<button class="unit gtile o${p.idx} ${ex ? "ex" : ""}${tp.cls} ${can || abl ? "gok" : ""} ${isAimed(c) ? "aimed" : ""}" style="${tp.st}" ${can ? `data-equip="${i}"` : `data-gearview="${p.idx}:${i}"`} title="${esc(c.name)}${can ? " · click to attach" : ""}" aria-label="Gear ${esc(c.name)}${ex ? ", exhausted" : ""}">
       <span class="body"><span class="art" style="${artBg(c)}">${glyph(c)}<span class="ini">${ini(c)}</span>${scan(c, "crop")}</span><span class="un">${esc(shortName(c))}</span></span>
       <span class="gk ${prof.equip != null ? "eq" : ""}">${badge}</span></button>`;
   }).join("");
@@ -789,13 +795,48 @@ addEventListener("pointerup", () => setTimeout(() => (pressing = false), 80), tr
 addEventListener("pointercancel", () => (pressing = false), true);
 function fxRender() { if (!G) return; if (pressing) { fx.timer = setTimeout(fxRender, 120); return; } render(); }
 
+// The bot's spell or ability currently waiting on the chain (you may respond, or it is announced): it and its target are marked.
+function foeItem() {
+  if (!G || !G.chain) return null;
+  const it = [...G.chain].reverse().find((i) => i.p === BOTI && !i.countered);
+  return it || (ui.annItem && !ui.annItem.countered ? ui.annItem : null);
+}
+const isAimed = (x) => { const it = foeItem(); return !!(it && x && it.target === x); };
+const isChainIt = (t) => t && t.uid == null && t.card && t.p != null && (t.kind === "spell" || t.kind === "ability");
+const tgtName = (t) => !t ? "" : isChainIt(t) ? `${t.p === ME ? "your" : "its own"} ${t.kind} ${t.card.name}` : t.card ? `${t.owner === ME ? "your " : t.owner === BOTI ? "its " : ""}${t.card.name}` : t.name || "";
+function aimHtml() {
+  const it = foeItem(); if (!it) return "";
+  const t = it.target, mine = t && (t.owner === ME || (isChainIt(t) && t.p === ME) || G.players[ME].gear.includes(t));
+  return `<div class="aimpanel"><span class="who">Bot ${it.kind === "spell" ? "casts" : "uses"}</span>${cardFrame(it.card, 'tabindex="-1"')}
+    ${t ? `<span class="aimto ${mine ? "mine" : ""}">🎯 ${esc(tgtName(t))}</span>` : ""}</div>`;
+}
+// Arrow from the shown card to its target on the table.
+function drawAim() {
+  const it = foeItem(), lay = $("fxlayer"), old = lay.querySelector(".aimsvg"); if (old) old.remove();
+  if (!it || !it.target) return;
+  const t = it.target, panel = lay.querySelector(".aimpanel .aimto") || lay.querySelector(".aimpanel .cf");
+  let el = null;
+  if (t.uid != null) el = document.querySelector(`.unit[data-unit="${t.uid}"]`);
+  else if (isChainIt(t)) el = null;
+  else { const pi = G.players.findIndex((pl) => pl.gear.includes(t)); if (pi >= 0) { const i = G.players[pi].gear.indexOf(t); el = document.querySelector(`[data-equip="${i}"], [data-gearview="${pi}:${i}"]`); } }
+  if (!el || !panel) return;
+  const a = panel.getBoundingClientRect(), b = el.getBoundingClientRect();
+  if (!b.width) return;
+  const x1 = a.left + a.width / 2, y1 = a.bottom + 2, x2 = b.left + b.width / 2, y2 = b.top + b.height / 2;
+  const mx = (x1 + x2) / 2, my = Math.min(y1, y2) - 40;
+  lay.insertAdjacentHTML("beforeend", `<svg class="aimsvg" width="${innerWidth}" height="${innerHeight}" viewBox="0 0 ${innerWidth} ${innerHeight}" aria-hidden="true">
+    <defs><marker id="aimhead" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff5a48"/></marker></defs>
+    <path d="M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}" fill="none" stroke="#ff5a48" stroke-width="4" stroke-linecap="round" stroke-dasharray="10 7" marker-end="url(#aimhead)"/></svg>`);
+}
 function renderOverlays() {
   let html = "";
   if (fx.banner && live(fx.banner.t0, 1500) && !reduced && G.phase !== "over")
     html += `<div class="banner ${fx.banner.me ? "" : "bot"}" style="${delay(fx.banner.t0)}"><div>${fx.banner.me ? "Your turn" : "Bot's turn"}</div></div>`;
-  if (fx.spot && live(fx.spot.t0, 1900))
+  if (fx.spot && live(fx.spot.t0, 1900) && !foeItem())
     html += `<div class="spot" style="${reduced ? "" : delay(fx.spot.t0)}"><span class="who">Bot plays</span>${cardFrame(fx.spot.card, 'tabindex="-1"')}</div>`;
+  html += aimHtml();
   $("fxlayer").innerHTML = html;
+  drawAim();
 }
 
 function renderBar(myMain, okSet) {
@@ -815,11 +856,11 @@ function renderBar(myMain, okSet) {
       btns = `<button data-act="notarget">Choose for me</button><button data-act="canceltarget">Cancel</button>`;
       break;
     case "showdown":
-      prompt = ui.sdItem ? `Bot ${ui.sdItem.kind === "spell" ? "casts" : "uses"} ${ui.sdItem.card.name}${ui.sdItem.target ? " on " + ui.sdItem.target.card.name : ""}. Respond with a Reaction or pass.`
+      prompt = ui.sdItem ? `Bot ${ui.sdItem.kind === "spell" ? "casts" : "uses"} ${ui.sdItem.card.name}${ui.sdItem.target ? " targeting " + tgtName(ui.sdItem.target) : ""}. Respond with a Reaction or pass.`
         : `Showdown at ${locName(ui.sdLoc)}! Play an Action or Reaction, or pass.`;
       btns = `<button class="pass" data-act="pass">Pass</button>`;
       break;
-    default: prompt = G.active === BOTI ? "Bot is thinking…" : "Resolving…";
+    default: prompt = ui.annItem ? `Bot ${ui.annItem.kind === "spell" ? "casts" : "uses"} ${ui.annItem.card.name}${ui.annItem.target ? " targeting " + tgtName(ui.annItem.target) : ""}.` : G.active === BOTI ? "Bot is thinking…" : "Resolving…";
   }
   $("prompt").textContent = prompt;
   $("btns").innerHTML = btns;

@@ -950,6 +950,8 @@ const RB = (() => {
       const save = [this._discard, this._legion, this._deflected, this._dest, this._paid, this._restrictLoc, this._shown];
       try {
         const q = this.players[this.opp(p.idx)];
+        // The opponent always sees what is targeted before anything resolves, even with no Reaction to answer with.
+        if (q.agent.human && q.agent.ui.announce && !this.canRespond(q, "reaction")) await q.agent.ui.announce(this, q, item);
         for (let i = 0; i < 20 && !item.countered; i++) {
           if (!this.canRespond(q, "reaction")) break;
           const ch = q.agent.human ? await q.agent.ui.respond(this, q, item) : q.agent.respond(this, q, item);

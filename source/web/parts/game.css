@@ -303,3 +303,20 @@
   background-size: 37px 41px, 53px 47px, 29px 61px, 61px 33px; background-position: 0 0, 13px 7px, 21px 17px, 5px 29px; animation: tempSpark 2.4s linear infinite; mix-blend-mode: screen; opacity: .9; }
 @keyframes tempSpark { 0% { background-position: 0 0, 13px 7px, 21px 17px, 5px 29px; opacity: .55; } 50% { opacity: 1; } 100% { background-position: 0 -41px, 13px -40px, 21px -44px, 5px 62px; opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .cf.temp::after { animation: none; } }
+/* The bot's spell / ability waiting on the chain: the card, its target, an arrow, and a red reticle on the target. */
+.aimpanel { position: fixed; z-index: 34; left: 50%; top: 10px; transform: translateX(-50%); pointer-events: none; display: grid; justify-items: center; gap: 4px;
+  animation: aimIn .25s ease-out both; }
+.aimpanel .who { font-family: var(--card-font); font-weight: 700; font-size: .8rem; color: #fff; background: var(--p2); padding: 2px 10px; border-radius: 99px; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.aimpanel .cf { --w: 120px; }
+.aimpanel .aimto { font-weight: 700; font-size: .85rem; color: #fff; background: rgba(10,14,24,.9); border: 1.5px solid #ff5a48; padding: 3px 10px; border-radius: 8px; box-shadow: 0 0 12px rgba(255,90,72,.5); max-width: 70vw; text-align: center; }
+.aimpanel .aimto.mine { background: #5a130c; }
+@keyframes aimIn { from { opacity: 0; transform: translateX(-50%) translateY(-10px); } }
+.aimsvg { position: fixed; inset: 0; z-index: 33; pointer-events: none; overflow: visible; filter: drop-shadow(0 0 4px rgba(255,90,72,.7)); }
+.aimsvg path:first-of-type { animation: aimDash .6s linear infinite; }
+@keyframes aimDash { to { stroke-dashoffset: -17; } }
+.unit.aimed { z-index: 4; }
+.unit.aimed .body { box-shadow: 0 0 0 2px #fff, 0 0 0 5px #ff5a48, 0 0 22px #ff5a48 !important; animation: aimPulse 1s ease-in-out infinite; }
+.unit.aimed::after { content: "🎯"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 1.6rem; z-index: 6; pointer-events: none; filter: drop-shadow(0 0 4px #000); }
+@keyframes aimPulse { 50% { box-shadow: 0 0 0 2px #fff, 0 0 0 7px #ff5a48, 0 0 30px #ff5a48; } }
+body.land .aimpanel { top: 4px; left: calc(50% - 25px); } body.land .aimpanel .cf { --w: 84px; } body.land .aimpanel .aimto { font-size: .72rem; }
+@media (prefers-reduced-motion: reduce) { .aimsvg path:first-of-type, .unit.aimed .body { animation: none; } }
