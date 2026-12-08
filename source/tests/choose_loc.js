@@ -30,4 +30,7 @@ const mk=()=>{ const rng=RB.makeRng(7); const d=[RB.randomDeck(pool,rng,legs[0])
 // Atakhan: optional, the player picks which unit
 { const g=mk(), p=g.players[0], at=C('Atakhan'); const a=g.spawn(0,van(2),-1), b=g.spawn(0,van(5),-1); p.hand.push(at);
   await g.playCard(p,at,null,{}); T('atakhan killed exactly one',[a,b].filter(u=>!g.units.includes(u)).length<=1); T('atakhan played',g.units.some(u=>u.card===at)); }
+// Detonate: "Kill a gear. Its controller draws 2." - own gear can be chosen, its controller draws
+{ const g=mk(), p=g.players[0], det=C('Detonate'), gear=all.find(c=>c.type==='Gear'&&!RB.profile(c).deploy); p.gear=[gear]; g.players[1].gear=[];
+  const h0=p.hand.length; p.hand.push(det); await g.playCard(p,det,null,{}); T('own gear killed',!p.gear.includes(gear)&&p.trash.includes(gear)); T('I drew 2',p.hand.length===h0+2,[h0,p.hand.length]); }
 console.log('ok',ok,'fails',fails);})();

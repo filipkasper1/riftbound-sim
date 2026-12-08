@@ -1480,7 +1480,7 @@ const RB = (() => {
     [new RegExp(`^play ${NUMW} (ready )?(\\d+) might ([a-z' ]*?)unit tokens?(?: with #kw([a-z]+)(\\d*))?(?: (?:in|to) your base| there)?$`),
       (m) => ["token", +m[3], { count: n(m[1]), ready: !!m[2], tname: m[4].trim(), tkw: m[5] || null, tkwn: m[6] ? +m[6] : 0, base: / (?:in|into|to|at) (?:your|their) base/.test(m[0]), there: / there$/.test(m[0]) }]],
     [/^(?:you )?score (?:1|a|one) point$/, () => ["point", 1]],
-    [/^kill (?:a|an|target) (?:enemy )?gear$/, () => ["kill_gear", 0]],
+    [/^kill (?:a|an|target) (enemy )?gear$/, (m) => ["kill_gear", 0, { enemy: !!m[1] }]],
     [/^return (?:a|an) (unit|spell|gear|card) from your trash to your hand$/, (m) => ["recover", 0, { what: m[1] }]],
     [new RegExp(`^deal ${NUM} (?:damage )?to (?:each of )?up to (two|three|\\d+) (?:enemy )?units(?: at the same location)?$`), (m) => ["damage_multi", n(m[1]), { count: n(m[2]) }]],
     [/^ready me$/, () => ["ready_self", 0]],
@@ -2881,14 +2881,15 @@ const RB = (() => {
           }
           case "point": if (!this.canScore(p)) break; p.points++; this.log(`${this.pname(p)} gains 1 point from a card effect → ${p.points}`, "score", { p: p.idx }); this.checkWin(); break;
           case "kill_gear": {
-            const op = this.players[o], eq = this.unitsOf(o).filter((u) => (u.equipment || []).length);
-            // The player picks which gear: one in the base or Equipment attached to a unit.
-            const attached = eq.flatMap((u) => u.equipment.map((c) => [c, u])), cand = [...new Set(op.gear), ...attached.map((x) => x[0])];
-            const def = maxBy(op.gear, (c) => c.energy + c.power) || (attached.length ? maxBy(attached, (x) => x[1].might)[0] : null);
-            const [g] = p.agent.human && cand.length > 1 ? await this.pickCards(p, cand, { min: 1, max: 1, title: "Kill a gear" }) : [def];
-            const hold = g && attached.find((x) => x[0] === g && !op.gear.includes(g));
-            if (g && !hold) { op.gear.splice(op.gear.indexOf(g), 1); op.trash.push(g); this.log(`${this.pname(p)} destroys gear ${g.name}`, "death", { p: o }); }
-            else if (hold) { const u = hold[1]; u.equipment.splice(u.equipment.indexOf(g), 1); u.gear -= profile(g).equip || 0; op.trash.push(g); this.log(`${this.pname(p)} destroys ${g.name} on ${u.card.name}`, "death", { p: o }); }
+            // "Kill a gear": any gear (yours too: base, attached Equipment, Deploy gear); "an enemy gear": the opponent's only.
+            const cand = [...new Set(e.enemy ? this.allGear(o) : this.allGear())];
+            if (!cand.length) break;
+            const mineG = this.allGear(p.idx), foeG = cand.filter((c) => !mineG.includes(c));
+            const def = maxBy(foeG.length ? foeG : cand, (c) => (mineG.includes(c) ? -100 : 0) + (c.isToken ? -5 : 0) + c.energy + c.power);
+            const [g] = p.agent.human && cand.length > 1 ? await this.pickCards(p, cand, { min: 1, max: 1, title: e.enemy ? "Kill an enemy gear" : "Kill a gear (yours or an enemy's)" }) : [def];
+            if (!g) break;
+            const ow = this.gearOwner(g); this._itGearOwner = ow;
+            await this.killGear(g);
             break;
           }
           case "recover": {
@@ -2940,7 +2941,7 @@ const RB = (() => {
           }
           case "gold": { const q = e.who === "opp" ? this.players[o] : p; for (let i = 0; i < e.amount; i++) this.gainGold(q, e.ready); break; }
           case "ready_runes": p.runes.filter((r) => r.exhausted).slice(0, e.amount).forEach((r) => (r.exhausted = false)); break;
-          case "opp_draw": this.draw(t ? this.players[t.owner] : this.players[o], e.amount); break;
+          case "opp_draw": { const prev = effects[effects.indexOf(e) - 1]; this.draw(prev && prev.kind === "kill_gear" && this._itGearOwner != null ? this.players[this._itGearOwner] : t ? this.players[t.owner] : this.players[o], e.amount); break; }
           case "add": p.pool.push(...this.addTokens(e)); this.log(`${this.pname(p)} adds to the pool: ${e.amount ? e.amount + " Energy" : ""}${e.amount && (e.power || []).length ? " + " : ""}${(e.power || []).length ? e.power.length + " Power" : ""}`, "play", { p: p.idx }); break;
           case "burn": {
             const who = e.who === "self" ? p : e.who === "opp" ? this.players[o] : this.players[(await p.agent.burnWho(this, p, e.amount)) ? o : p.idx];
