@@ -2232,7 +2232,128 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       const bare = g.deployLocs(p).filter((l) => l !== BASE && !g.unitsAt(l).some((u) => u.owner === p.idx));
       return bare.length ? bare[0] : BASE;
     }
+    // ---- Move planner with a look at the opponent's reply (2-ply). Every ready unit gets a destination (stay or a
+    // battlefield); each plan is scored by points this turn, the opponent's hold + counterattack on their turn, our
+    // holds on the turn after, and units lost/killed on the way. Fights use fast snapshots of the units' numbers.
+    snapU(u, next = false) {
+      const tmp = next ? u.temp || 0 : 0, m = Math.max(0, u.might - tmp);
+      const a = next ? m + u.prof.assault + u.bsum("assault") : u.combat(true), d = next ? m + u.prof.shield + u.bsum("shield") : u.combat(false);
+      return { u, a, d, hp: next ? Math.max(1, m) : u.lethal, tier: Game.dmgTier(u, false), v: Math.max(0, m) + u.card.energy * 0.35 + (u.card.isChampion ? 1 : 0) + (u.card.token ? -0.5 : 0) };
+    }
+    // Who survives: A attack D (snapshots), bonus = extra damage a side may add with tricks.
+    static fastFight(A, D, bonusA = 0, bonusD = 0) {
+      const hit = (total, T) => { const dead = new Set(); const o = [...T].sort((x, y) => (x.tier - y.tier) || (x.hp - y.hp));
+        o.forEach((t, i) => { if (total <= 0) return; const amt = i === o.length - 1 ? total : Math.min(total, t.hp); if (amt >= t.hp) dead.add(t); total -= amt; }); return dead; };
+      const dD = hit(A.reduce((s, x) => s + x.a, 0) + (A.length ? bonusA : 0), D), dA = hit(D.reduce((s, x) => s + x.d, 0) + (D.length ? bonusD : 0), A);
+      return [A.filter((x) => !dA.has(x)), D.filter((x) => !dD.has(x))];
+    }
+    // Smallest group (strongest first, then trimmed) of `force` that wins at a battlefield defended by `def`.
+    static winGroup(force, def, bonusA, bonusD) {
+      const f = [...force].sort((x, y) => y.a - x.a), grp = [];
+      let ok = false;
+      for (const x of f) { grp.push(x); const [a, d] = GreedyAgent.fastFight(grp, def, bonusA, bonusD); if (!def.length || (a.length && !d.length)) { ok = true; break; } }
+      if (!ok) return null;
+      for (const x of [...grp].sort((p, q) => p.a - q.a)) { const t = grp.filter((y) => y !== x); if (!t.length) continue; const [a, d] = GreedyAgent.fastFight(t, def, bonusA, bonusD); if (a.length && !d.length) grp.splice(grp.indexOf(x), 1); }
+      return grp;
+    }
+    planEval(g, p, ctx, assign) {
+      const me = p.idx, op = g.opp(me), win = ctx.win, W = ctx.W;
+      let score = 0, mat = 0, pts = p.points, conq = 0;
+      const ctrl = [], mine = [], theirs = [];
+      const scored = new Set(p.scored);
+      // Fights first in the order the bot executes them: open battlefields, then contested ones.
+      const order = [...g.battlefields].sort((a, b) => (ctx.en[a.idx].length > 0) - (ctx.en[b.idx].length > 0));
+      for (const bf of order) {
+        const i = bf.idx, arr = ctx.R.filter((x, k) => assign[k] === i);
+        let my = ctx.mine[i].filter((x) => !ctx.R.includes(x) || assign[ctx.R.indexOf(x)] === i).concat(arr.filter((x) => !ctx.mine[i].includes(x)));
+        let en = ctx.en[i], c = bf.controller;
+        if (arr.length && en.length) {
+          const [a, d] = GreedyAgent.fastFight(my, en, ctx.myTrick, ctx.oppTrickNow);
+          for (const x of my) if (!a.includes(x)) mat -= x.v; for (const x of en) if (!d.includes(x)) mat += x.v;
+          if (a.length && !d.length) { my = a; en = []; } else if (d.length) { my = a.length ? [] : []; en = d; if (!a.length && c !== op) c = op; } else { my = []; en = []; c = null; }
+          if (a.length && d.length) my = []; // attackers recalled (rule 466.1.a.2)
+        }
+        if (my.length && !en.length && c !== me) {
+          c = me;
+          if (!scored.has(i)) {
+            if (pts + 1 >= win && !g.battlefields.every((b) => b.idx === i || scored.has(b.idx))) score += 0.3; // final point blocked: a card
+            else { pts++; conq++; }
+            scored.add(i);
+          }
+        }
+        ctrl[i] = c; mine[i] = my; theirs[i] = en;
+      }
+      if (pts >= win) return 1000 + mat;
+      score += (pts - p.points) * ctx.wMy;
+      // Opponent's turn: holds, then their units (all ready, healed) attack where they win.
+      const o = g.players[op]; let opts = o.points;
+      for (const bf of g.battlefields) if (ctrl[bf.idx] === op) opts++;
+      const force = ctx.oppForce.filter((x) => g.battlefields.every((b) => !theirs[b.idx].includes(x) || x.u.loc === BASE || x.u.ganking));
+      let pool = force.filter((x) => x.u.loc === BASE || x.u.ganking);
+      const targets = g.battlefields.filter((b) => ctrl[b.idx] !== op).map((b) => ({ b, def: mine[b.idx].map((x) => ctx.nextOf.get(x.u) || x) }))
+        .sort((a, b) => (b.def.length === 0) - (a.def.length === 0) || (ctrl[b.b.idx] === me) - (ctrl[a.b.idx] === me));
+      let lost = 0, oconq = 0;
+      for (const t of targets) {
+        const grp = GreedyAgent.winGroup(pool, t.def, ctx.oppTrickNext, 0);
+        if (!grp) continue;
+        const cost = GreedyAgent.fastFight(grp, t.def, ctx.oppTrickNext, 0)[0];
+        const oLoss = grp.filter((x) => !cost.includes(x)).reduce((s, x) => s + x.v, 0), myLoss = t.def.reduce((s, x) => s + x.v, 0);
+        if (oLoss > myLoss + GreedyAgent.T.bad && opts + oconq + 1 < win) continue; // a bad trade for them
+        pool = pool.filter((x) => !grp.includes(x)); oconq++; lost += myLoss; mat += oLoss * 0.7;
+        ctrl[t.b.idx] = op;
+      }
+      if (opts + oconq >= win) return -500 + mat * W;
+      let myHold = 0; for (const bf of g.battlefields) if (ctrl[bf.idx] === me) myHold++;
+      score += myHold * ctx.wHold - (opts - o.points) * ctx.wOpp - oconq * ctx.wOpp;
+      if (pts + myHold >= win) score += 30;
+      return score + (mat - lost * 0.8) * W;
+    }
     *planMoves(g, p) {
+      for (let it = 0; it < 8; it++) {
+        const plan = this.bestPlan(g, p);
+        if (!plan) return;
+        // Open battlefields first, then the fights.
+        const dests = [...new Set(plan.map((m) => m[1]))].sort((a, b) => g.unitsAt(a).some((u) => u.owner !== p.idx) - g.unitsAt(b).some((u) => u.owner !== p.idx));
+        const d = dests[0];
+        const us = plan.filter((m) => m[1] === d).map((m) => m[0]).filter((u) => g.units.includes(u) && !u.exhausted && u.loc !== d);
+        if (!us.length) return;
+        yield [us, d];
+      }
+    }
+    bestPlan(g, p) {
+      const me = p.idx, op = g.opp(me), T = GreedyAgent.T;
+      const Ru = g.unitsOf(me).filter((u) => !u.exhausted && !u.noMove && (u.loc === BASE || u.ganking));
+      if (!Ru.length) return null;
+      const snaps = new Map(); for (const u of g.units) snaps.set(u, this.snapU(u));
+      const nextOf = new Map(); for (const u of g.units) nextOf.set(u, this.snapU(u, true));
+      const R = Ru.sort((a, b) => b.combat(true) - a.combat(true)).slice(0, 7).map((u) => snaps.get(u));
+      const o = g.players[op], oppReady = o.runes.filter((r) => !r.exhausted).length;
+      const late = Math.max(p.points, o.points) >= VICTORY_SCORE - 3;
+      const ctx = {
+        R, win: g.winPts(), W: late ? T.Wl : T.W, wMy: 1, wHold: T.hold, wOpp: T.opp,
+        mine: g.battlefields.map((b) => g.unitsAt(b.idx).filter((u) => u.owner === me).map((u) => snaps.get(u))),
+        en: g.battlefields.map((b) => g.unitsAt(b.idx).filter((u) => u.owner === op).map((u) => snaps.get(u))),
+        oppForce: g.unitsOf(op).map((u) => nextOf.get(u)), nextOf,
+        myTrick: this.trickMight(g, p),
+        oppTrickNow: o.hand.length && oppReady >= 2 ? T.trN : 0,
+        oppTrickNext: o.hand.length ? T.trX : 0,
+      };
+      const nb = g.battlefields.length, n = R.length;
+      const optsFor = R.map((x) => [x.u.loc, ...g.battlefields.map((b) => b.idx).filter((i) => i !== x.u.loc)]);
+      const assign = R.map((x) => x.u.loc);
+      const stay = this.planEval(g, p, ctx, assign);
+      let best = stay, bestA = [...assign];
+      const rec = (k) => {
+        if (k === n) { const v = this.planEval(g, p, ctx, assign); if (v > best + 1e-9) { best = v; bestA = [...assign]; } return; }
+        for (const d of optsFor[k]) { assign[k] = d; rec(k + 1); }
+        assign[k] = R[k].u.loc;
+      };
+      rec(0);
+      if (best <= stay + T.thr) return null;
+      const moves = R.map((x, k) => [x.u, bestA[k]]).filter(([u, d]) => d !== u.loc);
+      return moves.length ? moves : null;
+    }
+    *planMovesGreedy(g, p) {
       const me = p.idx, op = g.opp(me);
       // Ready units in base, plus Ganking units at a battlefield that someone else keeps guarding.
       const ready = () => g.unitsOf(me).filter((u) => !u.exhausted && (u.loc === BASE
@@ -2432,6 +2553,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
   }
 
   // Medium: the greedy bot with noise. It sometimes skips a good play, a move or a reaction.
+  GreedyAgent.T = { W: 0.16, Wl: 0.1, hold: 0.9, opp: 1, trN: 1, trX: 1, bad: 3, thr: 0.05 };
   class MediumAgent extends GreedyAgent {
     value(g, p, c, effOverride = null) {
       const [v, t] = super.value(g, p, c, effOverride);
