@@ -183,7 +183,9 @@ const RB = (() => {
     .replace(/\([^)]*\)/g, " ").toLowerCase().replace(/[\[\]]/g, " ").replace(/:rb_energy_(\d+):/g, "$1 energy").replace(/\{t\}/g, "exhaust").replace(/ {2,}/g, " ").trim().replace(/[.\s]+$/, "");
   // A sentence of effects; compound ones ("discard 1, then draw 1") must be read in full. Returns null if any part is unknown.
   // "another" / "other" (e.g. "buff another friendly unit") never chooses the card the ability comes from.
-  const notSelf = (q) => ({ ...(/\b(?:another|other)\b/.test(q) ? { notSelf: true } : {}), ...(/^(?:ready|give|buff|stun|kill|move|recall) it\b/.test(q) ? { it: true } : {}) }); // "it" = the unit the previous effect chose or made
+  // "a unit" / "units" with no friendly/enemy/your/their: units of either player may be chosen ("Deal 3 to a unit").
+  const anySide = (q) => /\b(?:a|an|target|another|up to \w+|any number of|\w+) units?\b/.test(q) && !/\ball\b/.test(q) && !/\b(?:friendly|enemy|enemies|your|you control|opponent|opponents|their|my|ally|allies|allied)\b/.test(q);
+  const notSelf = (q) => ({ ...(anySide(q) ? { side: "any" } : {}), ...(/\b(?:another|other)\b/.test(q) ? { notSelf: true } : {}), ...(/^(?:ready|give|buff|stun|kill|move|recall) it\b/.test(q) ? { it: true } : {}) }); // "it" = the unit the previous effect chose or made
   function readEffects(s, trigger, flags = {}) {
     const here = /\bhere\b/.test(s);
     if (here) s = s.replace(/\s*\bhere\b/, "").trim();
@@ -1438,7 +1440,8 @@ const RB = (() => {
         if (e.paid && !this._paid) continue;
         if (e.cond && !this.condOk(e.cond, p.idx, source)) continue;
         const harmful = HARMFUL.includes(e.kind);
-        let t = target && this.units.includes(target) && ((target.owner !== p.idx) === harmful) && !(e.notSelf && target === source) ? target : null;
+        const anyS = e.side === "any";
+        let t = target && this.units.includes(target) && (anyS || (target.owner !== p.idx) === harmful) && !(e.notSelf && target === source) ? target : null;
         if (e.kind === "damage" && dmgPicked) t = null;
         if (e.it && this._itU && this.units.includes(this._itU)) t = this._itU;
         if (e.kind === "damage") dmgPicked = true;
@@ -1451,7 +1454,7 @@ const RB = (() => {
         const needsTgt = harmful || ["buff", "pump", "ready_unit", "move_friend"].includes(e.kind) || (e.kind === "grant" && ["friendly", "other"].includes(e.who)); // "me" / XP / draw choose nobody
         if (hereLoc !== null && needsTgt) {
           // Restricted to units at one location ("here", or the battlefield a hidden card was played from, rule 811.1.d.2).
-          const near = this.unitsOf(harmful ? o : p.idx, hereLoc).filter((u) => !harmful || u !== source);
+          const near = (anyS ? this.unitsAt(hereLoc) : this.unitsOf(harmful ? o : p.idx, hereLoc)).filter((u) => !harmful || u !== source);
           if (!near.includes(t)) t = null;
           if (!t && near.length) {
             const k = e.kind === "damage" ? near.filter((u) => u.lethal <= e.amount) : [];
@@ -1461,7 +1464,7 @@ const RB = (() => {
         }
         if (harmful && !t) {
           const noDefl = ["play", "playbf", "act"].includes(trigger) && !this.canPay(p, { energy: 0, power: 1, domains: [] });
-          const cs = this.unitsOf(o).filter((u) => !(noDefl && u.deflect) && !u.untgt && !(["recall", "move_enemy"].includes(e.kind) && (u.loc === BASE || u.prof.noEnemyMove))); // "to its base": a unit at a battlefield
+          const cs = (anyS ? this.units : this.unitsOf(o)).filter((u) => !(u.owner !== p.idx && noDefl && u.deflect) && !(u.owner !== p.idx && u.untgt) && !(["recall", "move_enemy"].includes(e.kind) && (u.loc === BASE || u.prof.noEnemyMove))); // "to its base": a unit at a battlefield
           const d0 = p.agent.enemyTarget(this, p, e); t = await this.pickTarget(p, e, source, cs, cs.includes(d0) ? d0 : maxBy(cs, (u) => u.might * 10 + u.card.energy));
         }
         // Deflect (rule 812): an opponent's spell or ability that chooses this unit costs 1 more Power of any domain.
@@ -1475,8 +1478,8 @@ const RB = (() => {
           }
         }
         if (e.kind === "move_friend" && !(t && t.owner === p.idx)) t = await this.pickTarget(p, e, source, this.unitsOf(p.idx), p.agent.moveUnit(this, p));
-        if (e.kind === "ready_unit" && !t) { const c = this.unitsOf(p.idx).filter((u) => u.exhausted && u !== source); t = await this.pickTarget(p, e, source, c, [...c].sort((a, b) => b.might - a.might)[0] || null); }
-        if (["buff", "pump"].includes(e.kind) && !t) t = await this.pickTarget(p, e, source, this.unitsOf(p.idx), source && e.kind === "buff" && !source.buffed ? source : p.agent.friendlyTarget(this, p, e));
+        if (e.kind === "ready_unit" && !t) { const c = (anyS ? this.units : this.unitsOf(p.idx)).filter((u) => u.exhausted && u !== source); t = await this.pickTarget(p, e, source, c, [...c].sort((a, b) => b.might - a.might)[0] || null); }
+        if (["buff", "pump"].includes(e.kind) && !t) t = await this.pickTarget(p, e, source, anyS ? this.units : this.unitsOf(p.idx), source && e.kind === "buff" && !source.buffed ? source : p.agent.friendlyTarget(this, p, e));
         if (e.kind === "grant" && ["friendly", "other"].includes(e.who) && !(t && t.owner === p.idx)) t = await this.pickTarget(p, e, source, this.unitsOf(p.idx).filter((u) => e.who !== "other" || u !== source), p.agent.friendlyTarget(this, p, { kind: "pump" }));
         if (t && e.kind !== "token") this._itU = t;
         if (t && t.prof.harmSwap && t.prof.harmSwap(this, t) && ["stun", "debuff", "bounce"].includes(e.kind) && t.owner !== p.idx) { t.temp += 3; this.log(`${t.card.name} gets +3 Might instead of the effect`, "play"); continue; }
@@ -2377,7 +2380,9 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
     const ks = effs.map((e) => e.kind);
     const sc = effs.find((e) => e.kind === "script" && e.tgt);
     if (sc) return sc.tgt;
-    if (ks.some((k) => ["damage", "kill", "stun", "bounce", "recall", "debuff", "damage_multi", "move_enemy"].includes(k))) return "enemy";
+    const harm = effs.filter((e) => ["damage", "kill", "stun", "bounce", "recall", "debuff", "damage_multi", "move_enemy"].includes(e.kind));
+    if (harm.length) return harm[0].side === "any" ? "any" : "enemy";
+    if (!isUnit && effs.some((e) => ["buff", "pump", "ready_unit"].includes(e.kind) && e.side === "any")) return "any";
     if (!isUnit && (ks.some((k) => ["buff", "pump", "ready_unit", "move_friend"].includes(k)) || effs.some((e) => e.kind === "grant" && ["friendly", "other"].includes(e.who)))) return "friendly";
     return null;
   }

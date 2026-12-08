@@ -282,7 +282,7 @@ function targetCandidates(card, loc = null, kind = G.targetKind(card)) {
   if (!kind) return [];
   // Deflect (rule 812): an enemy unit with Deflect can be chosen only if you can also pay 1 more Power.
   const defl = G.canPay(G.players[ME], { energy: card.energy || 0, power: (card.power || 0) + 1, domains: card.domains || [] });
-  return G.units.filter((u) => (kind === "any" ? u.owner === ME || defl || !u.deflect : kind === "enemy" ? u.owner !== ME && (defl || !u.deflect) && !u.untgt : u.owner === ME) && (loc === null || u.loc === loc));
+  return G.units.filter((u) => (kind === "any" ? u.owner === ME || ((defl || !u.deflect) && !u.untgt) : kind === "enemy" ? u.owner !== ME && (defl || !u.deflect) && !u.untgt : u.owner === ME) && (loc === null || u.loc === loc));
 }
 async function beginPlay(card, accel, loc = RB.BASE, extra = {}) {
   closeSheet();

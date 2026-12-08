@@ -8,7 +8,7 @@ const van=(m)=>all.find(c=>c.type==='Unit'&&c.might===m&&plain(c));
 let fails=0,ok=0; const T=(n,c,i='')=>{ if(c) ok++; else {fails++; console.log('FAIL',n,JSON.stringify(i));} };
 const asked=[];
 const ui={ pickLoc:async(g,p,card,locs)=>{asked.push([card.name,locs]); return locs.find(l=>l!==RB.BASE);}, yesNo:async()=>true, mayPay:async()=>true,
-  pickCards:async(g,p,cards,o)=>cards.slice(0,Math.max(1,o.min||0)), pickUnit:async(g,p,c,e,s,opt)=>c[0], pickOpt:async()=>0, showdown:async()=>null, respond:async()=>null, assignDamage:async(g,p,t)=>null };
+  pickCards:async(g,p,cards,o)=>cards.slice(0,Math.max(1,o.min||0)), pickUnit:async(g,p,c,e,s,opt)=>{ ui.lastCands=c; return c.find(u=>u.owner===p.idx)||c[0]; }, pickOpt:async()=>0, showdown:async()=>null, respond:async()=>null, assignDamage:async(g,p,t)=>null };
 const mk=()=>{ const rng=RB.makeRng(7); const d=[RB.randomDeck(pool,rng,legs[0]),RB.randomDeck(pool,rng,legs[3])];
  const g=new RB.Game(d[0],d[1],new RB.HumanAgent(ui),new RB.AGENTS.greedy(),{seed:1,log:true}); g.setupDraw(); g.active=0; g.turn=3;
  for(const q of g.players) for(let i=0;i<8;i++) q.runes.push({card:q.runeDeck.shift()||q.deck.runes[0],exhausted:false});
@@ -33,4 +33,9 @@ const mk=()=>{ const rng=RB.makeRng(7); const d=[RB.randomDeck(pool,rng,legs[0])
 // Detonate: "Kill a gear. Its controller draws 2." - own gear can be chosen, its controller draws
 { const g=mk(), p=g.players[0], det=C('Detonate'), gear=all.find(c=>c.type==='Gear'&&!RB.profile(c).deploy); p.gear=[gear]; g.players[1].gear=[];
   const h0=p.hand.length; p.hand.push(det); await g.playCard(p,det,null,{}); T('own gear killed',!p.gear.includes(gear)&&p.trash.includes(gear)); T('I drew 2',p.hand.length===h0+2,[h0,p.hand.length]); }
+// Cards that name no side ("Deal 3 to a unit") may choose your own units too
+{ const g=mk(), p=g.players[0], a=g.spawn(0,van(3),0), b=g.spawn(1,van(3),0); const fs=C('Hextech Ray'); p.hand.push(fs); await g.playCard(p,fs,null,{});
+  T('own unit offered',ui.lastCands&&ui.lastCands.includes(a)&&ui.lastCands.includes(b)); T('own unit hit',a.damage>=3||!g.units.includes(a));
+  const TK=(c)=>RB.LiveGame.prototype.targetKind.call(g,c); T('UI kind any',TK(fs)==='any'); T('Rune Prison any',TK(C('Rune Prison'))==='any');
+  const en=all.filter(c=>c.type==='Spell'&&/enemy unit/.test(c.text)&&!/a unit\b/.test(c.text)); T('enemy cards stay enemy',en.every(c=>TK(c)!=='any'),en.filter(c=>TK(c)==='any').map(c=>c.name)); }
 console.log('ok',ok,'fails',fails);})();
