@@ -3438,6 +3438,27 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
   }
 
   class GreedyAgent extends Agent {
+    // Rune economy: Power is paid by recycling runes, and every rune recycled now is one less Energy on each of the
+    // next turns. Early in the game (few runes, nobody close to winning) that is expensive; late it hardly matters.
+    pwCost(g, p, n) {
+      if (!n) return 0;
+      const late = Math.max(...g.players.map((q) => q.points)) >= VICTORY_SCORE - 2 || !p.runeDeck.length;
+      const per = late ? 0.3 : Math.max(0.5, 2.1 - 0.13 * p.runes.length);
+      return n * per;
+    }
+    cardPw(g, p, c, accel = false) { const [, pw] = g.cost(c, accel, p); return pw; }
+    // Energy kept ready for the best reaction still in hand (counters / protection), so main-phase plays don't spend it.
+    reserve(g, p, except = null) {
+      let r = 0;
+      for (const c of p.hand) { if (c === except) continue; const pr = profile(c); if (pr.timing !== "reaction") continue;
+        if (pr.effects.some((e) => ["counter", "counter_hand"].includes(e.kind)) || pr.effects.some((e) => e.kind === "script" && /counter|prevent|return a friendly/i.test(c.text || ""))) r = Math.max(r, c.energy); }
+      return r;
+    }
+    // Accelerate only when the unit can use being ready this turn: a battlefield it can take right now.
+    accelUseful(g, p, c) {
+      const u = mkUnit(c, p.idx, BASE, false, -1, p), mine = g.unitsOf(p.idx).filter((x) => !x.exhausted && x.loc === BASE);
+      return g.battlefields.some((b) => b.controller !== p.idx && !g.unitsOf(p.idx, b.idx).length && (() => { const en = g.unitsAt(b.idx).filter((x) => x.owner !== p.idx); if (!en.length) return true; const [a, d] = simulate([u, ...mine], en); return a > 0 && d === 0; })());
+    }
     mulligan(g, p) { return p.hand.filter((c) => c.energy + c.power >= 5).sort((a, b) => (b.energy + b.power) - (a.energy + a.power)).slice(0, 2); }
     value(g, p, c, effOverride = null) {
       const prof = effOverride ? { effects: effOverride.map((e) => ({ ...e, trigger: "play" })), timing: "normal" } : profile(c);
@@ -3452,7 +3473,8 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       if (mainPh && ["action", "reaction"].includes(prof.timing)) {
         const rest = prof.effects.filter((e) => !trick(e));
         if (!rest.length) return [0, null];
-        const [v, t] = this.value(g, p, { ...c, text: "" }, rest); return [v - 1.5, t];
+        const ready = p.runes.filter((r) => !r.exhausted).length, keep = this.reserve(g, p, c) || (prof.timing === "reaction" ? c.energy : 0);
+        const [v, t] = this.value(g, p, { ...c, text: "" }, rest); return [v - (ready - c.energy >= keep ? 0.2 : 1.5), t];
       }
       let best = 0, target = null;
       if (!effOverride && prof.modes) { const mi = this.pickMode(g, p, c); return this.value(g, p, { ...c, text: "" }, [...prof.effects, ...prof.modes[mi].effects]); }
@@ -3495,13 +3517,13 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
     mayPay(g, p, cost, effs, trigger) {
       if (trigger === "tax") return true;
       if (["attack", "defend", "fight"].includes(trigger) && effs.some((e) => ["grant", "pump", "buff_self"].includes(e.kind))) return true;
-      return this.value(g, p, { name: "", type: "Spell", energy: 0, power: 0, domains: [], text: "" }, effs)[0] >= 0.8;
+      return this.value(g, p, { name: "", type: "Spell", energy: 0, power: 0, domains: [], text: "" }, effs)[0] - this.pwCost(g, p, (cost && cost.power) || 0) >= 0.8;
     }
     // "Give a unit +2 Might / [Assault 2] this turn": only useful once a fight is on.
     combatOnly(a) { const t = String(a.ab.text || ""); return /this turn/i.test(t) && /Might|Assault|Shield|Tank|Stun|Backline/i.test(t) && !/Ganking|draw|channel|token/i.test(t); }
     abilityValue(g, p, a) {
       const v = this.value(g, p, { ...a.card, type: "Spell", energy: 0, power: 0, text: "" }, a.ab.effects)[0];
-      return v - (a.ab.sacrifice ? (a.kind === "unit" ? a.unit.might + 1 : 1.5) : 0) - ((g.abilityCost(a).energy || 0) + a.ab.power) * 0.3;
+      return v - (a.ab.sacrifice ? (a.kind === "unit" ? a.unit.might + 1 : 1.5) : 0) - (g.abilityCost(a).energy || 0) * 0.3 - this.pwCost(g, p, a.ab.power || 0);
     }
     async *steps(g, p) {
       for (const b of g.hiddenPlayable(p)) {
@@ -3509,8 +3531,8 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
         if (c.type !== "Spell" || this.value(g, p, c)[0] > 0) { await g.playHidden(p, b.idx); yield null; }
       }
       for (let i = 0; i < 30; i++) {
-        const opts = g.playable(p).map((c) => [...this.value(g, p, c), c, {}])
-          .concat(g.flowPlayable(p).map((c) => { const [v, t] = this.value(g, p, c); return [v - 0.5, t, c, { flow: true }]; }))
+        const opts = g.playable(p).map((c) => { const [v, t] = this.value(g, p, c); return [v - this.pwCost(g, p, this.cardPw(g, p, c)), t, c, {}]; })
+          .concat(g.flowPlayable(p).map((c) => { const [v, t] = this.value(g, p, c); return [v - 0.5 - this.pwCost(g, p, (g.flowCost(c) || {}).power || 0), t, c, { flow: true }]; }))
           .concat(g.usableAbilities(p).filter((a) => a.ab.effects.some((e) => e.kind === "script") && !this.combatOnly(a)).map((a) => [this.abilityValue(g, p, a) - 0.4, null, a.card, { ability: a }])) // scripted abilities compete with cards
           .filter((o) => o[0] > 0);
         if (!opts.length) break;
@@ -3519,10 +3541,15 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
         if (c.type === "Spell" && v >= 1 && g.canRepeat(p, c, !!extra.flow)) extra.repeat = true;
         if (!extra.flow && g.canOptCost(p, c) && profile(c).effects.some((e) => e.paid)) extra.optCost = true;
         const where = c.type === "Unit" ? this.deployAt(g, p, c) : profile(c).deploy ? this.gearSpot(g, p) : BASE;
-        if (!await g.playCard(p, c, t, g.hasAccel(p, c) && g.canPay(p, c, true), where, extra)) break;
+        const acc = g.hasAccel(p, c) && g.canPay(p, c, true) && this.accelUseful(g, p, c) && this.pwCost(g, p, 1) < 1.6;
+        if (!await g.playCard(p, c, t, acc, where, extra)) break;
         yield null;
       }
-      for (const gc of [...p.gear]) if (g.canEquip(p, gc)) { await g.equip(p, gc); yield null; }
+      for (const gc of [...p.gear]) if (g.canEquip(p, gc)) { // attaching costs Power (a rune) more often than not: only when it pays off
+        const pr = profile(gc), [e, pw] = pr.equipCost || [0, 0], kw = pr.eqProf ? 1 : 0;
+        const gain = (pr.equip || 0) + kw + (g.unitsOf(p.idx).some((u) => u.loc !== BASE || !u.exhausted) ? 0.5 : -1);
+        if (gain - this.pwCost(g, p, pw) - e * 0.15 <= 0.3) continue;
+        await g.equip(p, gc); yield null; }
       // Activated abilities worth using in the main phase (draw, tokens, removal, buffs...).
       for (let i = 0; i < 12; i++) {
         const a = maxBy(g.usableAbilities(p).filter((x) => !x.ab.effects.every((e) => ["pump", "stun"].includes(e.kind)) && !this.combatOnly(x)), (x) => this.abilityValue(g, p, x));
@@ -3532,7 +3559,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       }
       // Hide a leftover Hidden card (costs a rune of Power) when there are runes to spare.
       const hc = p.hand.filter((c) => profile(c).hidden).sort((a, b) => (b.energy + b.power) - (a.energy + a.power))[0];
-      if (hc && p.runes.length >= 4 && g.canHide(p, hc)) { g.hide(p, hc); yield null; }
+      if (hc && p.runes.length >= 5 && this.pwCost(g, p, 1) < 1.3 && g.canHide(p, hc)) { g.hide(p, hc); yield null; }
       for (const u of g.unitsOf(p.idx).sort((a, b) => b.might - a.might)) {
         const e = u.prof.emp;
         if ((e.might || e.assault || e.shield || e.tank) && g.canEmpower(p, u)) { await g.empower(p, u); yield null; }
@@ -3575,6 +3602,16 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
         const trick = this.trickMight(g, p);
         const sim = (grp) => { if (!trick || !grp.length) return simulate(grp, en); const top = maxBy(grp, (u) => u.might); top.temp += trick; const r = simulate(grp, en); top.temp -= trick; return r; };
         for (const u of avail) { group.push(u); const [a, d] = sim(group); if (a > 0 && d === 0) { ok = true; break; } }
+        if (!ok && bf.controller === op) {
+          // Can't take it, but a battlefield the enemy holds scores for them every turn: trading so nobody holds it is
+          // worth it when what we lose is not much more than what they lose (or they are about to win).
+          const lethalGroup = []; let traded = false;
+          for (const u of avail) { lethalGroup.push(u); const [, d] = sim(lethalGroup); if (d === 0) { traded = true; break; } }
+          const mine = lethalGroup.reduce((s, u) => s + u.might + u.card.energy * 0.3, 0), theirs = en.reduce((s, u) => s + u.might + u.card.energy * 0.3, 0);
+          const urgent = g.players[op].points >= VICTORY_SCORE - 2;
+          if (traded && mine <= theirs + (urgent ? 6 : 2)) yield [lethalGroup, bf.idx];
+          continue;
+        }
         if (!ok) continue;
         for (const u of [...group].sort((a, b) => a.combat(true) - b.combat(true))) {
           const trial = group.filter((x) => x !== u);
@@ -3624,11 +3661,18 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
           continue;
         }
         const pen = a && a.ab.sacrifice ? (a.kind === "unit" ? 2 : 1) : 0;
-        for (const e of effs) {
-          if (!["damage", "kill", "stun", "pump", "buff", "recall", "bounce"].includes(e.kind)) continue;
+        const card = c || (a && a.card), txt = card ? String(card.text || "") : "";
+        const est = effs.flatMap((e) => { // scripted tricks: read the printed "+N / -N Might", "Stun", "Assault N"
+          if (e.kind !== "script") return [e];
+          const out = [], pm = /give (?:a|an|another)? ?(?:friendly )?unit[^.]*?\+(\d+) Might/i.exec(txt), mm = /-(\d+) Might/i.exec(txt), as = /\[Assault (\d+)\]/i.exec(txt);
+          if (pm) out.push({ kind: "pump", amount: +pm[1] }); if (as && !pm) out.push({ kind: "pump", amount: +as[1] }); if (mm) out.push({ kind: "debuff", amount: +mm[1] }); if (/\bstun\b/i.test(txt)) out.push({ kind: "stun" });
+          return out; });
+        const pw0 = c ? this.pwCost(g, p, this.cardPw(g, p, c)) * 0.5 : 0;
+        for (const e of est) {
+          if (!["damage", "kill", "stun", "pump", "buff", "recall", "bounce", "debuff"].includes(e.kind)) continue;
           const friendly = ["pump", "buff"].includes(e.kind);
           for (const t of here.filter((u) => (u.owner === p.idx) === friendly && !(a && a.kind === "unit" && a.ab.sacrifice && u === a.unit))) {
-            const gain = this.tryEffect(g, p, loc, e, t) - base - pen;
+            const gain = this.tryEffect(g, p, loc, e, t) - base - pen - pw0;
             if (gain > best) { best = gain; choice = [c, t, extra]; }
           }
         }
@@ -3659,7 +3703,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
     tryEffect(g, p, loc, e, t) {
       const s = [t.damage, t.stunned, t.temp, t.buffed, t.loc];
       if (e.kind === "damage") t.damage += e.amount; else if (e.kind === "kill") t.damage += 1e4;
-      else if (e.kind === "stun") t.stunned = true; else if (e.kind === "pump") t.temp += e.amount;
+      else if (e.kind === "stun") t.stunned = true; else if (e.kind === "pump") t.temp += e.amount; else if (e.kind === "debuff") t.temp -= e.amount;
       else if (e.kind === "buff") t.buffed = true; else t.loc = BASE;
       if (t.damage >= Math.max(1, t.might)) t.loc = BASE;
       const v = this.outcome(g, p, loc);
@@ -5123,7 +5167,7 @@ if (typeof module !== "undefined") { module.exports = RB; require("./scripts.js"
   S("Ekko - Boy Who Shattered Time", { full: true, prof: { legDiscount: (g, p, card) => (card.type === "Unit" && p.ekkoT === g.turn ? { energy: 2, power: 1 } : null) },
     cast_unit: async (g, p) => { if (p.ekkoT !== g.turn) return; p.ekkoT = null; const u = lastUnit(g, p); if (!u) return; g.log(`${u.card.name}: dies at end of turn (Ekko)`, "play", { p: p.idx }); (g.endFns ||= []).push(async (gg) => { if (gg.units.includes(u)) { gg.killU(u); await gg.cleanup(); } }); },
     abilities: [legEmpAb({ energy: 1, exhaust: true }, ":rb_energy_1:, {T}"),
-      LA("Disempower me, {T}: Reduce the cost of the next unit you play this turn by :rb_energy_2:{Rainbow} and give it \"Kill me at end of turn.\"", async (g, p, x) => { g.setLegEmp(p, LG(x, p), false); p.ekkoT = g.turn; }, { val: (g, p) => (p.hand.some((c) => c.type === "Unit" && !g.canPay(p, c) && g.canPay(p, { ...c, energy: Math.max(0, c.energy - 2), power: Math.max(0, c.power - 1) })) ? 2 : 0), canUse: (g, p, a) => g.legEmp(p, a.card) && p.ekkoT !== g.turn && p.hand.some((c) => c.type === "Unit") }) ] });
+      LA("Disempower me, {T}: Reduce the cost of the next unit you play this turn by :rb_energy_2:{Rainbow} and give it \"Kill me at end of turn.\"", async (g, p, x) => { g.setLegEmp(p, LG(x, p), false); p.ekkoT = g.turn; }, { val: (g, p) => (p.hand.some((c) => c.type === "Unit" && RB.profile(c).effects.some((e) => ["play", "deathknell", "playbf"].includes(e.trigger)) && !g.canPay(p, c) && g.canPay(p, { ...c, energy: Math.max(0, c.energy - 2), power: Math.max(0, c.power - 1) })) ? 2 : 0), /* the unit dies at end of turn: only worth it for its play / Deathknell effect */ canUse: (g, p, a) => g.legEmp(p, a.card) && p.ekkoT !== g.turn && p.hand.some((c) => c.type === "Unit") }) ] });
   S("Evelynn - Agony's Embrace", { full: true, cast_hidden: async (g, p) => { if (p.evT === g.turn) return; p.evT = g.turn; g.draw(p, 1); if (g.active !== p.idx) await discard(g, p, 1); } });
   S("Ezreal - Prodigal Explorer", { full: true, abilities: [LA("{T}: [Reaction] — Draw 1. Use only if you've chosen enemy units and/or gear twice this turn with spells or unit abilities.", async (g, p) => g.draw(p, 1), { timing: "reaction", val: 1, canUse: (g, p) => p.choseEnemyT === g.turn && p.choseEnemyN >= 2 }) ] });
   S("Fiora - Grand Duelist", { full: true, mighty: async (g, p, x) => { if (await mayEx(g, p, x, "exhaust to channel 1 rune exhausted?")) chanEx(g, p, 1); } });
