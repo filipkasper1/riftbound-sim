@@ -98,7 +98,7 @@
     g.log(`${g.pname(o)} reveals ${c.name}`, "play", { p: o.idx });
     await g.playFree(p, c, BASE, { noTrash: false });
   } });
-  S("Blood Money", { full: true, tgt: "any", val: 2, play: async (g, p, x) => {
+  S("Blood Money", { full: true, tgt: "any", val: (g, p) => (g.units.some((u) => u.owner !== p.idx && u.loc !== BASE && u.might <= 2) ? 2 : 0), play: async (g, p, x) => {
     const u = await pick(g, p, x, g.units.filter((u) => atBf(u) && u.might <= 2 && (u.owner === p.idx || !u.untgt)), { score: (u) => (u.owner !== p.idx ? 100 : 0) + u.might });
     if (!u) return;
     const enemy = u.owner !== p.idx; g.killU(u); await g.cleanup();
