@@ -1156,6 +1156,7 @@
     g._actor = sv;
   } });
   S("Undertitan", { full: true, play: async (g, p, x) => { for (const u of g.mine(p).filter((v) => v !== x.src)) tempM(u, 2); } });
+  S("Immortal Phoenix", { full: true, prof: { spellKill: { cost: { energy: 1, power: 1, domains: ["Fury"] }, label: "1 + 1 Fury Power" } } }); // [Assault 2] stays from the parser
   S("Undying Legion", { full: true, prof: { trashPlay: { when: () => true, cost: { energy: 3, power: 1, domains: ["Fury"] } } } });
   S("Vayne - Hunter", { prof: { enterReadyIf: { k: "script", f: (g, pi) => g.battlefields.some((b) => b.controller === g.opp(pi)) } }, conquer: async (g, p, x) => { if (x.src && await payIf(g, p, { energy: 1 }, "Vayne: pay 1 so she returns to hand?", false)) g.bounceU(x.src); } });
   S("Vex - Apathetic", { prof: { onFoeUnit: async (g, me, u) => { if (atBf(me)) { u.stunned = true; u.noMove = true; g.log(`${u.card.name} is stunned (Vex)`, "play"); } } } });

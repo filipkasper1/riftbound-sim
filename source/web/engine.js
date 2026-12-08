@@ -1200,11 +1200,14 @@ const RB = (() => {
           this._dest = opts.dest != null ? opts.dest : null;
           const ctrl = this.players[item.p]; // a spell whose control was taken resolves for the new controller, with new choices
           const sb = p.nextBonusT === this.turn ? 1 : 0; if (sb) p.nextBonusT = null; this._spellBonus = sb;
+          const d0 = (this.deaths || []).length;
           try { for (let i = 0; i < reps; i++) await this.resolve(ctrl, effs, "play", ctrl === p ? target : null); } finally { this._spellBonus = 0; }
           this._dest = null;
           if (flow && this.extraFlow) this.extraFlow.delete(card);
           if (flow || this._banishSelf) p.banished.push(card); else p.trash.push(card);
           this._banishSelf = false;
+          await this.cleanup();
+          if ((this.deaths || []).length > d0) await this.spellKilled(ctrl); // "When you kill a unit with a spell" (Immortal Phoenix)
         }
       }
       // "When you play a spell / unit / card": triggered abilities of your other cards.
@@ -1251,6 +1254,16 @@ const RB = (() => {
       if (!cards.length) return [];
       if (p.agent.human) return await p.agent.ui.pickCards(this, p, cards, { min, max, title });
       return (def || [...cards].sort((a, b) => (b.energy + b.power + b.might) - (a.energy + a.power + a.might))).slice(0, max);
+    }
+    // A unit died to a spell p played: cards in p's trash that may then be played from there (Immortal Phoenix).
+    async spellKilled(p) {
+      for (const c of [...new Set(p.trash)]) {
+        const sk = profile(c).spellKill; if (!sk || !p.trash.includes(c) || !this.canPay(p, sk.cost)) continue;
+        if (!await this.yes(p, `${c.name}: pay ${sk.label} to play it from your trash?`, true)) continue;
+        this.pay(p, sk.cost); p.trash.splice(p.trash.indexOf(c), 1);
+        this.log(`${this.pname(p)} plays ${c.name} from the trash`, "play", { p: p.idx, card: c });
+        await this.playFree(p, c, null);
+      }
     }
     async yes(p, title, def = true) { return p.agent.human ? await p.agent.ui.yesNo(this, p, title) : def; }
     top(p, k) { const r = p.library.slice(Math.max(0, p.library.length - k)).reverse(); this.sawTop(p, r); return r; }

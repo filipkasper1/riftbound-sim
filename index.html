@@ -2597,11 +2597,14 @@ const RB = (() => {
           this._dest = opts.dest != null ? opts.dest : null;
           const ctrl = this.players[item.p]; // a spell whose control was taken resolves for the new controller, with new choices
           const sb = p.nextBonusT === this.turn ? 1 : 0; if (sb) p.nextBonusT = null; this._spellBonus = sb;
+          const d0 = (this.deaths || []).length;
           try { for (let i = 0; i < reps; i++) await this.resolve(ctrl, effs, "play", ctrl === p ? target : null); } finally { this._spellBonus = 0; }
           this._dest = null;
           if (flow && this.extraFlow) this.extraFlow.delete(card);
           if (flow || this._banishSelf) p.banished.push(card); else p.trash.push(card);
           this._banishSelf = false;
+          await this.cleanup();
+          if ((this.deaths || []).length > d0) await this.spellKilled(ctrl); // "When you kill a unit with a spell" (Immortal Phoenix)
         }
       }
       // "When you play a spell / unit / card": triggered abilities of your other cards.
@@ -2648,6 +2651,16 @@ const RB = (() => {
       if (!cards.length) return [];
       if (p.agent.human) return await p.agent.ui.pickCards(this, p, cards, { min, max, title });
       return (def || [...cards].sort((a, b) => (b.energy + b.power + b.might) - (a.energy + a.power + a.might))).slice(0, max);
+    }
+    // A unit died to a spell p played: cards in p's trash that may then be played from there (Immortal Phoenix).
+    async spellKilled(p) {
+      for (const c of [...new Set(p.trash)]) {
+        const sk = profile(c).spellKill; if (!sk || !p.trash.includes(c) || !this.canPay(p, sk.cost)) continue;
+        if (!await this.yes(p, `${c.name}: pay ${sk.label} to play it from your trash?`, true)) continue;
+        this.pay(p, sk.cost); p.trash.splice(p.trash.indexOf(c), 1);
+        this.log(`${this.pname(p)} plays ${c.name} from the trash`, "play", { p: p.idx, card: c });
+        await this.playFree(p, c, null);
+      }
     }
     async yes(p, title, def = true) { return p.agent.human ? await p.agent.ui.yesNo(this, p, title) : def; }
     top(p, k) { const r = p.library.slice(Math.max(0, p.library.length - k)).reverse(); this.sawTop(p, r); return r; }
@@ -5354,6 +5367,7 @@ if (typeof module !== "undefined") { module.exports = RB; require("./scripts.js"
     g._actor = sv;
   } });
   S("Undertitan", { full: true, play: async (g, p, x) => { for (const u of g.mine(p).filter((v) => v !== x.src)) tempM(u, 2); } });
+  S("Immortal Phoenix", { full: true, prof: { spellKill: { cost: { energy: 1, power: 1, domains: ["Fury"] }, label: "1 + 1 Fury Power" } } }); // [Assault 2] stays from the parser
   S("Undying Legion", { full: true, prof: { trashPlay: { when: () => true, cost: { energy: 3, power: 1, domains: ["Fury"] } } } });
   S("Vayne - Hunter", { prof: { enterReadyIf: { k: "script", f: (g, pi) => g.battlefields.some((b) => b.controller === g.opp(pi)) } }, conquer: async (g, p, x) => { if (x.src && await payIf(g, p, { energy: 1 }, "Vayne: pay 1 so she returns to hand?", false)) g.bounceU(x.src); } });
   S("Vex - Apathetic", { prof: { onFoeUnit: async (g, me, u) => { if (atBf(me)) { u.stunned = true; u.noMove = true; g.log(`${u.card.name} is stunned (Vex)`, "play"); } } } });
