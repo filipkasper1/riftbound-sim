@@ -35,15 +35,18 @@ function ini(c) {
   return (base.length > 1 ? base[0][0] + base[1][0] : base[0].slice(0, 2)).toUpperCase();
 }
 
-function prettyText(card) {
-  let h = esc(card.text || "");
-  h = h.replace(/:rb_energy_(\d+):/g, '<span class="ic" title="Energy">$1</span>')
+function richText(text) {
+  return esc(text || "").replace(/:rb_energy_(\d+):/g, '<span class="ic" title="Energy">$1</span>')
     .replace(/\{T\}/g, '<span class="ic dk" title="Exhaust"><i class="ri ri-exhaust"></i></span>')
     .replace(/\{(Fury|Calm|Mind|Body|Chaos|Order)\}/g, (m, d) => `<i class="ri ri-${d.toLowerCase()} pi" title="Power: ${DOMPL[d]}"></i>`)
     .replace(/\{Rainbow\}/g, '<i class="ri ri-wild pi" title="Power of any domain"></i>')
     .replace(/:rb_might:/g, '<span class="ic dk" title="Might"><i class="ri ri-might"></i></span>').replace(/\[([A-Za-z ]+\d*)\](\[&gt;\])?/g, (m, k) => `<span class="kw k-${k.split(" ")[0].toLowerCase()}">${k}</span>`)
     .replace(/ \/ /g, "<br>");
-  return { html: h, unsup: RB.profile(card).unsupported };
+}
+// Ability text on buttons and menus: icons instead of :rb_energy_1: / {T}, never cut short.
+const abHtml = (t) => richText(String(t || "Use ability").replace(/\[(Action|Reaction)\]\[>\]\s*/g, "$1 — "));
+function prettyText(card) {
+  return { html: richText(card.text), unsup: RB.profile(card).unsupported };
 }
 function costGems(c) {
   // Power pips use the official domain icons; a dual-domain card alternates its two domains.
@@ -381,7 +384,7 @@ function abilityItems(filter) {
   const me = G.players[ME];
   return G.abilitiesOf(me).filter(filter).map((a) => {
     const ok = abilityOk(a);
-    return { label: `Use: ${prettyText({ text: a.ab.text.replace(/\[(Action|Reaction)\]\[>\]\s*/g, "") })}`, disabled: !ok, sub: ok ? (a.ab.timing !== "normal" ? a.ab.timing : "") : abilityWhy(a), fn: () => useAbility(a.key) };
+    return { label: `Use: ${abHtml(a.ab.text)}`, disabled: !ok, sub: ok ? (a.ab.timing !== "normal" ? a.ab.timing : "") : abilityWhy(a), fn: () => useAbility(a.key) };
   });
 }
 function useAbility(key) {
@@ -639,7 +642,7 @@ function render() {
     };
     board.innerHTML = `<div class="arena mat-arena">${matHtml(bot, false)}${matHtml(me, true)}
       <div class="a-hand handwrap"><span class="handlbl">Your hand · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · drag a card onto the mat" : ""}</span><div class="hand" aria-label="Your hand">${hand || '<span class="emptyz">Empty hand</span>'}</div></div>
-      <details class="a-log" ${keep.open ? "open" : ""}><summary>Game log</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}">${esc(l.msg)}</div>`).join("")}</div></details></div>`;
+      <details class="a-log" ${keep.open ? "open" : ""}><summary>Game log</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}">${richText(l.msg)}</div>`).join("")}</div></details></div>`;
     const h2 = board.querySelector(".hand"); if (h2) h2.scrollLeft = keep.scroll;
   } else
   {
@@ -650,7 +653,7 @@ function render() {
     <div class="a-mybase zone" data-drop="${RB.BASE}"><span class="zl">Your base</span>${sendBtn(RB.BASE, "base")}${G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME) + gearTiles(me) || empty}</div>
     <div class="a-myhud">${hudHtml(me, true)}</div>
     <div class="a-hand handwrap"><span class="handlbl">Your hand · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · drag a card onto the table" : ""}</span><div class="hand" aria-label="Your hand" style="--n:${me.hand.length + (me.championZone ? 1 : 0)}">${champ}${hand || '<span class="emptyz">Empty hand</span>'}</div></div>
-    <details class="a-log" ${keep.open || SET.layout === "panorama" ? "open" : ""}><summary>Game log</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}" style="${l.kind === "turn" || l.p < 0 ? "" : `border-left:3px solid var(--p${l.p + 1});padding-left:8px`}">${esc(l.msg)}</div>`).join("")}</div></details>
+    <details class="a-log" ${keep.open || SET.layout === "panorama" ? "open" : ""}><summary>Game log</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}" style="${l.kind === "turn" || l.p < 0 ? "" : `border-left:3px solid var(--p${l.p + 1});padding-left:8px`}">${richText(l.msg)}</div>`).join("")}</div></details>
   </div>`;
   const h = board.querySelector(".hand"); if (h) h.scrollLeft = keep.scroll;
   }
@@ -714,7 +717,7 @@ function renderBar(myMain, okSet) {
   }
   $("prompt").textContent = prompt;
   $("btns").innerHTML = btns;
-  $("recent").innerHTML = G.lines.slice(-2).map((l) => `<div style="color:${l.kind === "turn" ? "#f2cf74" : l.p === ME ? "var(--p1)" : l.p === BOTI ? "var(--p2)" : "inherit"}">${esc(l.msg)}</div>`).join("");
+  $("recent").innerHTML = G.lines.slice(-2).map((l) => `<div style="color:${l.kind === "turn" ? "#f2cf74" : l.p === ME ? "var(--p1)" : l.p === BOTI ? "var(--p2)" : "inherit"}">${richText(l.msg)}</div>`).join("");
 }
 
 function note(t) { if (G) { G.lines.push({ turn: G.turn, p: -1, msg: t, kind: "" }); render(); } }
@@ -742,7 +745,7 @@ function affectsHtml(u) {
   rows.push(`<div class="affbase">Printed Might ${base} → now ${u.might}</div>`);
   if (u.buffed) row(null, "Buff", `+${1 + (u.xbuff || 0)} Might`);
   if (u.temp) row(null, "This turn", `${u.temp > 0 ? "+" : ""}${u.temp} Might until end of turn`);
-  for (const c of u.equipment || []) { const pr = RB.profile(c), ex = pr.eqProf ? prettyText({ text: (c.text || "").split(/\s+\/\s+/).map((x) => x.match(/^[+-]?\d+ Might\s+(.+)$/i)).filter(Boolean).map((m) => m[1]).join(" ") }).html : "";
+  for (const c of u.equipment || []) { const pr = RB.profile(c), ex = pr.eqProf ? richText((c.text || "").split(/\s+\/\s+/).map((x) => x.match(/^[+-]?\d+ Might\s+(.+)$/i)).filter(Boolean).map((m) => m[1]).join(" ")) : "";
     row(c, "equipment", `${pr.equip ? `+${pr.equip} Might` : "+0 Might"}${ex ? ` · ${ex}` : ""}`); }
   for (const x of u.bonusList()) { const t = bonusText(x.d); if (!t) continue; if (x.card === u.card) row(null, x.why === "own ability" ? "Its own ability" : x.why[0].toUpperCase() + x.why.slice(1), t); else row(x.card, x.why, t); }
   if (u.cmbBonus) row(null, "Combat", `${u.cmbBonus > 0 ? "+" : ""}${u.cmbBonus} Might (Assault/Shield while ${u.owner === G.attacker ? "attacking" : "defending"})`);
@@ -779,14 +782,14 @@ function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}
     info = `${unit.owner === ME ? "Your" : "Bot's"} unit in: ${esc(locName(unit.loc))} · Might now ${unit.might}${unit.damage ? ` · damage ${unit.damage}` : ""}${unit.exhausted ? " · exhausted" : " · ready"}${unit.buffed ? " · buffed" : ""}${unit.empowered ? " · Empowered" : ""}${unit.stunned ? " · stunned" : ""}`;
     const st = empowerState(unit);
     if (st) actions += st.ok ? `<button class="primary" data-empower="${unit.uid}">Empower · ${empCostHtml(unit)}</button>` : "";
-    if (unit.owner === ME) for (const a of G.abilitiesOf(G.players[ME]).filter((a) => a.unit === unit || (a.kind === "xlegend" && a.card === unit.neekoLeg))) if (abilityOk(a)) actions += `<button data-ability="${a.key}">${a.kind === "xlegend" ? "Ability: " + esc(a.card.name) : esc(String(a.ab.text || "Use ability").slice(0, 60))}</button>`;
+    if (unit.owner === ME) for (const a of G.abilitiesOf(G.players[ME]).filter((a) => a.unit === unit || (a.kind === "xlegend" && a.card === unit.neekoLeg))) if (abilityOk(a)) actions += `<button data-ability="${a.key}">${a.kind === "xlegend" ? "Ability: " + esc(a.card.name) : abHtml(a.ab.text)}</button>`;
     if (unit.neekoLeg) info += ` · Neeko legend: ${esc(unit.neekoLeg.name)}`;
     if (st && !st.ok && unit.owner === ME) info += ` · Empower: ${st.why}`;
   }
   if (card.type === "Legend" && G) { const q = G.players.find((x) => G.legendsOf(x).includes(card)); if (q) info += `${info ? " · " : ""}${q.idx === ME ? "Your" : "Bot's"} legend: ${G.legReady(q, card) ? "ready" : "exhausted"}${G.legEmp(q, card) ? " · Empowered" : ""}`; }
   if (mineKind && G) for (const a of G.abilitiesOf(G.players[ME]).filter((a) => a.kind === mineKind && a.card === card)) {
     const ok = abilityOk(a);
-    if (ok) actions += `<button class="primary" data-ability="${a.key}">${esc(String(a.ab.text || "Use ability").slice(0, 70))}</button>`;
+    if (ok) actions += `<button class="primary" data-ability="${a.key}">${abHtml(a.ab.text)}</button>`;
     else info += `${info ? " · " : ""}Ability: ${abilityWhy(a)}`;
   }
   openSheet(`<div class="bigcard">${card.type === "Battlefield" ? bfCardHtml(card, 'style="width:min(420px,92vw)"') : cardFrame(card, 'tabindex="-1"', "big")}</div>
@@ -830,7 +833,7 @@ document.addEventListener("click", (e) => {
     switch (d.act) {
       case "close": closeSheet(); break;
       case "view": closeSheet(); $("sheetBg").dataset.viewing = "1"; break;
-      case "showlog": openSheet(`<h3>Game log</h3><div class="logbox" style="max-height:60vh">${G.lines.map((l) => `<div class="${l.kind}">${esc(l.msg)}</div>`).join("")}</div><div class="btns"><button class="primary" data-act="close">Close</button></div>`); break;
+      case "showlog": openSheet(`<h3>Game log</h3><div class="logbox" style="max-height:60vh">${G.lines.map((l) => `<div class="${l.kind}">${richText(l.msg)}</div>`).join("")}</div><div class="btns"><button class="primary" data-act="close">Close</button></div>`); break;
       case "endturn": if (ui.mode === "main" && !ui.busy && ui.turnRes) { ui.mode = "busy"; ui.sel.clear(); const r = ui.turnRes; ui.turnRes = ui.turnRej = null; r(); render(); } break;
       case "clearsel": ui.sel.clear(); render(); break;
       case "pass": if (ui.sdRes) ui.sdRes(null); render(); break;
