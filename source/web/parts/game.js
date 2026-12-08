@@ -153,6 +153,13 @@ const humanUi = {
     const i = await pickOption(`Where to move ${esc(u.card.name)}${enemy ? " (enemy)" : ""}?`, opts.map(lab), true);
     return i == null ? null : opts[i];
   },
+  // Where a unit / unit token that an effect plays goes (rule 185.2.a): your base or a battlefield you control.
+  async pickLoc(g, p, card, locs) {
+    const lab = (l) => l === RB.BASE ? "Your base" : `${esc(g.battlefields[l].card.name)}${g.battlefields[l].controller === ME ? " (yours)" : ""}`;
+    const many = /\((\d+) tokens\)/.exec(card.text || "");
+    const i = await pickOption(`Where to play ${many ? many[1] + "× " : ""}${esc(card.name)}${card.isToken ? " (token)" : ""}?`, locs.map(lab), true);
+    return i == null ? RB.BASE : locs[i];
+  },
   // Predict (rule 436): choose which of the top cards go to the bottom.
   predict(g, p, cards) {
     return new Promise((res) => {
@@ -413,6 +420,11 @@ function trashSheet(pi) {
   }).join("");
   openSheet(`<h3>Trash · ${t.length}</h3>${mine && t.some((c) => RB.profile(c).flow) ? '<p class="note">You can play spells with Flow from here for their Flow cost. Then they are banished.</p>' : ""}<div class="mull">${items}</div><div class="btns"><button class="primary" data-act="close">Close</button></div>`);
 }
+// Banishment (rule 433): face-up cards out of the game.
+function banishSheet(pi) {
+  const b = G.players[pi].banished;
+  openSheet(`<h3>${pi === ME ? "Your" : "Bot's"} banished cards · ${b.length}</h3>${b.length ? `<div class="mull">${[...b].reverse().map((c) => `<div class="trashit">${cardFrame(c, 'tabindex="-1"')}</div>`).join("")}</div>` : '<p class="note">No banished cards.</p>'}<div class="btns"><button class="primary" data-act="close">Close</button></div>`);
+}
 // ---- Hidden (rules 421, 811)
 function hiddenOk(b) {
   const me = G.players[ME], main = ui.mode === "main" && G.active === ME && !ui.busy;
@@ -546,9 +558,9 @@ function hudHtml(p, isMe) {
     `<i class="${i < p.points ? "on" : ""} ${fresh && i >= from && i < p.points ? "new" : ""}" ${fresh && i >= from && i < p.points ? `style="${delay(fx.ptsT[pi])}"` : ""}></i>`).join("");
   const leg = p.deck.legend;
   const extra = isMe
-    ? `<span>Hand <b>${p.hand.length}</b></span><span>Deck <b>${p.library.length}</b></span><button class="hudbtn${isMe && G.flowPlayable(p, ui.mode === "showdown" ? sdT() : "main").length && (ui.mode === "showdown" || (ui.mode === "main" && G.active === ME)) ? " ok" : ""}" data-trash="${p.idx}" title="Show trash">Trash <b>${p.trash.length}</b></button>${p.xp ? `<span>XP <b>${p.xp}</b></span>` : ""}<span>Turn <b>${G.turn}</b></span>`
+    ? `<span>Hand <b>${p.hand.length}</b></span><span>Deck <b>${p.library.length}</b></span><button class="hudbtn${isMe && G.flowPlayable(p, ui.mode === "showdown" ? sdT() : "main").length && (ui.mode === "showdown" || (ui.mode === "main" && G.active === ME)) ? " ok" : ""}" data-trash="${p.idx}" title="Show trash">Trash <b>${p.trash.length}</b></button><button class="hudbtn" data-banish="${p.idx}" title="Show banished cards">Banished <b>${p.banished.length}</b></button>${p.xp ? `<span>XP <b>${p.xp}</b></span>` : ""}<span>Turn <b>${G.turn}</b></span>`
     : `<span class="cardback" title="Cards in the bot's hand">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span><b>${p.hand.length}</b>
-       <span>Deck <b>${p.library.length}</b></span>${p.championZone ? `<button class="chip" data-champview="1">Champion: ${esc(shortName(p.championZone))}</button>` : ""}`;
+       <span>Deck <b>${p.library.length}</b></span><button class="hudbtn" data-trash="${p.idx}" title="Show the bot's trash">Trash <b>${p.trash.length}</b></button><button class="hudbtn" data-banish="${p.idx}" title="Show the bot's banished cards">Banished <b>${p.banished.length}</b></button>${p.championZone ? `<button class="chip" data-champview="1">Champion: ${esc(shortName(p.championZone))}</button>` : ""}`;
   return `<div class="hud ${isMe ? "me" : "bot"} ${G.active === pi && G.phase !== "over" ? "active" : ""}">
     <span class="avwrap ${p.legendExh ? "lex" : ""}${legTap(p)} ${isMe && legAbOk(p) ? "lok" : ""}" style="${legSt}"><button class="avatar" style="${artBg(leg)}; border:none; padding:0" data-legend="${pi}" aria-label="Legend ${esc(leg.name)}${p.legendExh ? ", exhausted" : ""}${G.legEmp(p, leg) ? ", empowered" : ""}">${glyph(leg)}<span>${ini(leg)}</span>${scan(leg, "crop")}</button>${G.legEmp(p, leg) ? '<i class="lemp" title="Legend Empowered">⚡</i>' : ""}</span>
     <div style="min-width:0"><div class="nm">${isMe ? "You" : "Bot"}<small>${esc(shortName(leg))}</small></div><div class="track" aria-label="${p.points} of ${RB.VICTORY_SCORE} points">${track}</div></div>
@@ -874,6 +886,7 @@ document.addEventListener("click", (e) => {
   if (d.champ) { cardSheet(G.players[ME].championZone, { fromHand: true }); return; }
   if (d.champview) { cardSheet(G.players[BOTI].championZone); return; }
   if (d.trash !== undefined) { trashSheet(+d.trash); return; }
+  if (d.banish !== undefined) { banishSheet(+d.banish); return; }
   if (d.flow !== undefined) { const c = G.players[ME].trash[+d.flow]; if (c) beginPlay(c, false, RB.BASE, { flow: true }); return; }
   if (d.legend !== undefined) { cardSheet(G.players[+d.legend].deck.legend, { mineKind: +d.legend === ME ? "legend" : null }); return; }
   if (d.bfcard !== undefined) { cardSheet(G.battlefields[+d.bfcard].card, { mineKind: "bf" }); return; }

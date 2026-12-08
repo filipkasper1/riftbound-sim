@@ -88,7 +88,7 @@
     g._banishSelf = true;
   } });
   S("Arise!", { full: true, val: (g, p) => hasEquip(g, p).length * 2, play: async (g, p) => {
-    const made = hasEquip(g, p).map(() => g.token(p, 2, "Sand Soldier"));
+    const n0 = hasEquip(g, p).length, at = n0 ? await g.tokLoc(p, 2, "Sand Soldier", n0) : 0; const made = hasEquip(g, p).map(() => g.token(p, 2, "Sand Soldier", at));
     made.slice(0, 2).forEach((u) => (u.exhausted = false));
   } });
   S("Blind Fury", { full: true, val: 3, play: async (g, p) => {
@@ -96,7 +96,7 @@
     if (!c) return;
     o.library.pop();
     g.log(`${g.pname(o)} reveals ${c.name}`, "play", { p: o.idx });
-    await g.playFree(p, c, BASE, { noTrash: false });
+    await g.playFree(p, c, null, { noTrash: false });
   } });
   S("Blood Money", { full: true, tgt: "any", val: (g, p) => (g.units.some((u) => u.owner !== p.idx && u.loc !== BASE && u.might <= 2) ? 2 : 0), play: async (g, p, x) => {
     const u = await pick(g, p, x, g.units.filter((u) => atBf(u) && u.might <= 2 && (u.owner === p.idx || !u.untgt)), { score: (u) => (u.owner !== p.idx ? 100 : 0) + u.might });
@@ -374,7 +374,7 @@
     const tg = g.counterTargets(p, {});
     const i = await g.option(p, "Choose a mode", ["Counter a spell", "Four Bird tokens with Deflect"], tg.length ? 0 : 1);
     if (i === 0 && tg.length) { const it = tg[tg.length - 1]; it.countered = true; g.log(`${g.pname(p)} counters ${it.card.name}`, "spell", { p: p.idx }); }
-    else for (let k = 0; k < 4; k++) g.token(p, 1, "Bird", BASE, false, { deflect: true });
+    else { const at = await g.tokLoc(p, 1, "Bird", 4); for (let k = 0; k < 4; k++) g.token(p, 1, "Bird", at, false, { deflect: true }); }
   } });
 
   // ------------------------------------------------------------------ shared: Bomb tokens, playing cards from elsewhere
@@ -417,7 +417,7 @@
     const e = k.card.energy, pw = k.card.power; g.killU(k); await g.cleanup();
     const cs = p.trash.filter((c) => c.type === "Unit" && c.energy <= e && c.power <= pw && c !== k.card);
     const [c] = cs.length ? await g.pickCards(p, cs, { min: 1, max: 1, title: "Play a unit from your trash" }) : [];
-    if (c) { p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, BASE); }
+    if (c) { p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, null); }
   } });
   S("Here to Help", { full: true, val: 1.5, play: async (g, p) => {
     const locs = g.battlefields.filter((b) => b.controller === p.idx).map((b) => b.idx); if (!locs.length) return;
@@ -502,7 +502,7 @@
   S("Promising Future", { full: true, val: 2, play: async (g, p) => {
     const chosen = [];
     for (const q of [p, opp(g, p)]) { const top = g.top(q, 5); const [c] = await g.pickCards(q, top, { min: 1, max: 1, title: "Choose a card to play" }); g.recycleCards(q, top.filter((k) => k !== c)); if (c) { g.takeFromDeck(q, c); chosen.push([q, c]); } }
-    for (const [q, c] of [...chosen].reverse()) { if (c.power && !g.canPay(q, { energy: 0, power: c.power, domains: c.domains })) { q.hand.push(c); continue; } if (c.power) g.pay(q, { energy: 0, power: c.power, domains: c.domains }); await g.playFree(q, c, BASE); }
+    for (const [q, c] of [...chosen].reverse()) { if (c.power && !g.canPay(q, { energy: 0, power: c.power, domains: c.domains })) { q.hand.push(c); continue; } if (c.power) g.pay(q, { energy: 0, power: c.power, domains: c.domains }); await g.playFree(q, c, null); }
   } });
   S("Public Execution", { full: true, tgt: "friendly", val: 2.5, play: async (g, p, x) => { const a = await pick(g, p, x, g.mine(p), { score: (u) => u.might }); if (a) g.killU(await g.choose(p, enemyAt(g, p, (u) => u.might < a.might), { score: val, label: "kill" })); } });
   S("Rally for War", { full: true, val: 3, canPlay: (g, p) => g.battlefields.some((b) => b.controller !== p.idx && g.foes(p, b.idx).length), play: async (g, p) => { const bf = await battlefieldOpt(g, p, "Enemy battlefield", g.battlefields.filter((b) => b.controller !== p.idx && g.foes(p, b.idx).length), 0); if (!bf) return; for (let i = 0; i < 3; i++) g.token(p, 1, "Recruit", bf.idx); await g.contest(p, bf.idx); } });
@@ -532,7 +532,7 @@
   } });
   S("Remember the Fallen", { full: true, val: (g, p) => p.trash.filter((c) => (c.type === "Unit" || c.type === "Gear") && c.energy <= 3 && c.power <= 1).length * 1.5, play: async (g, p) => {
     const cs = p.trash.filter((c) => (c.type === "Unit" || c.type === "Gear") && c.energy <= 3 && c.power <= 1);
-    for (const c of await g.pickCards(p, cs, { min: 0, max: 3, title: "Play up to 3 units/gear from your trash" })) { p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, BASE); }
+    for (const c of await g.pickCards(p, cs, { min: 0, max: 3, title: "Play up to 3 units/gear from your trash" })) { p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, null); }
   } });
 
   // ------------------------------------------------------------------ spells R–Z
@@ -620,7 +620,7 @@
   S("Temptation", { full: true, tgt: "enemy", val: 1.5, play: async (g, p, x) => { const u = await pick(g, p, x, enemyAt(g, p), { score: val }); if (!u) return; const ls = [...new Set(g.unitsOf(u.owner).filter((v) => v !== u).map((v) => v.loc))].filter((l) => l !== u.loc); await moveEnemy(g, p, u, ls); } });
   S("The Harrowing", { full: true, val: (g, p) => (p.trash.some((c) => c.type === "Unit") ? 3 : 0), play: async (g, p) => {
     const cs = p.trash.filter((c) => c.type === "Unit" && g.canPay(p, { energy: 0, power: c.power, domains: c.domains })); const [c] = cs.length ? await g.pickCards(p, cs, { min: 1, max: 1, title: "Play a unit from your trash (pay Power only)", def: [...cs].sort((a, b) => unitScore(b) - unitScore(a)) }) : [];
-    if (c) { g.pay(p, { energy: 0, power: c.power, domains: c.domains }); p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, BASE); }
+    if (c) { g.pay(p, { energy: 0, power: c.power, domains: c.domains }); p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, null); }
   } });
   S("The Ruination", { full: true, val: (g, p) => (g.foes(p).length - g.mine(p).length) * 2, play: async (g) => g.units.forEach((u) => g.killU(u)) });
   S("The Waters' Wage", { full: true, val: 1.5, play: async (g, p) => { const big = g.active === p.idx && g._restrictLoc != null; for (let i = 0; i < (big ? 3 : 1); i++) g.gainGold(p, big); } });
@@ -638,7 +638,7 @@
   S("Unchecked Power", { full: true, val: (g, p) => (g.foes(p).filter(atBf).length - g.mine(p).filter(atBf).length) * 2, play: async (g, p) => { g.mine(p).forEach((u) => (u.exhausted = true)); g.units.filter(atBf).forEach((u) => g.dmg(u, 12)); } });
   S("Undying Loyalty", { full: true, val: 2, cost: (g, p) => (p.trash.some((c) => c.type === "Unit" && c.energy <= 2 && c.power <= 1 && ["Bird", "Cat", "Dog", "Poro"].some((t) => tag(c, t))) ? 2 : 0), play: async (g, p) => {
     const cs = p.trash.filter((c) => c.type === "Unit" && c.energy <= 2 && c.power <= 1); const [c] = cs.length ? await g.pickCards(p, cs, { min: 1, max: 1, title: "Play a unit from your trash" }) : [];
-    if (c) { p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, BASE); }
+    if (c) { p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, null); }
   } });
   S("Unyielding Spirit", { full: true, val: 0, play: async (g) => { g.noSpellDmg = g.turn; } });
   S("Void Rush", { full: true, val: 2, play: async (g, p) => {
@@ -701,8 +701,9 @@
   S("Armored Tusker", { full: true, move: async (g, p, x) => { const me = x.src; if (!me) return; const k = me.prof.shield + me.bsum("shield"); const u = await g.choose(p, g.units.filter((v) => atBf(v) && (v.owner === p.idx || !v.untgt)), { optional: true, def: maxBy(g.foes(p).filter(atBf), bestKill(k)), label: `${k} damage (optional)` }); g.dmg(u, k); } });
   S("Ashe - Focused", { play: async (g, p) => { const o = opp(g, p); g.log(`${g.pname(o)} reveals their hand: ${o.hand.map((c) => c.name).join(", ") || "empty"}`, "play", { p: o.idx }); const [c] = o.hand.length ? await g.pickCards(p, [...o.hand], { min: 1, max: 1, title: "Banish an opponent's card" }) : []; if (c) { o.hand.splice(o.hand.indexOf(c), 1); o.banished.push(c); (o.returnOnHold ||= []).push(c); } } });
   S("Astral Heron", { prof: { discount: (g, p, c, u) => (atBf(u) && p.played === 1 && g.active === p.idx ? { energy: 2, power: 2 } : null) } });
-  S("Atakhan", { full: true, cost: (g, p) => { const m = maxBy(g.mine(p), (u) => u.card.energy + u.card.power); return m ? { energy: m.card.energy, power: m.card.power } : 0; },
-    play: async (g, p, x) => { const m = maxBy(g.mine(p).filter((u) => u !== x.src), (u) => u.card.energy + u.card.power); if (m) g.killU(m); },
+  // The player chooses whether to kill a friendly unit (and which) while playing Atakhan (engine: prof.killOneCut, g._akCut).
+  S("Atakhan", { full: true, cost: (g, p, card) => { const m = g._akCut && g._akCut.card === card ? g._akCut.u : maxBy(g.mine(p), (u) => u.card.energy + u.card.power); return m ? { energy: m.card.energy, power: m.card.power } : 0; },
+    prof: { killOneCut: true },
     attack: async (g, p, x) => { const me = x.src; if (!me) return; const o = opp(g, p); g.killU(await g.choose(o, g.mine(o, me.loc), { score: (u) => -val(u), label: "you must kill one of your units" })); } });
   S("Aurok General", { prof: { auraFn: (g, s, u) => (s.empowered && u.empowered ? { might: 2 } : null) } });
   S("Ava Achiever", { full: true, attack: async (g, p, x) => {
@@ -790,7 +791,7 @@
     const cs = await g.pickCards(p, [...p.trash], { min: Math.min(3, p.trash.length), max: Math.min(3, p.trash.length), title: "Shuffle 3 cards from your trash into your deck", def: p.trash.slice(0, 3) });
     for (const c of cs) p.trash.splice(p.trash.indexOf(c), 1); g.recycleCards(p, cs);
   } });
-  S("Drakehound Packmaster", { full: true, play: async (g, p) => { const o = opp(g, p), c = o.library.pop(); if (!c) return; g.log(`${g.pname(o)} reveals ${c.name}`, "play", { p: o.idx }); o.banished.push(c); o.banished.pop(); await g.playFree(p, c, BASE); } });
+  S("Drakehound Packmaster", { full: true, play: async (g, p) => { const o = opp(g, p), c = o.library.pop(); if (!c) return; g.log(`${g.pname(o)} reveals ${c.name}`, "play", { p: o.idx }); o.banished.push(c); o.banished.pop(); await g.playFree(p, c, null); } });
   S("Dramatic Visionary", { full: true, deathknell: async (g, p) => g.fx(p, "predict", 2) });
   S("Draven - Audacious", { full: true, iwin: async (g, p, x) => { const me = x.src; if (!me || me._dvT === g.turn) return; me._dvT = g.turn; await g.fx(p, "point", 1); },
     prof: { onDeath: async (g, u, inCombat) => { if (inCombat) await g.fx(g.players[g.opp(u.owner)], "point", 1); } } });
@@ -836,7 +837,7 @@
     const [c] = cs.length ? await g.pickCards(p, cs, { min: 0, max: 1, title: "Play a spell from your trash (pay Power only)", def: [maxBy(cs, (k) => k.energy)] }) : [];
     if (!c) return; p.trash.splice(p.trash.indexOf(c), 1); await playIgnoringEnergy(g, p, c); const i = p.trash.lastIndexOf(c); if (i >= 0) { p.trash.splice(i, 1); g.recycleCards(p, [c]); }
   } });
-  S("Flame Chompers", { full: true, prof: { onDiscard: async (g, p, c) => { if (p.trash.includes(c) && await payIf(g, p, { power: 1, domains: ["Fury"] }, "Flame Chompers: pay {Fury} to play it?")) { p.trash.splice(p.trash.lastIndexOf(c), 1); await g.playFree(p, c, BASE); } } } });
+  S("Flame Chompers", { full: true, prof: { onDiscard: async (g, p, c) => { if (p.trash.includes(c) && await payIf(g, p, { power: 1, domains: ["Fury"] }, "Flame Chompers: pay {Fury} to play it?")) { p.trash.splice(p.trash.lastIndexOf(c), 1); await g.playFree(p, c, null); } } } });
   S("Forsaken Baccai", { full: true, beginning: async (g, p, x) => { if (x.src && p.runes.length < opp(g, p).runes.length) tempM(x.src, 1); } });
   // ------------------------------------------------------------------ units F–K
   const EMP0 = { might: 0, assault: 0, shield: 0, tank: false, ganking: false, deflect: false };
@@ -862,7 +863,7 @@
   S("Glasc Mixologist", { full: true, deathknell: async (g, p) => {
     const cs = p.trash.filter((c) => c.type === "Unit" && c.energy <= 3 && c.power <= 1 && c.name !== "Glasc Mixologist");
     const [c] = cs.length ? await g.pickCards(p, cs, { min: 0, max: 1, title: "Play a unit from your trash for free", def: [maxBy(cs, (k) => k.might)] }) : [];
-    if (c) { p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, BASE); }
+    if (c) { p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, null); }
   } });
   const graves = async (g, p, x) => { const me = x.src; if (!me) return; const sv = g._actor; g._actor = p.idx; for (const u of g.foes(p, me.loc)) g.dmg(u, me.might); g._actor = sv; };
   S("Graves - Blasting Through", { full: true, prof: { noCombatDmg: true }, attack: graves, defend: graves });
@@ -888,7 +889,7 @@
     if (c.type === "Spell") g.draw(p, 1); else if (c.type === "Gear") readyRunes(p, 2); else if (c.type === "Unit") tempM(x.src, 3);
   } });
   S("Iascylla", { full: true, hold: async (g, p, x) => { const me = x.src; if (!me) return; const loc = me.loc; (g.mainFns ||= []).push({ p: p.idx, fn: async (g2) => { const cs = enemyAt(g2, p, (u) => u.loc !== loc); const u = await g2.choose(p, cs, { optional: true, def: maxBy(cs, (v) => -v.might), label: "move to this battlefield" }); if (u) { u.loc = loc; g2.log(`${u.card.name} is moved`, "move"); await g2.contest(p, loc); } } }); } });
-  const tent = async (g, p) => g.token(p, 1, "Tentacle");
+  const tent = async (g, p) => g.token(p, 1, "Tentacle", await g.tokLoc(p, 1, "Tentacle"));
   S("Illaoi - Prophet of the Great Kraken", { full: true, play: tent, conquer: tent, hold: tent, prof: { dyn: (g, u) => ({ might: g.unitsOf(u.owner).filter((v) => v.card.isToken).length }) } });
   S("Imposing Challenger", { full: true, move: async (g, p, x) => { const me = x.src; if (!me || !atBf(me)) return; const cs = enemyAt(g, p, (u) => u.loc === me.loc && u.might < me.might); const u = await g.choose(p, cs, { optional: true, def: maxBy(cs, val), label: "move to another battlefield" }); if (u) await moveEnemy(g, p, u, g.battlefields.map((b) => b.idx).filter((i) => i !== me.loc)); } });
   S("Insightful Investigator", { full: true, play: async (g, p) => {
@@ -952,7 +953,7 @@
   S("Kharox", { full: true, empowered: async (g, p) => {
     const o = opp(g, p); g.burn(o, 3); const us = o.trash.filter((c) => c.type === "Unit");
     const [c] = us.length ? await g.pickCards(p, us, { min: 0, max: 1, title: "Play a unit from the opponent's trash for free", def: [maxBy(us, (k) => k.might)] }) : [];
-    if (c) { o.trash.splice(o.trash.indexOf(c), 1); await g.playFree(p, c, BASE); }
+    if (c) { o.trash.splice(o.trash.indexOf(c), 1); await g.playFree(p, c, null); }
   } });
   S("Kinkou Monk", { full: true, play: async (g, p, x) => { const cs = g.mine(p).filter((u) => u !== x.src && !u.buffed); for (const c of await g.pickCards(p, cs.map((u) => u.card), { min: 0, max: 2, title: "Buff up to 2 units", def: cs.slice(0, 2).map((u) => u.card) })) { const v = cs.find((w) => w.card === c && !w.buffed); if (v) v.buffed = true; } } });
   S("Kraken Hunter", { prof: { optKill: { power: 1, max: 2, buff: true } } });
@@ -1053,10 +1054,10 @@
     const me = x.src; if (!me || !await g.yes(p, "Rek'Sai: reveal the top 2 cards?", true)) return;
     const top = g.top(p, 2); g.log(`${g.pname(p)} reveals ${top.map((c) => c.name).join(", ")}`, "play", { p: p.idx });
     const ok = top.filter((c) => c.type !== "Rune" && g.canPay(p, c)); const [c] = ok.length ? await g.pickCards(p, ok, { min: 0, max: 1, title: "Play one (pay its cost)", def: [maxBy(ok, (k) => k.energy)] }) : [];
-    if (c) { g.takeFromDeck(p, c); g.pay(p, c); const here = c.type === "Unit" && atBf(me) && await g.yes(p, `Play ${c.name} here?`, true); await g.playFree(p, c, here ? me.loc : BASE); }
+    if (c) { g.takeFromDeck(p, c); g.pay(p, c); const here = c.type === "Unit" && atBf(me) && await g.yes(p, `Play ${c.name} here?`, true); await g.playFree(p, c, here ? me.loc : null); }
     g.recycleCards(p, top.filter((k) => k !== c));
   } });
-  S("Rell - Magnetic", { attack: async (g, p, x) => { const me = x.src; if (!me) return; const eq = p.hand.filter((c) => c.type === "Gear" && RB.profile(c).equip != null && c.energy <= 2); const [c] = eq.length ? await g.pickCards(p, eq, { min: 0, max: 1, title: "Play a gear for free and attach it to Rell", def: [maxBy(eq, (k) => RB.profile(k).equip)] }) : []; if (!c) return; p.hand.splice(p.hand.indexOf(c), 1); await g.playFree(p, c, BASE); if (p.gear.includes(c)) g.attach(p, c, me, "Rell"); } });
+  S("Rell - Magnetic", { attack: async (g, p, x) => { const me = x.src; if (!me) return; const eq = p.hand.filter((c) => c.type === "Gear" && RB.profile(c).equip != null && c.energy <= 2); const [c] = eq.length ? await g.pickCards(p, eq, { min: 0, max: 1, title: "Play a gear for free and attach it to Rell", def: [maxBy(eq, (k) => RB.profile(k).equip)] }) : []; if (!c) return; p.hand.splice(p.hand.indexOf(c), 1); await g.playFree(p, c, null); if (p.gear.includes(c)) g.attach(p, c, me, "Rell"); } });
   S("Renata Glasc - Industrialist", { full: true, prof: { tokensReady: true } });
   S("Renekton - Brute", { prof: { empAt: 10, emp: { ...EMP0, deflect: true, ganking: true } } });
   S("Rengar - Pouncing", { prof: { playAttack: true } });
@@ -1077,7 +1078,7 @@
     const u = await g.choose(p, us, { optional: true, def: null, label: "shuffle into the deck (for the Mech)" }); if (!u) return;
     const cut = u.might; g.units.splice(g.units.indexOf(u), 1); if (!u.card.isToken) g.recycleCards(p, [u.card]); if (u.equipment) p.gear.push(...u.equipment);
     const ok = ms.filter((c) => g.canPay(p, { energy: Math.max(0, c.energy - cut), power: c.power, domains: c.domains })); const [c] = ok.length ? await g.pickCards(p, ok, { min: 1, max: 1, title: "Play a Mech from your trash", def: [maxBy(ok, (k) => k.might)] }) : [];
-    if (c) { g.pay(p, { energy: Math.max(0, c.energy - cut), power: c.power, domains: c.domains }); p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, BASE); }
+    if (c) { g.pay(p, { energy: Math.max(0, c.energy - cut), power: c.power, domains: c.domains }); p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, null); }
   } });
   S("Sacred Protector", { full: true, prof: { noCombatDmg: (g, u) => !(atBf(u) && g.unitsOf(u.owner, u.loc).length === 2) } });
   S("Safety Inspector", { full: true, prof: xpOpt(3, 0, true), play: async (g, p, x) => { for (const q of [p, opp(g, p)]) { if (q === p && x.paid) continue; const cs = g.unitsOf(q.idx); if (!cs.length) continue; g.killU(await g.choose(q, cs, { score: (u) => -val(u), label: "you must kill one of your units" })); } await g.cleanup(); } });
@@ -1106,7 +1107,7 @@
   };
   const onRevealed = (g, p, cards) => { for (const c of cards) if (c.name === "Undertitan") { p.pool.push({ e: true }, { e: true }); g.log(`${g.pname(p)} adds 2 Energy (Undertitan revealed)`, "play", { p: p.idx }); } };
   const revealN = async (g, p, k) => { await preReveal(g, p); const top = g.top(p, k); if (top.length) g.log(`${g.pname(p)} reveals ${top.map((c) => c.name).join(", ")}`, "play", { p: p.idx }); onRevealed(g, p, top); return top; };
-  const freeFromTrash = async (g, p, test, title, loc = BASE) => { const cs = p.trash.filter((c) => c.type === "Unit" && test(c)); const [c] = cs.length ? await g.pickCards(p, cs, { min: 0, max: 1, title, def: [maxBy(cs, (k) => k.might)] }) : []; if (c) { p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, loc); } return c; };
+  const freeFromTrash = async (g, p, test, title, loc = null) => { const cs = p.trash.filter((c) => c.type === "Unit" && test(c)); const [c] = cs.length ? await g.pickCards(p, cs, { min: 0, max: 1, title, def: [maxBy(cs, (k) => k.might)] }) : []; if (c) { p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, loc); } return c; };
   const ally4 = ["bird", "cat", "dog", "poro"];
   const swapLoc = (a, b) => { const t = a.loc; a.loc = b.loc; b.loc = t; };
   S("Sky Cruiser", { full: true, abilities: [{ energy: 1, exhaust: true, text: "Discard a gear, 1, {T}: Deal 4 to a unit at a battlefield.", val: 2, canUse: (g, p) => p.hand.some((c) => c.type === "Gear"),
@@ -1120,7 +1121,7 @@
   S("Spectral Matron", { full: true, play: async (g, p) => freeFromTrash(g, p, (c) => c.energy <= 3 && c.power <= 1, "Play a unit from your trash for free") });
   S("Spiderling", { full: true, prof: { dyn: (g, u) => ({ might: g.unitsOf(u.owner, u.loc).filter((v) => v !== u && v.card.name === "Spiderling").length }), anyCopies: true } });
   S("Spirit of the Forge", { full: true, play: async (g, p, x) => { const gs = [...p.gear]; if (!gs.length || !x.src || !await g.yes(p, "Spirit of the Forge: return your gear to hand (additional cost)?", gs.some((c) => c.energy >= 2))) return; const [c] = await g.pickCards(p, gs, { min: 1, max: 1, title: "Return gear", def: [maxBy(gs, (k) => k.energy)] }); if (!c) return; p.gear.splice(p.gear.indexOf(c), 1); p.hand.push(c); x.src.exhausted = false; tempM(x.src, c.energy); } });
-  const sprite = async (g, p) => { const u = g.token(p, 3, "Sprite", BASE, true); u.temporary = true; };
+  const sprite = async (g, p, loc = BASE) => { if (loc !== null && typeof loc === "object") loc = BASE; return sprite0(g, p, loc); }; const sprite0 = async (g, p, loc) => { const u = g.token(p, 3, "Sprite", loc == null ? await g.tokLoc(p, 3, "Sprite") : loc, true); u.temporary = true; };
   S("Sprite Queen", { full: true, play: sprite, beginning: sprite });
   S("Stalking Wolf", { prof: { addCost: { act: "kill", what: "unit", tags: ally4 }, playAtCost: true } });
   S("Stalwart Goatherd", { play: async (g, p) => { const gs = g.allGear().filter((c) => c.energy <= 4); const [c] = gs.length ? await g.pickCards(p, gs, { min: 0, max: 1, title: "Destroy gear (cost ≤4)", def: gs.filter((c) => g.gearOwner(c) !== p.idx).slice(0, 1) }) : []; if (c) await g.killGear(c); } });
@@ -1132,7 +1133,7 @@
   S("Suave Negotiator", { full: true, play: async (g, p) => { g.draw(p, 1); g.draw(opp(g, p), 1); } });
   S("Swain - Visionary", { conquer: async (g, p) => { if (p.typesT === g.turn && ["Unit", "Gear", "Spell"].every((t) => p.types.has(t))) await g.fx(p, "point", 1); } });
   S("Syndra - Transcendent", { full: true, prof: { syndra: true } });
-  S("Tail-Cloaked Matriarch", { full: true, empowered: async (g, p) => freeFromTrash(g, p, (c) => c.energy <= 3 && c.power <= 1, "Play a unit from your trash to base for free") });
+  S("Tail-Cloaked Matriarch", { full: true, empowered: async (g, p) => freeFromTrash(g, p, (c) => c.energy <= 3 && c.power <= 1, "Play a unit from your trash to base for free", BASE) });
   const teemo = async (g, p, x) => { const me = x.src; if (!me) return; const top = await revealN(g, p, 5); const n = top.filter((c) => RB.profile(c).hidden).length; const sv = g._actor; g._actor = p.idx; for (let i = 0; i < n; i++) { const cs = enemyAt(g, p, (u) => u.loc === me.loc); if (!cs.length) break; g.dmg(await g.choose(p, cs, { score: bestKill(1), label: "1 damage" }), 1); } g._actor = sv; g.recycleCards(p, top); };
   S("Teemo - Strategist", { full: true, defend: teemo, play: async (g, p, x) => { if (x.hidden) await teemo(g, p, x); } });
   S("The Empyrean", { play: async (g, p, x) => { if (!x.shown) return; await g.fx(p, "predict", x.shown.power || 0); g.draw(p, 2); } });
@@ -1142,7 +1143,7 @@
   S("Tomb-Raider Barbara", { full: true, play: async (g, p) => { if (p.runes.length < 7) return; const gs = g.allGear(g.opp(p.idx)); const [c] = gs.length ? await g.pickCards(p, gs, { min: 1, max: 1, title: "Choose an opponent's gear", def: [maxBy(gs, (k) => k.energy)] }) : []; if (!c) return; if (c.empowered) c.empowered = false; else await g.killGear(c); } });
   S("Tornado Warrior", { full: true, play: async (g, p, x) => { const me = x.src; if (!me || !x.hidden) return; const cs = g.mine(p).filter((u) => u.loc === me.loc && !u.empowered); const u = await g.choose(p, cs, { optional: true, def: maxBy(cs.filter((v) => v.prof.emp && (v.prof.emp.might || v.prof.emp.deflect || v.prof.emp.ganking)), (v) => v.might), label: "empower until end of turn" }); if (!u) return; u.empowered = true; u.empN = (u.empN || 0) + 1; (g.endFns ||= []).push(() => { u.empowered = false; u.empN = 0; }); } });
   S("Transpositionist", { full: true, abilities: [{ power: 1, domains: ["Chaos"], exhaust: true, text: "{Chaos}, {T}: Return a friendly unit to hand. You may play a unit with less Might than it had, ignoring its cost.", val: 0.5,
-    run: async (g, p, x) => { const u = await g.choose(p, g.mine(p), { score: (v) => (v.damage > 0 ? 10 : 0) + v.might - (v === x.src ? 20 : 0), label: "to hand" }); if (!u) return; const m = u.might; g.bounceU(u); const cs = p.hand.filter((c) => c.type === "Unit" && c.might < m); const [c] = cs.length ? await g.pickCards(p, cs, { min: 0, max: 1, title: "Play a unit for free", def: [maxBy(cs, (k) => k.might)] }) : []; if (c) { p.hand.splice(p.hand.indexOf(c), 1); await g.playFree(p, c, BASE); } } }] });
+    run: async (g, p, x) => { const u = await g.choose(p, g.mine(p), { score: (v) => (v.damage > 0 ? 10 : 0) + v.might - (v === x.src ? 20 : 0), label: "to hand" }); if (!u) return; const m = u.might; g.bounceU(u); const cs = p.hand.filter((c) => c.type === "Unit" && c.might < m); const [c] = cs.length ? await g.pickCards(p, cs, { min: 0, max: 1, title: "Play a unit for free", def: [maxBy(cs, (k) => k.might)] }) : []; if (c) { p.hand.splice(p.hand.indexOf(c), 1); await g.playFree(p, c, null); } } }] });
   S("Trifarian Captain", { full: true, play: async (g, p) => lookPick(g, p, 4, (c) => (c.type === "Unit" || c.type === "Gear") && c.energy <= 3 && c.power <= 1, "Take a unit or gear") });
   S("Trusty Ramhound", { full: true, prof: { dyn: (g, u) => (g.unitsOf(u.owner, u.loc).length > 1 ? { might: 1 } : null) } });
   S("Tryndamere - Barbarian", { full: true, conquer: async (g, p, x) => { const ex = g.lastExcess; if (x.src && ex && ex.turn === g.turn && ex.att === p.idx && ex.loc === x.src.loc && ex.n >= 5) await g.fx(p, "point", 1); } });
@@ -1165,7 +1166,7 @@
   S("Void Drone", { full: true, cost: (g, p, c) => (p.hand.includes(c) ? 0 : 2) });
   S("Void Hatchling", { full: true });
   S("Volibear - Furious", { attack: async (g, p, x) => { const me = x.src; if (!me) return; const sv = g._actor; g._actor = p.idx; await splitDamage(g, p, 5, g.foes(p, me.loc), me); g._actor = sv; } });
-  S("Walking Roost", { play: async (g, p) => { g.token(opp(g, p), 1, "Bird", BASE, false, { deflect: true }); } });
+  S("Walking Roost", { play: async (g, p) => { const o = opp(g, p); g.token(o, 1, "Bird", await g.tokLoc(o, 1, "Bird"), false, { deflect: true }); } });
   S("Warwick - Hunter", { full: true, prof: { enterReady: true }, attack: async (g, p, x) => { const me = x.src; if (me) for (const u of g.foes(p, me.loc).filter((v) => v.damage > 0)) g.killU(u); } });
   S("Watchful Curator", { full: true, prof: { gearDeflect: true } });
   S("Wielder of Water", { full: true, prof: { dyn: (g, u) => (g.combatLoc === u.loc && g.unitsOf(u.owner, u.loc).length === 1 ? { might: 2 } : null) } });
@@ -1178,7 +1179,11 @@
   const yuumi = async (g, p, x) => { const me = x.src; if (!me) return; const u = await g.choose(p, g.mine(p).filter((v) => v !== me && v.loc === me.loc), { score: (v) => v.might, label: "+3 Might and Tank" }); if (u) { tempM(u, 3); u.tk.tank = true; } };
   S("Yuumi - Magical Cat", { full: true, attack: yuumi, defend: yuumi });
   S("Zaun Punk", { full: true, play: async (g, p) => { const mine = g.allGear(p.idx); if (!mine.length || !await g.yes(p, "Zaun Punk: destroy your gear (additional cost) to destroy a gear?", g.allGear(g.opp(p.idx)).length > 0 && mine.some((c) => c.isToken))) return; const [a] = await g.pickCards(p, mine, { min: 1, max: 1, title: "Destroy your gear (cost)", def: [[...mine].sort((x, y) => x.energy - y.energy)[0]] }); if (!a) return; await g.killGear(a); const gs = g.allGear(); const [c] = gs.length ? await g.pickCards(p, gs, { min: 1, max: 1, title: "Destroy gear", def: [maxBy(gs, (k) => (g.gearOwner(k) !== p.idx ? 100 : 0) + k.energy)] }) : []; if (c) await g.killGear(c); } });
-  S("Zed - From the Shadows", { full: true, play: async (g, p, x) => { if (!p.hand.length || !await g.yes(p, "Zed: discard 1 (additional cost) to get a Shadow Clone?", p.hand.length > 2)) return; await discard(g, p, 1); g.token(p, 0, "Shadow Clone"); } });
+  S("Shadow Clone", { full: true, attack: async (g, p, x) => { const me = x.src; if (!me) return; const us = p.trash.filter((c) => c.type === "Unit"); if (!us.length) return;
+      const [c] = await g.pickCards(p, us, { min: 0, max: 1, title: "Shadow Clone: banish a unit from your trash to give it [Assault 4] this turn?", def: [maxBy(us, (k) => -(k.energy + k.might))] }); if (!c) return;
+      p.trash.splice(p.trash.indexOf(c), 1); p.banished.push(c); me._scT = g.turn; g.log(`${g.pname(p)} banishes ${c.name}: Shadow Clone gets Assault 4 this turn`, "play", { p: p.idx }); },
+    prof: { dyn: (g, u) => (u._scT === g.turn ? { assault: 4 } : null) } });
+  S("Zed - From the Shadows", { full: true, play: async (g, p, x) => { if (!p.hand.length || !await g.yes(p, "Zed: discard 1 (additional cost) to get a Shadow Clone?", p.hand.length > 2)) return; await discard(g, p, 1); g.token(p, 0, "Shadow Clone", await g.tokLoc(p, 0, "Shadow Clone")); } });
   S("Zed - Without a Sound", { full: true, conquer: async (g, p) => g.token(p, 0, "Shadow Clone"), abilities: [{ energy: 1, power: 1, domains: ["Chaos"], timing: "action", text: "[Action] 1{Chaos}: Move me and a Shadow Clone you control to each other's locations.", val: 0.3, canUse: (g, p, a) => g.mine(p).some((u) => u.card.name === "Shadow Clone" && u.loc !== a.unit.loc),
     run: async (g, p, x) => { const me = x.src; if (!me) return; const u = await g.choose(p, g.mine(p).filter((v) => v.card.name === "Shadow Clone" && v.loc !== me.loc), { score: (v) => (atBf(v) ? 10 : 0), label: "swap with the clone" }); if (!u) return; swapLoc(me, u); for (const v of [me, u]) await g.onMove(p, [v], v.loc); for (const v of [me, u]) if (atBf(v) && g.battlefields[v.loc].controller !== p.idx) await g.contest(p, v.loc); } }] });
   S("Ziggs - Explosive", { full: true, abilities: [{ energy: 1, exhaust: true, text: "1, {T}: Play a Bomb gear token to a battlefield.", val: 1, run: async (g, p) => { bomb(g, p, await bombSpot(g, p)); } }],
@@ -1193,7 +1198,7 @@
   const disempAb = (cost, text, run, val = 1) => ({ ...cost, text, val, canUse: (g, p, a) => gEmp(g, a.card), run: async (g, p, x) => { setEmp(g, x.card, false); await run(g, p, x); } });
   const gReadyNow = (g, p, c) => g.readyGear(p, c) > 0;
   const gExhaust = (p, c) => p.gearExh.set(c, (p.gearExh.get(c) || 0) + 1);
-  const mech3 = async (g, p) => g.token(p, 3, "Mech");
+  const mech3 = async (g, p, loc = BASE) => mech30(g, p, loc !== null && typeof loc === "object" ? BASE : loc); const mech30 = async (g, p, loc) => g.token(p, 3, "Mech", loc == null ? await g.tokLoc(p, 3, "Mech") : loc);
   const addRainbow = (g, p, n) => { for (let i = 0; i < n; i++) p.pool.push({ dom: null }); g.log(`${g.pname(p)} adds ${n} Power of any domain`, "play", { p: p.idx }); };
   const addEnergy = (g, p, n) => { for (let i = 0; i < n; i++) p.pool.push({ e: true }); g.log(`${g.pname(p)} adds ${n} Energy`, "play", { p: p.idx }); };
   const amountOpt = async (g, p, title, max) => { if (max <= 0) return 0; const labels = Array.from({ length: max }, (_, i) => String(i + 1)); return 1 + await g.option(p, title, labels, max - 1); };
@@ -1223,12 +1228,12 @@
   S("Chemtech Cask", { full: true, cast_spell: async (g, p, x) => { const c = x.card && x.card.type === "Gear" ? x.card : p.gear.find((k) => k.name === "Chemtech Cask"); if (!c || g.active === p.idx || !gReadyNow(g, p, c) || !await g.yes(p, "Chemtech Cask: exhaust to get a Gold?", true)) return; gExhaust(p, c); g.gainGold(p, false); } });
   S("Cursed Sarcophagus", { full: true, play: async (g, p, x) => { const us = p.trash.filter((c) => c.type === "Unit"); for (const c of us) { p.trash.splice(p.trash.indexOf(c), 1); p.banished.push(c); } ((g.sarc ||= new Map()).get(x.card) || g.sarc.set(x.card, []).get(x.card)).push(...us); g.log(`${g.pname(p)} banished ${us.length} units from the trash`, "play", { p: p.idx }); },
     abilities: [{ exhaust: true, text: "{T}: Play a unit banished with this.", val: 1.5, canUse: (g, p, a) => ((g.sarc && g.sarc.get(a.card)) || []).some((c) => p.banished.includes(c) && g.canPay(p, c)),
-      run: async (g, p, x) => { const L = ((g.sarc && g.sarc.get(x.card)) || []).filter((c) => p.banished.includes(c) && g.canPay(p, c)); const [c] = L.length ? await g.pickCards(p, L, { min: 1, max: 1, title: "Play a banished unit", def: [maxBy(L, (k) => k.might)] }) : []; if (!c) return; g.pay(p, c); p.banished.splice(p.banished.indexOf(c), 1); g.sarc.get(x.card).splice(g.sarc.get(x.card).indexOf(c), 1); await g.playFree(p, c, BASE); } }] });
+      run: async (g, p, x) => { const L = ((g.sarc && g.sarc.get(x.card)) || []).filter((c) => p.banished.includes(c) && g.canPay(p, c)); const [c] = L.length ? await g.pickCards(p, L, { min: 1, max: 1, title: "Play a banished unit", def: [maxBy(L, (k) => k.might)] }) : []; if (!c) return; g.pay(p, c); p.banished.splice(p.banished.indexOf(c), 1); g.sarc.get(x.card).splice(g.sarc.get(x.card).indexOf(c), 1); await g.playFree(p, c, null); } }] });
   S("Demacian Standard", { full: true, prof: { onCombat: async (g, q, c, loc, att) => { const b = g.battlefields.find((bb) => bb.gear.some((d) => d.card === c)); if (!b || b.idx !== loc || att !== q.idx) return; const u = await g.choose(q, g.unitsOf(q.idx, loc), { score: (v) => v.might, label: "+2 Might" }); tempM(u, 2); } },
     hold: async (g, p, x) => { if (x.card && await g.yes(p, "Demacian Standard: return to hand?", false)) await gearToHand(g, x.card); } });
   S("Detonation Amplifier", { full: true, prof: { dkHere: true }, play: async (g, p, x) => { if (await g.yes(p, "Detonation Amplifier: kill one of your units or gear to draw 1?", g.allGear(p.idx).some((c) => c.isToken)) && await killFriendlyAny(g, p, x.card)) g.draw(p, 1); } });
   S("Dockside Lock-Up", { full: true, play: async (g, p, x) => { const loc = here(g); if (loc == null) return; const cs = g.unitsAt(loc); const u = await g.choose(p, cs.filter((v) => v.owner === p.idx || !v.untgt), { score: (v) => (v.owner !== p.idx ? 100 : 0) + val(v), label: "banish" }); if (!u) return; const c = u.card; g.banishU(u); (g.lockup ||= new Map()).set(x.card, { card: c, owner: u.owner }); },
-    hold: async (g, p, x) => { const L = g.lockup && g.lockup.get(x.card); if (!L) return; await g.killGear(x.card); g.lockup.delete(x.card); const o = g.players[L.owner]; const i = o.banished.lastIndexOf(L.card); if (i < 0 || L.card.isToken) return; o.banished.splice(i, 1); await g.playFree(p, L.card, BASE); } });
+    hold: async (g, p, x) => { const L = g.lockup && g.lockup.get(x.card); if (!L) return; await g.killGear(x.card); g.lockup.delete(x.card); const o = g.players[L.owner]; const i = o.banished.lastIndexOf(L.card); if (i < 0 || L.card.isToken) return; o.banished.splice(i, 1); await g.playFree(p, L.card, null); } });
   S("Edge of Night", { play: async (g, p, x) => { const loc = here(g); if (!x.hidden || loc == null || !p.gear.includes(x.card)) return; const u = await g.choose(p, g.unitsOf(p.idx, loc), { score: (v) => v.might, label: "attach Edge of Night" }); if (u) g.attach(p, x.card, u, "Hidden"); } });
   S("Endless Riches", { full: true, prof: { skipDraw: true, trashAll: true, onLeave: async (g, q) => { if (!q.gear.some((c) => c.name === "Endless Riches")) { delete q.trash.push; q._trashPush = null; } } }, play: async (g, p) => {
     p.banished.push(...p.hand.splice(0), ...p.trash.splice(0)); g.log(`${g.pname(p)} banished their hand and trash`, "play", { p: p.idx }); g.burn(p, 7);
@@ -1249,7 +1254,7 @@
     endturn: async (g, p) => { const c = p.gear.find((k) => k.name === "Glowstone"); if (!c) return; await g.killGear(c); const sv = g._actor; g._actor = null; for (const u of g.mine(p)) g.dmg(u, 5); g._actor = sv; } });
   S("Gravity Field", { prof: { moveToll: true } });
   S("Gutter Palace", { full: true, beginning: async (g, p) => { if (p.hand.length === 4 && g.mine(p).filter(atBf).length === 4) { g.log(`${g.pname(p)} meets the Gutter Palace condition!`, "score", { p: p.idx }); g.end(p.idx, "Gutter Palace"); } },
-    abilities: [{ exhaust: true, text: "Discard 1, {T}: Play a 1 Might Bird unit token with [Deflect].", val: 1, canUse: (g, p) => p.hand.length > 0, run: async (g, p) => { await discard(g, p, 1); g.token(p, 1, "Bird", BASE, false, { deflect: true }); } }] });
+    abilities: [{ exhaust: true, text: "Discard 1, {T}: Play a 1 Might Bird unit token with [Deflect].", val: 1, canUse: (g, p) => p.hand.length > 0, run: async (g, p) => { await discard(g, p, 1); g.token(p, 1, "Bird", await g.tokLoc(p, 1, "Bird"), false, { deflect: true }); } }] });
   S("Helm of Suppression", { full: true, prof: { spellTax: (g, c) => (gEmp(g, c) ? { energy: 1, power: 1 } : { energy: 1 }) }, abilities: [empAb({ energy: 4, power: 1, domains: ["Calm"] }, "4{Calm}")] });
   S("Hextech Disc", { full: true, abilities: [empAb({ exhaust: true }, "{T}"), disempAb({ energy: 1, exhaust: true }, "Disempower this, 1, {T}: Play a 3 Might Mech unit token to your base.", mech3, 2)] });
   S("Questionable Tome", { full: true, abilities: [empAb({ exhaust: true }, "{T}"), disempAb({ energy: 1, exhaust: true }, "Disempower this, 1, {T}: Draw 1.", async (g, p) => g.draw(p, 1), 1)] });
@@ -1303,8 +1308,8 @@
     run: async (g, p) => { await discard(g, p, 1); const u = await g.choose(p, g.mine(p), { score: (v) => (atBf(v) ? 10 : 0) + v.might, label: "protection" }); if (u) u.wdHook = { turn: g.turn, fn: async (g2, v) => { const q = g2.players[v.owner]; if (!await payIf(g2, q, { power: 1, domains: ["Fury"] }, `Pay {Fury} so ${v.card.name} returns exhausted to base?`)) return false; v.damage = 0; v.exhausted = true; v.loc = BASE; g2.log(`${v.card.name} returns to base instead of dying`, "move"); return true; } }; } }] });
   S("Whirling Twirligig", { full: true, abilities: [
     { exhaust: true, text: "{T}: Play a Gold gear token exhausted.", val: 0.5, run: async (g, p) => g.gainGold(p, false) },
-    { exhaust: true, text: "Kill a friendly gear, {T}: Play a 1 Might Recruit unit token.", val: 0.3, canUse: (g, p, a) => g.allGear(p.idx).some((c) => c !== a.card), run: async (g, p, x) => { const gs = g.allGear(p.idx).filter((c) => c !== x.card); const [c] = await g.pickCards(p, gs, { min: 1, max: 1, title: "Destroy gear (cost)", def: [gs.find((k) => k.isToken) || gs[0]] }); if (!c) return; await g.killGear(c); g.token(p, 1, "Recruit"); } },
-    { exhaust: true, text: "Kill a friendly unit, {T}: Play a 3 Might Mech unit token.", val: 0.6, canUse: (g, p) => g.mine(p).length > 0, run: async (g, p) => { g.killU(await g.choose(p, g.mine(p), { score: (u) => -val(u), label: "kill (cost)" })); await g.cleanup(); await mech3(g, p); } }] });
+    { exhaust: true, text: "Kill a friendly gear, {T}: Play a 1 Might Recruit unit token.", val: 0.3, canUse: (g, p, a) => g.allGear(p.idx).some((c) => c !== a.card), run: async (g, p, x) => { const gs = g.allGear(p.idx).filter((c) => c !== x.card); const [c] = await g.pickCards(p, gs, { min: 1, max: 1, title: "Destroy gear (cost)", def: [gs.find((k) => k.isToken) || gs[0]] }); if (!c) return; await g.killGear(c); g.token(p, 1, "Recruit", await g.tokLoc(p, 1, "Recruit")); } },
+    { exhaust: true, text: "Kill a friendly unit, {T}: Play a 3 Might Mech unit token.", val: 0.6, canUse: (g, p) => g.mine(p).length > 0, run: async (g, p) => { g.killU(await g.choose(p, g.mine(p), { score: (u) => -val(u), label: "kill (cost)" })); await g.cleanup(); await mech3(g, p, null); } }] });
   S("Zero Point Inflection", { prof: { onBigDraw: async (g, p, c) => { for (const k of p.hand.splice(0)) { p.trash.push(k); await g.discarded(p, k); } await g.afterDiscard(p); await g.killGear(c); await g.fx(opp(g, p), "point", 1); } } });
   S("Neeko - Blending In", { full: true, play: async (g, p, x) => {
     const L = p.neekoPool || []; if (!L.length || !x.src) return; // the legend stays in your Legend Zone while this Neeko is on the board
@@ -1400,7 +1405,7 @@
     const u = g.token(p, 0, "Reflection", loc, true); u.card = { ...t.card, isToken: true }; u.temporary = true; g.log(`Reflection becomes a copy of ${t.card.name}`, "play", { p: p.idx, loc }); };
   S("LeBlanc - Deceiver", { full: true, conquer: leblanc, hold: leblanc });
   S("Leona - Radiant Dawn", { full: true, stun: async (g, p) => { const u = await g.choose(p, g.mine(p).filter((v) => !v.buffed), { score: (v) => v.might, label: "buff (Leona)" }); if (u) { u.buffed = true; g.log(`Leona: ${u.card.name} is buffed`, "play", { p: p.idx }); } } });
-  S("Lillia - Bashful Bloom", { full: true, abilities: [LA(":rb_energy_4:, {T}: Play a ready 3 Might Sprite unit token with [Temporary]. This ability costs :rb_energy_1: less for each friendly unit with [Temporary].", async (g, p) => sprite(g, p),
+  S("Lillia - Bashful Bloom", { full: true, abilities: [LA(":rb_energy_4:, {T}: Play a ready 3 Might Sprite unit token with [Temporary]. This ability costs :rb_energy_1: less for each friendly unit with [Temporary].", async (g, p) => sprite(g, p, null),
     { energy: 4, val: 2, costFn: (g, p) => Math.max(0, 4 - g.unitsOf(p.idx).filter((u) => u.temporary).length) }) ] });
   S("Lucian - Purifier", { full: true, prof: { legAura: (g, L, u) => { const n = (u.equipment || []).length; return n ? { assault: n } : null; } } });
   S("Lux - Lady of Luminosity - Starter", { full: true, cast_spell: async (g, p) => { const c = g._lastPlayed; if (c && c.energy >= 5) g.draw(p, 1); } });
@@ -1424,7 +1429,7 @@
   S("Rek'Sai - Void Burrower", { full: true, conquer: async (g, p, x) => { if (!p.library.length || !await mayEx(g, p, x, "exhaust to reveal the top 2 cards?")) return;
     const top = g.top(p, 2); g.log(`${g.pname(p)} reveals ${top.map((c) => c.name).join(", ")}`, "play", { p: p.idx }); onRevealed(g, p, top);
     const ok = top.filter((c) => c.type !== "Rune" && g.canPay(p, c)); const [c] = ok.length ? await g.pickCards(p, ok, { min: 0, max: 1, title: "Play one (paying its cost)", def: [maxBy(ok, (k) => k.energy + k.power)] }) : [];
-    if (c) { g.takeFromDeck(p, c); g.pay(p, c); await g.playFree(p, c, BASE); }
+    if (c) { g.takeFromDeck(p, c); g.pay(p, c); await g.playFree(p, c, null); }
     g.recycleCards(p, top.filter((k) => k !== c && p.library.includes(k))); } });
   S("Renata Glasc - Chem-Baroness", { full: true, prof: { goldBonus: true }, hold: async (g, p, x) => { if (await mayEx(g, p, x, "exhaust to get an exhausted Gold?")) g.gainGold(p, false); } });
   S("Rengar - Pridestalker", { full: true, cast_unit: async (g, p) => { const u = await g.choose(p, g.units, { score: (v) => (v.owner === p.idx ? 100 : 0) + (atBf(v) ? 10 : 0) + v.might, label: "+1 Might" }); if (u) { u.temp += 1; g.log(`Rengar: ${u.card.name} +1 Might`, "play", { p: p.idx }); } } });
@@ -1566,7 +1571,7 @@
   SB("The Grand Plaza", { hold: async (g, p) => { const b = g._scoreBf; if (b && myHere(g, p, b).length >= 7) { g.log(`${g.pname(p)} holds The Grand Plaza with 7+ units and wins!`, "score", { p: p.idx }); g.end(p.idx, "The Grand Plaza"); } } });
   SB("The Papertree", { hold: async (g, p) => { for (const q of g.players) chanEx(g, q, 1); g.log(`Each player channels 1 rune exhausted (The Papertree)`, "play", { p: p.idx }); } });
   SB("Threshold of the Gray", { prof: { bfCombat: async (g, b, att, def) => { for (const q of [att, def]) q.pool.push({ e: true }); g.log(`Attacker and defender each add 1 Energy (Threshold of the Gray)`, "combat", { loc: b.idx }); } } });
-  SB("Trapping Grounds", { conquer: async (g, p) => { const le = g.lastExcess; if (le && le.turn === g.turn && le.att === p.idx && le.n >= 3) { g.token(p, 1, "Bird", BASE, false, { deflect: true }); g.log(`${g.pname(p)} plays a 1 Might Bird with Deflect (Trapping Grounds)`, "play", { p: p.idx }); } } });
+  SB("Trapping Grounds", { conquer: async (g, p) => { const le = g.lastExcess; if (le && le.turn === g.turn && le.att === p.idx && le.n >= 3) { g.token(p, 1, "Bird", await g.tokLoc(p, 1, "Bird"), false, { deflect: true }); g.log(`${g.pname(p)} plays a 1 Might Bird with Deflect (Trapping Grounds)`, "play", { p: p.idx }); } } });
   SB("Treasure Hoard", { conquer: async (g, p) => { if (await payIf(g, p, { energy: 1 }, "Treasure Hoard: pay 1 for a Gold token?")) g.gainGold(p, false); } });
   SB("Trifarian War Camp", { prof: { bfAura: () => ({ might: 1 }) } });
   SB("Valley of Idols", { prof: { bfOnPlay: async (g, b, p, card, u) => { if (!u || u.buffed) return;
@@ -1595,7 +1600,7 @@
   S("Rabadon's Deathcrown (equip)", { full: true, prof: { bonusDmg: () => 3 } });
   const lastRites = async (g, p) => { const us = p.trash.filter((c) => c.type === "Unit" && g.canPay(p, c)); if (!us.length) return;
     const [c] = await g.pickCards(p, us, { min: 0, max: 1, title: "Last Rites: play a unit from your trash", def: [maxBy(us, (k) => k.might)] }); if (!c) return;
-    g.pay(p, c); p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, BASE); };
+    g.pay(p, c); p.trash.splice(p.trash.indexOf(c), 1); await g.playFree(p, c, null); };
   S("Last Rites (equip)", { full: true, conquer: lastRites, hold: lastRites });
   const skyfall = (other) => async (g, p, x) => { const me = x.src; if (!me || me._skyf) return; const effs = me.prof.effects.filter((e) => e.trigger === other); if (!effs.length) return; me._skyf = true; try { await g.resolve(p, effs, other, null, me); } finally { me._skyf = false; } };
   S("Skyfall of Areion (equip)", { full: true, conquer: skyfall("hold"), hold: skyfall("conquer") });
@@ -1610,20 +1615,20 @@
   S("Dazzling Aurora", { full: true, endturn: async (g, p) => { const seen = []; let u = null;
     while (p.library.length) { const c = p.library.pop(); if (c.type === "Unit") { u = c; break; } seen.push(c); }
     g.log(`${g.pname(p)} reveals ${seen.length + (u ? 1 : 0)} card(s) (Dazzling Aurora)${u ? ": " + u.name : ""}`, "play", { p: p.idx });
-    p.library.unshift(...seen); if (u) await g.playFree(p, u, BASE); } });
+    p.library.unshift(...seen); if (u) await g.playFree(p, u, null); } });
   S("Baited Hook", { full: true, abilities: [{ energy: 1, power: 1, domains: ["Order"], exhaust: true, text: ":rb_energy_1:{Order}, {T}: Kill a friendly unit. Look at the top 5, you may banish a unit with Might up to 1 more and play it free.", val: 0.3,
     canUse: (g, p) => g.mine(p).length > 0,
     run: async (g, p) => { const k = await g.choose(p, g.mine(p), { score: (u) => -val(u), label: "kill" }); if (!k) return; const m = k.might; g.killU(k); await g.cleanup();
       const top = g.top(p, 5), ok = top.filter((c) => c.type === "Unit" && (c.might || 0) <= m + 1);
       const [c] = ok.length ? await g.pickCards(p, ok, { min: 0, max: 1, title: "Baited Hook: play a unit", def: [maxBy(ok, (x) => x.might)] }) : [];
-      if (c) { g.takeFromDeck(p, c); await g.playFree(p, c, BASE); } g.recycleCards(p, top.filter((x) => x !== c)); } }] });
+      if (c) { g.takeFromDeck(p, c); await g.playFree(p, c, null); } g.recycleCards(p, top.filter((x) => x !== c)); } }] });
   S("Zhonya's Hourglass", { prof: { zhonya: true } });
   S("Stealthy Pursuer", { full: true, prof: { pursue: true } });
   S("Jagged Cutlass (equip)", { full: true, prof: { noEnemyMove: () => true } });
   S("Experimental Hexplate (equip)", { full: true });
   S("Nocturne - Horrifying", { prof: { seenPlay: async (g, p, c) => { const k = { energy: 0, power: 1, domains: [], use: "other" };
     if (!g.canPay(p, k) || !await g.yes(p, "Nocturne - Horrifying is on top of your deck: play it for 1 Power?")) return;
-    g.pay(p, k); g.takeFromDeck(p, c); g.log(`${g.pname(p)} plays Nocturne - Horrifying from the deck for 1 Power`, "play", { p: p.idx }); await g.playFree(p, c, BASE); } } });
+    g.pay(p, k); g.takeFromDeck(p, c); g.log(`${g.pname(p)} plays Nocturne - Horrifying from the deck for 1 Power`, "play", { p: p.idx }); await g.playFree(p, c, null); } } });
   S("Shady Spectacles", { full: true, prof: { onAttachSelf: async (g, h, c) => { const p = g.players[h.owner], cands = g.mine(p).filter((u) => u !== h);
     const t = await g.choose(p, cands, { score: (u) => u.might * 10 + (u.card.energy || 0), label: "copy" }); if (!t) return;
     const orig = h.card._orig || h.card; h.card = { ...(t.card._orig || t.card), isToken: orig.isToken, _orig: orig, _copyBy: c };
@@ -1635,5 +1640,5 @@
   S("The Zero Drive", { full: true, abilities: [{ energy: 3, power: 0, domains: ["Mind"], text: ":rb_energy_3:{Mind}, Banish this: Play all units banished with this, ignoring their costs.", val: 0.5,
     canUse: (g, p, a) => (zd.get(a.card) || []).some((x) => p.banished.includes(x)),
     run: async (g, p, x0) => { const c = x0.card; if (!c) return; const list = (zd.get(c) || []).filter((x) => p.banished.includes(x)); zd.delete(c); g.removeGear(c); p.banished.push(c); g.log(`${g.pname(p)} banishes The Zero Drive`, "play", { p: p.idx });
-      for (const x of list) { p.banished.splice(p.banished.indexOf(x), 1); await g.playFree(p, x, BASE); } } }] });
+      for (const x of list) { p.banished.splice(p.banished.indexOf(x), 1); await g.playFree(p, x, null); } } }] });
 })(typeof module !== "undefined" ? require("./engine.js") : RB);
