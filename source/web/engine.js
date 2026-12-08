@@ -2788,7 +2788,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
   }
 
   // Medium: the greedy bot with noise. It sometimes skips a good play, a move or a reaction.
-  GreedyAgent.T = { W: 0.16, Wl: 0.1, hold: 0.9, opp: 1, trN: 1, trX: 1, bad: 3, thr: 0.05, ks: 0, kp: 1, dp: 0, dpf: 0.3, look: 1, ms: 250, mn: 3, var: 2, mul: 0, sd: 1, sdk: 3, sdh: 0.05, mv: 1, mk: 5, mh: 0.05, depth: 0, rk: 6, rn: 5, rh: 0.05, rstop: 0, cl: 1, ep: 0, em: 0.15, eh: 0.3, er: 0.35, ec: 0.6 };
+  GreedyAgent.T = { W: 0.16, Wl: 0.1, hold: 0.9, opp: 1, trN: 1, trX: 1, bad: 3, thr: 0.05, ks: 0, kp: 1, dp: 0, dpf: 0.3, look: 1, ms: 250, mn: 3, var: 2, mul: 0, sd: 1, sdk: 3, sdh: 0.05, mv: 1, mk: 5, mh: 0.05, depth: 0, rk: 6, rn: 5, rh: 0.05, rstop: 0, cl: 1, ep: 0.5, em: 0.15, eh: 0.3, er: 0.35, ec: 0.6 };
   class MediumAgent extends GreedyAgent {
     get look() { return false; }
     value(g, p, c, effOverride = null) {
