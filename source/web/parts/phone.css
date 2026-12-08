@@ -1,0 +1,126 @@
+/* ================= Phone held sideways (body.land, ~640-940 x 320-430 css px) =================
+   Real size, no zoom: HUDs in a narrow left column, the table in the middle, the hand as a list of
+   tappable rows on the right, a one-line action bar at the bottom. Everything sized for a thumb. */
+body.land.ingame { --lw: 118px; --hw: 172px; --ab: 44px; --bh: 74px; overflow: hidden; }
+body.land.ingame .wrap { zoom: 1; max-width: none; padding: 0 max(4px, env(safe-area-inset-right)) 0 max(4px, env(safe-area-inset-left)); }
+body.land .L-panorama .arena { height: calc(100dvh - var(--abh, 50px)); margin: 0; padding: 4px 0; gap: 4px; box-sizing: border-box;
+  grid-template-columns: var(--lw) minmax(0, 1fr) var(--hw); grid-template-rows: var(--bh) minmax(0, 1fr) minmax(0, 1fr) var(--bh);
+  grid-template-areas: "bothud botbase hand" "bothud bfs hand" "myhud bfs hand" "myhud mybase hand"; align-items: stretch; overflow: hidden; }
+body.land .L-panorama .a-log { display: none; }
+body.land .L-panorama .a-bothud { grid-area: bothud; min-height: 0; overflow: hidden; }
+body.land .L-panorama .a-myhud { grid-area: myhud; align-self: end; min-height: 0; overflow: hidden; }
+body.land .L-panorama .a-botbase, body.land .L-panorama .a-mybase { min-height: 0; overflow: hidden; }
+body.land .hud .hudrow > span:not(:last-child):not(.cardback), body.land .hud.bot .hudrow > span { display: none; }
+body.land .hud .runerow > .runes:empty::after { content: ""; }
+body.land .L-panorama .a-bfs { grid-area: bfs; min-height: 0; }
+body.land .L-panorama .a-hand { grid-area: hand; min-height: 0; display: flex; flex-direction: column; padding: 0; margin: 0; background: none; }
+
+/* HUD: avatar + points on one line, then runes; the rest small. */
+body.land .hud { grid-template-columns: 34px minmax(0, 1fr); gap: 2px 6px; padding: 4px 5px; }
+body.land .hud .avwrap, body.land .hud .avatar { width: 34px; height: 34px; }
+body.land .hud .avatar span { font-size: .7rem; }
+body.land .hud .nm { font-size: .78rem; } body.land .hud .nm small { font-size: .58rem; }
+body.land .hud .track { display: none; }
+body.land .L-panorama .hud .bigpts { grid-column: 2; grid-row: 2; font-size: 1.35rem; text-align: left; display: flex; gap: 3px; align-items: baseline; min-width: 0; }
+body.land .hud .avwrap { grid-row: 1 / span 2; align-self: center; }
+body.land .bigpts small { display: inline; font-size: .5rem; }
+body.land .hudrow { font-size: .64rem; gap: 1px 7px; line-height: 1.5; }
+body.land .hudrow .hudbtn { padding: 2px 0; }
+body.land .hud .cardback { display: none; }
+body.land .hud .chip { font-size: .62rem; padding: 3px 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.land .runerow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; }
+body.land .runerow .energy { font-size: .8rem; display: flex; align-items: baseline; gap: 1px; }
+body.land .runerow .energy small { font-size: .5rem; margin-left: 2px; }
+body.land .L-panorama .rc, body.land .L-panorama .hud.me .rc { --rw: 24px; }
+body.land .runerow .runes { display: flex; flex-wrap: wrap; gap: 3px; }
+
+/* Bases and battlefields */
+body.land .zone { min-height: 0; padding: 12px 3px 3px; gap: 4px; }
+body.land .zone .zl { font-size: .5rem; top: 2px; left: 6px; }
+body.land .zone > .zu { gap: 4px; }
+body.land .zone .emptyz { font-size: .62rem; }
+body.land .zone > .zp { padding: 0 0 0 6px; margin-left: 4px; gap: 5px; }
+body.land .tpile { width: 34px; height: 47px; }
+body.land .tpile b { font-size: .8rem; }
+body.land .tpile small { display: none; }
+body.land .zone > .zg { padding: 0 0 0 6px; }
+body.land .zone > .zg .gtile + .gtile { margin-left: -26px; }
+body.land .unit { --uw: 64px; }
+body.land .unit.gtile { width: 50px; height: 50px; }
+body.land .unit .un { font-size: .56rem; padding: 10px 3px 3px; }
+body.land .unit .mi { min-width: 22px; height: 22px; font-size: .82rem; }
+body.land .unit .tags i { transform: scale(.85); }
+body.land .L-panorama .bfs { gap: 5px; height: 100%; }
+body.land .bf { grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr) auto; min-height: 0; }
+body.land .L-panorama .bf .half, body.land .bf .half { min-height: 62px; padding: 3px 2px; gap: 3px; }
+body.land .bfstrip { margin: 0 4px; padding: 2px 6px 2px 2px; gap: 6px; }
+body.land .bfstrip .bfcard { height: 34px; }
+body.land .bfstrip .bfinfo { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+body.land .bfstrip .bfinfo b { font-size: .74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.land .bfstrip .bfinfo small { display: none; }
+body.land .bfstrip .bfinfo .ctl2 { font-size: .52rem; align-self: flex-start; }
+body.land .bf .send, body.land .zone .send { font-size: .78rem; padding: 6px 10px; min-height: 32px; }
+body.land .bf .send { margin: 0 4px 4px; }
+body.land .bf .sdtag { font-size: .5rem; }
+
+/* Hand: a column of rows (cost, name, might) over the card art. Tap = Play / Show card menu. */
+body.land .a-hand .handlbl { font-size: .55rem; padding: 0 2px 3px; letter-spacing: .1em; }
+body.land .L-panorama .a-hand .hand, body.land .a-hand .hand { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; flex-wrap: nowrap; gap: 4px;
+  overflow-x: hidden; overflow-y: auto; padding: 2px 3px 6px; scroll-snap-type: none; justify-content: flex-start; align-items: stretch; -webkit-overflow-scrolling: touch; }
+body.land .a-hand .hand > .cf, body.land .L-panorama .hand .cf { --w: 150px; flex: 0 0 auto; width: 100%; height: 46px; margin: 0; transform: none; }
+body.land .hand > .cf.rb .fr { border-radius: 7px; }
+body.land .hand > .cf .art { inset: 0 !important; border-radius: 0; }
+body.land .hand > .cf .art .crop { object-fit: cover; object-position: 50% 22%; }
+body.land .hand > .cf .art .ini { display: none; }
+body.land .hand > .cf .art svg { display: none; }
+body.land .hand > .cf .inr::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(90deg, rgba(6,9,14,.15) 0 30px, rgba(6,9,14,.82) 46%, rgba(6,9,14,.55)); }
+body.land .hand > .cf .ty, body.land .hand > .cf .tx, body.land .hand > .cf .ft, body.land .hand > .cf .dico, body.land .hand > .cf .champ { display: none; }
+body.land .hand > .cf .inr:not(:has(.crop))::before { display: none; }
+body.land .hand > .cf.rb .nb { position: absolute; z-index: 4; left: 36px; right: 34px; top: 0; bottom: 0; height: auto; padding: 0; background: none; box-shadow: none;
+  display: flex; align-items: center; font-size: .8rem; line-height: 1.1; white-space: normal; overflow: hidden; text-shadow: 0 1px 2px #000; }
+body.land .hand > .cf.rb .cost { left: 4px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: row !important; align-items: center; gap: 1px; }
+body.land .hand > .cf.rb .cost .pw + .pw { margin-left: -6px; }
+body.land .hand > .cf.rb .cost .e { width: 26px; height: 26px; font-size: .9rem; border-width: 2px; }
+body.land .hand > .cf.rb.t-gear .cost .e { width: 28px; height: 28px; }
+body.land .hand > .cf.rb .cost .pw { width: 14px; height: 14px; }
+body.land .hand > .cf.rb:has(.cost .pw) .nb { left: 50px; }
+body.land .hand > .cf.rb:has(.cost .pw + .pw) .nb { left: 62px; }
+body.land .hand > .cf.rb .mt { left: auto; right: 3px; top: 50%; transform: translateY(-50%); width: 30px; height: 22px; clip-path: none; border-radius: 4px; }
+body.land .hand > .cf.rb .mt .ri { width: 10px; height: 10px; }
+body.land .hand > .cf.rb .mt span { font-size: .85rem; }
+body.land .hand > .cf.rb::before { display: none; }
+body.land .hand > .cf.ok .fr { box-shadow: 0 0 0 2px var(--glow-ok), 0 0 10px var(--glow-ok); }
+body.land .hand > .cf:hover, body.land .hand > .cf:focus-visible { transform: none; }
+body.land .hand > .emptyz { padding: 10px 4px; font-size: .7rem; }
+
+/* Action bar: one line, menu + prompt + buttons. The last log lines live in the menu (Game log). */
+body.land.ingame .actionbar { padding: 3px max(6px, env(safe-area-inset-right)) max(3px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
+body.land.ingame .actionbar .in { zoom: 1; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto; gap: 8px; min-height: 38px; }
+body.land .actionbar .recent { display: none; }
+body.land .actionbar .prompt { grid-column: 2; grid-row: 1; font-size: .78rem; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+body.land .actionbar .btns { grid-column: 3; grid-row: 1; flex-direction: row; gap: 6px; }
+body.land .actionbar .btns button { padding: 8px 12px; font-size: .8rem; min-height: 36px; white-space: nowrap; }
+body.land .actionbar .gmenu { width: 38px; height: 36px; }
+
+/* Overlays */
+body.land .banner { top: 40%; }
+body.land .banner div { font-size: 1.6rem; padding: 6px 30px; }
+body.land.ingame .sheet { max-height: 92dvh; }
+@media (max-height: 360px) { body.land.ingame { --bh: 64px; } body.land .unit { --uw: 56px; } body.land .L-panorama .bf .half, body.land .bf .half { min-height: 52px; } body.land .bfstrip .bfcard { height: 28px; } }
+body.land .runerow .emptyz { font-size: .62rem; }
+/* Card sheet: card on the left (fits the height), info and Play buttons on the right, no scrolling. */
+body.land .sheet:has(> .bigcard) { max-width: 760px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-content: start; }
+body.land .sheet > .bigcard { grid-column: 1; grid-row: 1 / span 20; padding: 0; align-self: start; }
+body.land .sheet > .bigcard .cf { --w: min(230px, calc((92dvh - 34px) / 1.396)); }
+body.land .sheet > .bigcard .bfcard { width: min(300px, 40vw) !important; }
+body.land .sheet:has(> .bigcard) > :not(.bigcard) { grid-column: 2; }
+body.land .sheet:has(> .bigcard) .btns { flex-direction: column; align-items: stretch; }
+body.land .sheet:has(> .bigcard) .btns button { min-height: 42px; }
+body.land .sheet .mull .cf { --w: min(118px, calc((100dvh - 150px) / 1.396)); }
+body.land .sheet .mull { gap: 8px; padding: 4px 0; flex-wrap: nowrap; }
+body.land.ingame .sheet h3 { font-size: 1rem; margin: 0 0 4px; }
+body.land.ingame .sheet h3::after, body.land.ingame .sheet h3 + hr { display: none; }
+body.land.ingame .sheet .note { margin: 2px 0; font-size: .74rem; }
+body.land .sheet .firstbanner { display: inline-block; margin: 0 0 4px; padding: 3px 12px; font-size: .78rem; }
+body.land.ingame .sheet { padding-top: 8px; padding-bottom: 8px; }
+body.land.ingame .sheet .btns button { min-height: 40px; }

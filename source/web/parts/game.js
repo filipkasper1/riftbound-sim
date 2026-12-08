@@ -1072,7 +1072,7 @@ function dragTick() {
 // ------------------------------------------------------------------ Hearthstone-style hand (Settings: "Fanned hand")
 // The hand is an arc of overlapping cards. Hovering (mouse) or sliding a finger along it raises and enlarges one card
 // and pushes its neighbours aside; the rest of the table is untouched.
-const fanOn = () => !!SET.fan;
+const fanOn = () => !!SET.fan && !document.body.classList.contains("land"); // phone landscape uses the hand list (phone.css)
 const hf = { key: null, big: false };
 const handKey = (c) => (c.dataset.champ ? "c" : c.dataset.hand);
 const handCards = () => [...document.querySelectorAll("#board .hand > .cf")];

@@ -32,7 +32,7 @@ const UIZ = () => (document.body.classList.contains("ingame") ? uiz : 1);
 function applyUiScale() {
   const s = store.get("rb-uiscale") || "auto", w = innerWidth, h = innerHeight;
   let z = 1;
-  if (s === "auto") { if (w >= 1100 && h >= 600) z = Math.max(1, Math.min(2.8, w / DESIGN.w, h / DESIGN.h)); else if (phoneLand()) z = Math.max(0.5, Math.min(1, w / DESIGN.w)); }
+  if (s === "auto") { if (w >= 1100 && h >= 600) z = Math.max(1, Math.min(2.8, w / DESIGN.w, h / DESIGN.h)); }
   else z = +s || 1;
   uiz = Math.round(z * 100) / 100;
   document.documentElement.style.setProperty("--uiz", uiz);
@@ -45,19 +45,21 @@ function applyUiScale() {
 const phoneLand = () => Math.min(window.screen.width, window.screen.height) < 600 && matchMedia("(orientation: landscape)").matches;
 function setViewport() {
   const m = document.querySelector('meta[name="viewport"]'); if (!m) return;
-  const want = phoneLand() ? "width=1280, viewport-fit=cover" : "width=device-width, initial-scale=1, viewport-fit=cover";
+  const want = "width=device-width, initial-scale=1, viewport-fit=cover"; // phones in landscape get their own layout (body.land, phone.css)
   if (m.getAttribute("content") !== want) m.setAttribute("content", want);
 }
 setViewport(); addEventListener("orientationchange", () => setTimeout(() => { setViewport(); applyUiScale(); }, 150));
 matchMedia("(orientation: landscape)").addEventListener?.("change", () => { setViewport(); setTimeout(applyUiScale, 150); });
 function fitUi() {
-  if ((store.get("rb-uiscale") || "auto") !== "auto" || !document.body.classList.contains("ingame")) return;
-  const w = innerWidth, h = innerHeight, wrap = document.querySelector(".wrap"), bar = $("actionbar");
   const land = phoneLand(); document.body.classList.toggle("land", land);
-  if (!wrap || !bar || (!land && (w < 1100 || h < 600))) return;
+  if (land && uiz !== 1) { uiz = 1; document.documentElement.style.setProperty("--uiz", 1); }
+  if ((store.get("rb-uiscale") || "auto") !== "auto" && !land || !document.body.classList.contains("ingame")) return;
+  const w = innerWidth, h = innerHeight, wrap = document.querySelector(".wrap"), bar = $("actionbar");
+  if (land) { if (bar) document.body.style.setProperty("--abh", bar.offsetHeight + "px"); return; } // phone landscape: own layout at real size, no zoom
+  if (!wrap || !bar || w < 1100 || h < 600) return;
   const r = wrap.getBoundingClientRect(), natural = (r.height + Math.max(0, r.top + scrollY)) / uiz; // .wrap already reserves room for the bar (padding-bottom)
   if (!natural) return;
-  const want = Math.max(land ? 0.5 : 0.7, Math.min(land ? 1 : 2.8, w / DESIGN.w, (h - 4) / natural));
+  const want = Math.max(0.7, Math.min(2.8, w / DESIGN.w, (h - 4) / natural));
   if (want < uiz - 0.005 || want > uiz + 0.06) { uiz = Math.floor(want * 100) / 100; document.documentElement.style.setProperty("--uiz", uiz); document.body.style.setProperty("--abh", bar.offsetHeight + "px"); }
 }
 const FS = {
