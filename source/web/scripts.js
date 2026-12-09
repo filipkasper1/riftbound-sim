@@ -665,8 +665,7 @@
   const chooseOpenBf = (g) => g.battlefields.filter((b) => b.controller === null && !g.unitsAt(b.idx).length);
   S("Ahri - Confident", { prof: { onReduce: async (g, s, u) => { if (u.loc === s.loc) s.temp += 1; } } });
   S("Akali - Brash", { secondmove: async (g, p) => {
-    const c = p.library.pop(); if (!c) return; p.hand.push(c); c._temp = 1; g.log(`${g.pname(p)} banished ${c.name} from the deck: may play it until the end of their turn`, "play", { p: p.idx });
-    (g.endFns ||= []).push(async (gg) => { if (gg.active !== p.idx) return true; delete c._temp; const i = p.hand.indexOf(c); if (i >= 0) { p.hand.splice(i, 1); p.banished.push(c); } });
+    const c = p.library.pop(); if (!c) return; g.banishPlayable(p, c, (gg) => gg.active !== p.idx); g.log(`${g.pname(p)} banished ${c.name} from the deck: may play it until the end of their turn`, "play", { p: p.idx });
   } });
   S("Akali - Silent", { prof: { untargetable: (g, u) => g.combatLoc !== u.loc } });
   S("Akshan - Mischievous", { play: async (g, p, x) => {
@@ -1283,8 +1282,7 @@
   S("Rage Amplifier", { full: true, prof: { gearAura: (g, c) => ({ might: gEmp(g, c) ? 2 : 1 }) }, abilities: [empAb({ energy: 6, power: 1, domains: ["Fury"] }, "6{Fury}")] });
   S("Ravenborn Tome", { full: true, abilities: [{ exhaust: true, text: "{T}: The next spell you play this turn deals 1 Bonus Damage.", val: 0.3, run: async (g, p) => { p.nextBonusT = g.turn; } }] });
   S("Resource Extractor", { full: true, endturn: async (g, p) => { const loc = here(g); if (loc != null && g.battlefields[loc].controller === p.idx) g.gainGold(p, false); } });
-  const anvil = async (g, p) => { const c = p.library.pop(); if (!c) return; p.banished.push(c); g.log(`${g.pname(p)} banished ${c.name} (may play it until the end of their next turn)`, "play", { p: p.idx }); p.banished.splice(p.banished.lastIndexOf(c), 1); p.hand.push(c); c._temp = 1; const t0 = g.turn; // _temp: playable only for now (UI marks it orange)
-    (g.endFns ||= []).push((g2) => { if (g2.active !== p.idx || g2.turn === t0 && g2.active !== p.idx) return true; delete c._temp; const i = p.hand.indexOf(c); if (i >= 0) { p.hand.splice(i, 1); p.banished.push(c); } return false; }); };
+  const anvil = async (g, p) => { const c = p.library.pop(); if (!c) return; g.banishPlayable(p, c, (g2) => g2.active !== p.idx); g.log(`${g.pname(p)} banished ${c.name} (may play it until their next Ending Phase)`, "play", { p: p.idx }); }; // _temp: UI marks it orange
   S("Runeblade Anvil", { full: true, play: anvil, prof: { onLeave: async (g, q) => anvil(g, q) }, abilities: [{ energy: 2, power: 1, domains: ["Fury"], exhaust: true, text: "2{Fury}, {T}: Kill this.", val: 0.5, run: async (g, p, x) => g.killGear(x.card) }] });
   S("Scrutinizing Scope", { full: true, abilities: [{ energy: 1, exhaust: true, text: "1, {T}: An opponent guesses a card type. Reveal the top card: if it has that type, recycle it; otherwise draw it.", val: 0.8,
     run: async (g, p) => { const o = opp(g, p), types = ["Unit", "Spell", "Gear"]; const counts = types.map((t) => p.library.filter((c) => c.type === t).length); const gi = await g.option(o, "Guess the type of the opponent's top card", ["Unit", "Spell", "Gear"], counts.indexOf(Math.max(...counts)));

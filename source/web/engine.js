@@ -826,21 +826,66 @@ const RB = (() => {
       let plan = this.planPay(p, card, accel);
       if (!plan) return false;
       if (plan.srcs.length) { plan.srcs.forEach((a) => this.tapSource(p, a)); plan = this.planPay(p, card, accel, false); }
+      const pk = p._pwPick && p._pwPick.card === card ? p._pwPick.picks : null; p._pwPick = null;
+      if (pk && this.payPicked(p, plan, pk, card)) return true;
       for (const t of plan.used) p.pool.splice(p.pool.indexOf(t), 1);
       { const pw = plan.np + plan.used.filter((t) => !t.e).length; if (pw) { if (p.powT !== this.turn) { p.powT = this.turn; p.powSpent = 0; } p.powSpent += pw; } }
       const doms = plan.doms;
       const ready = p.runes.filter((r) => !r.exhausted).sort((a, b) => doms.has(a.card.domains[0]) - doms.has(b.card.domains[0]));
       ready.slice(0, plan.ne).forEach((r) => (r.exhausted = true));
-      const matching = p.runes.filter((r) => doms.has(r.card.domains[0])).sort((a, b) => b.exhausted - a.exhausted);
+      const need = doms.size > 1 && !p.agent.human ? this.domNeed(p) : null; // bots recycle the colour their hand needs least
+      const matching = p.runes.filter((r) => doms.has(r.card.domains[0])).sort((a, b) => b.exhausted - a.exhausted || (need ? need(a) - need(b) : 0));
       // Rule 164.2: a rune that is still ready is first exhausted for [1] (floating Energy in the pool until end of turn), then recycled for its Power.
       let fl = 0;
       for (const r of matching.slice(0, plan.np)) { if (!r.exhausted) { p.pool.push({ e: true }); fl++; } p.runes.splice(p.runes.indexOf(r), 1); p.runeDeck.push(r.card); p.runeRecT = this.turn; (this._runeRecQ ||= new Set()).add(p.idx); }
       if (fl) this.log(`${this.pname(p)} exhausts ${fl} rune${fl > 1 ? "s" : ""} before recycling: +${fl} floating Energy this turn`, "play", { p: p.idx });
       return true;
     }
+    // How much a rune's colour is still wanted: Power pips of that domain in hand minus runes of it left (higher = keep).
+    domNeed(p) {
+      const want = {}, have = {};
+      for (const c of p.hand) for (const d of c.domains) want[d] = (want[d] || 0) + (c.power || 0) / Math.max(1, c.domains.length);
+      for (const r of p.runes) { const d = r.card.domains[0]; have[d] = (have[d] || 0) + 1; }
+      return (r) => { const d = r.card.domains[0]; return (want[d] || 0) - (have[d] || 0) * 0.25; };
+    }
+    // The player's choice of where each Power comes from: "float" (Power in the pool) or a rune domain to recycle.
+    payPicked(p, plan, picks, card0) {
+      const pwTok = plan.used.filter((t) => !t.e), total = plan.np + pwTok.length;
+      if (picks.length !== total) return false;
+      const fl = picks.filter((x) => x === "float").length, use = this.useOf(card0), toks = p.pool.filter((t) => pwTok.includes(t) || (!t.e && !plan.used.includes(t) && (t.dom === null || plan.doms.has(t.dom)) && this.tokOk(t, use)));
+      if (fl > toks.length) return false;
+      const byD = {}; for (const d of picks) if (d !== "float") byD[d] = (byD[d] || 0) + 1;
+      for (const d in byD) if (!plan.doms.has(d) || p.runes.filter((r) => r.card.domains[0] === d).length < byD[d]) return false;
+      const ready = p.runes.filter((r) => !r.exhausted);
+      if (ready.length < plan.ne) return false;
+      for (const t of plan.used.filter((t) => t.e)) p.pool.splice(p.pool.indexOf(t), 1);
+      for (const t of [...pwTok, ...toks.filter((t) => !pwTok.includes(t))].slice(0, fl)) p.pool.splice(p.pool.indexOf(t), 1);
+      if (total) { if (p.powT !== this.turn) { p.powT = this.turn; p.powSpent = 0; } p.powSpent += total; }
+      ready.sort((a, b) => (byD[a.card.domains[0]] ? 1 : 0) - (byD[b.card.domains[0]] ? 1 : 0)).slice(0, plan.ne).forEach((r) => (r.exhausted = true));
+      let fe = 0;
+      for (const d in byD) for (const r of p.runes.filter((x) => x.card.domains[0] === d).sort((a, b) => b.exhausted - a.exhausted).slice(0, byD[d])) {
+        if (!r.exhausted) { p.pool.push({ e: true }); fe++; }
+        p.runes.splice(p.runes.indexOf(r), 1); p.runeDeck.push(r.card); p.runeRecT = this.turn; (this._runeRecQ ||= new Set()).add(p.idx);
+      }
+      if (fe) this.log(`${this.pname(p)} exhausts ${fe} rune${fe > 1 ? "s" : ""} before recycling: +${fe} floating Energy this turn`, "play", { p: p.idx });
+      return true;
+    }
+    // A card leaves the zone it is played from: champion zone, hand, or banished-but-playable (Runeblade Anvil, Akali).
+    takePlayed(p, card) {
+      if (card === p.championZone) { p.championZone = null; return; }
+      const i = p.hand.indexOf(card); if (i >= 0) { p.hand.splice(i, 1); return; }
+      const j = (p.banPlay || []).indexOf(card); if (j >= 0) { p.banPlay.splice(j, 1); const k = p.banished.indexOf(card); if (k >= 0) { p.banished.splice(k, 1); if (p._banN != null) p._banN--; } }
+    }
+    // "Banish ... You may play that card until ...": the card is banished (banish triggers see it), not in hand (discard can't take it).
+    // keep(g) says whether it may still be played at an Ending Phase.
+    banishPlayable(p, c, keep) {
+      p.banished.push(c); (p.banPlay ||= []).push(c); c._temp = 1;
+      (this.endFns ||= []).push((g2) => { const q = g2.players[p.idx]; if (!(q.banPlay || []).includes(c)) return false; if (keep(g2)) return true; delete c._temp; q.banPlay.splice(q.banPlay.indexOf(c), 1); return false; });
+    }
     playable(p, timing = "main") {
       const c = [...p.hand];
       if (p.championZone) c.push(p.championZone);
+      if (p.banPlay) c.push(...p.banPlay);
       return c.filter((card) => this.timingOk(p, card, timing) && this.canPay(p, card) && this.addCostOk(p, card));
     }
     // Outside your main phase (in a showdown) only Action/Reaction spells, Quick-Draw gear (rule 819) and Ambush units
@@ -999,7 +1044,7 @@ const RB = (() => {
       if (!this.canHide(p, card)) return false;
       const spots = this.hideSpots(p), b = spots.find((x) => x.idx === bfIdx) || spots[0];
       this.pay(p, this.hideCost(p));
-      if (card === p.championZone) p.championZone = null; else p.hand.splice(p.hand.indexOf(card), 1);
+      this.takePlayed(p, card);
       if (b.hidden) b.hidden2 = { card, owner: p.idx, turn: this.turn }; else b.hidden = { card, owner: p.idx, turn: this.turn };
       this.log(`${this.pname(p)} hides a face-down card at ${b.card.name} (Hidden)`, "play", { p: p.idx, loc: b.idx });
       for (const u of this.unitsOf(p.idx)) if (u.prof.onHide) u.exhausted = false; // Katarina - Reckless: "When you hide a card, ready me"
@@ -1116,12 +1161,12 @@ const RB = (() => {
           this._killCut = { card, n: killed.length };
           for (const u of killed) { if (ok.gear) { p.gear.splice(p.gear.indexOf(u), 1); p.hand.push(u); this.log(`${this.pname(p)} returns ${u.name} to hand (additional cost)`, "play", { p: p.idx }); continue; } if (ok.buff) await this.spendBuff(u); else this.killU(u); this.log(`${this.pname(p)} ${ok.buff ? "spends the buff of" : "kills"} ${u.card.name} (additional cost of ${card.name})`, "play", { p: p.idx }); }
         }
-        this._pendTgt = target || null; this._playLoc = loc; this.pay(p, card, accel); this._killCut = null; this._akCut = null; this._pendTgt = undefined; this._playLoc = undefined; this._xpCut = null;
+        this._pendTgt = target || null; this._playLoc = loc; if (opts.pwPick) p._pwPick = { card, picks: opts.pwPick }; this.pay(p, card, accel); this._killCut = null; this._akCut = null; this._pendTgt = undefined; this._playLoc = undefined; this._xpCut = null;
         if (card.type === "Gear" && !card.isToken) p.gearPlayT = this.turn; if (loc !== BASE && (card.type === "Unit" || card.type === "Gear")) (p.playHereT ||= {})[loc] = this.turn; // Ornn's Forge / Hunters' Circle
         for (const u of this.unitsOf(p.idx)) if (u.prof.discountUsed && u.prof.discount(this, p, card, u)) u.prof.discountUsed(this, u); // once-per-turn discounts
         if (card.type === "Spell" && p.nextSpellCutT === this.turn) p.nextSpellCutT = null;
         if (killed.length && !profile(card).optKill.gear) await this.killDead();
-        if (card === p.championZone) p.championZone = null; else p.hand.splice(p.hand.indexOf(card), 1);
+        this.takePlayed(p, card);
       }
       if (target && target.uid != null) await this.chosen(p, target);
       if (card.type === "Spell") for (const [b, f] of this.bfHooks("bfOnSpell")) await f(this, b, p, card, target);

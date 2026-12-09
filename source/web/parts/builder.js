@@ -110,6 +110,7 @@ function bRender(full) {
       <div class="bmix"><span>Units <b>${cnt.Unit}</b></span><span>Spells <b>${cnt.Spell}</b></span><span>Gear <b>${cnt.Gear}</b></span><span>Signatures <b>${bSigs(B)}/3</b></span></div>
       <div class="curve" aria-label="Cost curve">${curve.map((v, i) => `<span title="${v} cards costing ${i}${i === 7 ? "+" : ""} Energy"><i style="height:${(v / mx) * 100}%"></i><small>${i}${i === 7 ? "+" : ""}</small></span>`).join("")}</div></div>
     <div class="legal ${errs.length ? "bad" : "ok"}">${errs.length ? "Illegal: " + esc(errs.slice(0, 3).join("; ")) + (errs.length > 3 ? ` (and ${errs.length - 3} more)` : "") : "Deck is legal"}</div>`;
+  bDeckList(tot);
   // grid
   const list = bPool(), shown = list.slice(0, PAGE * bPage);
   $("bGrid").innerHTML = shown.map((c) => {
@@ -121,6 +122,60 @@ function bRender(full) {
   $("bMore").textContent = `Show more (${list.length - shown.length})`;
 }
 
+// Deck list on the right (Hearthstone-style). Click a row or drag it out of the panel to remove one copy.
+function bDeckRow(c, v, champ = false) {
+  const u = imgUrl(c), d = c.domains[0];
+  const pw = c.power ? `<span class="dp">${Array.from({ length: c.power }, (_, i) => { const dd = c.domains[i % Math.max(1, c.domains.length)] || "Rune"; return `<i class="ri ri-${DOMCOL[dd] ? dd.toLowerCase() : "rune"}"></i>`; }).join("")}</span>` : "";
+  return `<div class="drow${champ ? " champ" : ""}" ${champ ? "" : `data-bdrow="${esc(c.name)}" role="button" tabindex="0" aria-label="${esc(c.name)}, ${v} in deck. Remove one copy"`} title="${esc(c.name)}${champ ? " (champion)" : ""}" style="--g:${dcol(d)};${u ? `--img:url('${u}')` : ""}">
+    <span class="dc">${c.energy}</span>${pw}<span class="dn">${esc(shortName(c))}</span><b class="dx ${champ ? "star" : ""}">${champ ? "★" : v}</b></div>`;
+}
+function bDeckList(tot) {
+  const rows = Object.entries(B.main).map(([k, v]) => [byName(k), v]).filter((x) => x[0]).sort((a, b) => a[0].energy - b[0].energy || a[0].name.localeCompare(b[0].name));
+  const ch = B.champion && byName(B.champion);
+  $("bDeck").innerHTML = `<div class="dhead"><b>${esc(B.name || "Deck")}</b><span class="${tot >= 40 ? "ok" : ""}">${tot} / 40</span></div>
+    ${ch ? `<div class="dgrp">Champion</div><div class="dl">${bDeckRow(ch, 1, true)}</div>` : ""}
+    <div class="dgrp">Main deck</div><div class="dl">${rows.map(([c, v]) => bDeckRow(c, v)).join("") || '<p class="dhint">Add cards from the pool: click + or drag a card here.</p>'}</div>
+    ${rows.length ? '<p class="dhint">Click a card or drag it out of this list to remove one copy.</p>' : ""}`;
+}
+{ // drag rows out of the deck list (and cards from the pool into it)
+  let D = null;
+  const inDeck = (x, y) => { const r = $("bDeck").getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+  const start = (e, el, name, from) => { if (e.button > 0) return; D = { el, name, from, x: e.clientX, y: e.clientY, id: e.pointerId, on: false }; };
+  $("bDeck").addEventListener("pointerdown", (e) => { const r = e.target.closest("[data-bdrow]"); if (r) start(e, r, r.dataset.bdrow, "deck"); });
+  $("bGrid").addEventListener("pointerdown", (e) => { const c = e.target.closest("[data-bcard]"); if (c && e.pointerType === "mouse") start(e, c, c.dataset.bcard, "pool"); });
+  window.addEventListener("pointermove", (e) => {
+    if (!D || e.pointerId !== D.id) return;
+    const dx = e.clientX - D.x, dy = e.clientY - D.y;
+    if (!D.on) {
+      if (!(e.pointerType === "mouse" ? Math.hypot(dx, dy) > 6 : Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2)) return;
+      D.on = true;
+      const c = byName(D.name); if (!c) { D = null; return; }
+      const g = document.createElement("div"); g.innerHTML = bDeckRow(c, B.main[c.name] || 0); D.g = g.firstElementChild; D.g.classList.add("dghost"); D.g.removeAttribute("data-bdrow"); document.body.appendChild(D.g);
+      if (D.from === "deck") D.el.classList.add("dragging");
+      document.body.style.cursor = "grabbing";
+    }
+    e.preventDefault();
+    D.g.style.transform = `translate(${e.clientX - 120}px, ${e.clientY - 17}px)`;
+    const inside = inDeck(e.clientX, e.clientY);
+    D.g.classList.toggle("out", D.from === "deck" && !inside);
+  }, { passive: false });
+  const end = (e, cancel) => {
+    if (!D || e.pointerId !== D.id) return;
+    const d = D; D = null; document.body.style.cursor = "";
+    if (!d.on) return;
+    d.g.remove(); d.el.classList.remove("dragging");
+    const eat = (x) => { x.stopPropagation(); x.preventDefault(); }; // the drag is not also a click
+    window.addEventListener("click", eat, { capture: true }); setTimeout(() => window.removeEventListener("click", eat, { capture: true }), 0);
+    if (cancel) return;
+    const inside = inDeck(e.clientX, e.clientY), c = byName(d.name);
+    if (d.from === "deck" && !inside) bAdd(c, -1);
+    else if (d.from === "pool" && inside) bAdd(c, 1);
+  };
+  window.addEventListener("pointerup", (e) => end(e, false));
+  window.addEventListener("pointercancel", (e) => end(e, true));
+  $("bDeck").addEventListener("click", (e) => { const r = e.target.closest("[data-bdrow]"); if (r) bAdd(byName(r.dataset.bdrow), -1); });
+  $("bDeck").addEventListener("keydown", (e) => { const r = e.target.closest("[data-bdrow]"); if (r && (e.key === "Enter" || e.key === " " || e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); bAdd(byName(r.dataset.bdrow), -1); } });
+}
 function bToast(t) { const el = $("bStat").querySelector(".legal"); if (el) { el.textContent = t; el.className = "legal bad"; } }
 
 const bCode = (d) => btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -149,7 +204,7 @@ function bSave() {
   bToast(`Saved deck “${B.name}”.`);
 }
 
-$("bName").addEventListener("input", () => (B.name = $("bName").value));
+$("bName").addEventListener("input", () => { B.name = $("bName").value; bDeckList(bTotal(B)); });
 $("bLegend").addEventListener("change", () => { bSetLegend(B, $("bLegend").value); bRender(true); });
 $("bChamp").addEventListener("change", () => { B.champion = $("bChamp").value; bRender(false); });
 $("bSaved").addEventListener("change", () => { const d = savedDecks().find((x) => x.name === $("bSaved").value); if (d) { B = bFromJson(d); bRender(true); } });

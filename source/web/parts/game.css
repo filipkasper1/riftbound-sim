@@ -323,3 +323,12 @@ body.land .aimpanel { top: 4px; left: calc(50% - 25px); } body.land .aimpanel .c
 .buildtag { font-size: .7rem; opacity: .55; margin: 2px 0 0; }
 .updbar { position: fixed; z-index: 90; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); padding: 10px 18px; border-radius: 99px;
   background: linear-gradient(180deg, #f7e09a, #c99a2e); color: #241a00; font-weight: 700; border: 1px solid #fff3c4; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+
+/* Signature Power pip: left half one domain, right half the other (pay with either). */
+.cost .pw.dual { position: relative; display: inline-block; overflow: hidden; background: #1b1f2a; }
+.cost .pw.dual .ri { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cost .pw.dual .ri:first-child { clip-path: inset(0 50% 0 0); }
+.cost .pw.dual .ri + .ri { clip-path: inset(0 0 0 50%); }
+.cost .pw.dual::after { content: ""; position: absolute; left: 50%; top: 8%; bottom: 8%; width: 1px; background: rgba(232,208,138,.9); transform: translateX(-50%); }
+[data-screen="builder"] img { -webkit-user-drag: none; }
+.cf.banp::before { content: "Banished · playable"; }

@@ -430,6 +430,15 @@ body.land .aimpanel { top: 4px; left: calc(50% - 25px); } body.land .aimpanel .c
 .buildtag { font-size: .7rem; opacity: .55; margin: 2px 0 0; }
 .updbar { position: fixed; z-index: 90; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); padding: 10px 18px; border-radius: 99px;
   background: linear-gradient(180deg, #f7e09a, #c99a2e); color: #241a00; font-weight: 700; border: 1px solid #fff3c4; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+
+/* Signature Power pip: left half one domain, right half the other (pay with either). */
+.cost .pw.dual { position: relative; display: inline-block; overflow: hidden; background: #1b1f2a; }
+.cost .pw.dual .ri { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cost .pw.dual .ri:first-child { clip-path: inset(0 50% 0 0); }
+.cost .pw.dual .ri + .ri { clip-path: inset(0 0 0 50%); }
+.cost .pw.dual::after { content: ""; position: absolute; left: 50%; top: 8%; bottom: 8%; width: 1px; background: rgba(232,208,138,.9); transform: translateX(-50%); }
+[data-screen="builder"] img { -webkit-user-drag: none; }
+.cf.banp::before { content: "Banished · playable"; }
 /* ================= SCREENS, MENU, BUILDER, LAYOUTS ================= */
 h1, h2, h3 { font-family: var(--display); }
 .panel h2 { font-weight: 700; letter-spacing: .04em; }
@@ -1224,12 +1233,14 @@ body.ingame .fsbtn { display: none; }
   /* Setup and other panels: wider */
   [data-screen="setup"], [data-screen="settings"], [data-screen="sim"], [data-screen="data"], [data-screen="rules"] { max-width: 1400px; margin-inline: auto; width: 100%; }
   /* Deck builder: settings + stats on the left, the card pool fills the rest; both scroll on their own */
-  [data-screen="builder"]:not([hidden]) { display: grid; grid-template-columns: minmax(380px, 30%) minmax(0, 1fr); grid-template-rows: minmax(0, max-content) minmax(150px, 1fr) auto;
+  [data-screen="builder"]:not([hidden]) { display: grid; grid-template-columns: minmax(360px, 27%) minmax(0, 1fr) minmax(240px, 280px); grid-template-rows: minmax(0, max-content) minmax(150px, 1fr) auto;
     height: calc(100dvh - 86px); gap: 12px; }
   [data-screen="builder"] .builder-top { grid-column: 1; grid-row: 1; overflow-y: auto; min-height: 0; }
   [data-screen="builder"] #bStat { grid-column: 1; grid-row: 2; overflow-y: auto; align-content: start; }
   [data-screen="builder"] .bpool { grid-column: 2; grid-row: 1 / span 2; overflow-y: auto; align-content: start; min-height: 0; }
   [data-screen="builder"] .bpool > .row:first-child { position: sticky; top: -14px; z-index: 3; background: inherit; padding-block: 4px 8px; margin-top: -4px; }
+  [data-screen="builder"] #bDeck { grid-column: 3; grid-row: 1 / span 2; overflow-y: auto; min-height: 0; align-content: start; }
+  [data-screen="builder"] #bList { display: none; }
   [data-screen="builder"] .bbar { grid-column: 1 / -1; grid-row: 3; position: static; }
   [data-screen="builder"] .cgrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   [data-screen="builder"] .cgrid .cf { --w: 150px; }
@@ -1239,6 +1250,32 @@ body.ingame .fsbtn { display: none; }
   [data-screen="builder"] .builder-top .row:first-child > label { flex: 1 1 auto !important; min-width: 0; }
 }
 @media (min-width: 1700px) and (min-height: 600px) { [data-screen="builder"] .cgrid { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); } [data-screen="builder"] .cgrid .cf { --w: 176px; } }
+
+/* Deck list (Hearthstone-style): one row per card, cost gem, name over a strip of the art, copies on the right. Drag a row out to remove it. */
+.bdeck { display: grid; gap: 8px; }
+.bdeck .dhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.bdeck .dhead b { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bdeck .dhead span { font-variant-numeric: tabular-nums; color: var(--muted, #9aa3b2); white-space: nowrap; }
+.bdeck .dhead span.ok { color: #6fcf73; }
+.bdeck .dl { display: grid; gap: 3px; }
+.bdeck .dgrp { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted, #9aa3b2); margin-top: 6px; }
+.drow { position: relative; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 0 0 4px; border-radius: 6px; overflow: hidden; color: #fff;
+  background: linear-gradient(90deg, #171b24 38%, rgba(23,27,36,.55) 62%, rgba(23,27,36,.15)), var(--img, none) right 38% / 62% auto no-repeat, #171b24;
+  border-left: 4px solid var(--g); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.drow:hover { filter: brightness(1.15); }
+.drow.champ { cursor: default; }
+.drow.dragging { opacity: .35; }
+.drow .dc { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .85rem;
+  background: radial-gradient(circle at 35% 30%, #5b8ee6, #1f4f9e); border: 1.5px solid #e8d08a; text-shadow: 0 1px 1px #000; }
+.drow .dp { flex: none; display: flex; gap: 1px; margin-left: -3px; }
+.drow .dp .ri { width: 12px; height: 12px; }
+.drow .dn { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+.drow .dx { flex: none; min-width: 28px; height: 100%; display: grid; place-items: center; background: rgba(0,0,0,.72); color: #f2cf6b; font-size: .9rem; }
+.drow .dx.star { color: #f2cf6b; }
+.dghost { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; width: 240px; opacity: .92; transition: box-shadow .1s; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+.dghost.out { outline: 2px solid #e5534b; }
+.dghost.out::after { content: "Remove"; position: absolute; right: 34px; top: 50%; transform: translateY(-50%); font-size: .72rem; font-weight: 700; color: #fff; background: #e5534b; padding: 1px 6px; border-radius: 4px; }
+.bdeck .dhint { font-size: .75rem; color: var(--muted, #9aa3b2); margin: 0; }
 /* ================= Phone held sideways (body.land, ~640-940 x 320-430 css px) =================
    Real size, no zoom: HUDs in a narrow left column, the table in the middle, the hand as a list of
    tappable rows on the right, a one-line action bar at the bottom. Everything sized for a thumb. */
@@ -1380,7 +1417,7 @@ body.land.ingame .sheet .btns button { min-height: 40px; }
       <div class="eyebrow">Fan-made simulator · 1v1 duel</div>
       <h1 class="logo">Riftbound</h1>
       <p class="tagline">Play real cards against a bot, build decks and test them over hundreds of games.</p>
-      <p class="buildtag" id="buildTag" data-build="2026-12-09 19:20 UTC">Version 2026-12-09 19:20 UTC</p>
+      <p class="buildtag" id="buildTag" data-build="2026-12-09 22:36 UTC">Version 2026-12-09 22:36 UTC</p>
     </div>
     <nav class="menugrid" aria-label="Main menu">
       <button class="mtile big" data-go="setup"><span class="mi-ic">⚔</span><b>Play vs bot</b><small>New game with your chosen deck and difficulty</small></button>
@@ -1451,6 +1488,7 @@ body.land.ingame .sheet .btns button { min-height: 40px; }
       <div class="row" id="bRuneRow"></div>
     </section>
     <section class="panel bstat" id="bStat" aria-live="polite"></section>
+    <section class="panel bdeck" id="bDeck" aria-label="Cards in this deck"></section>
     <section class="panel bpool" id="bPool">
       <div class="row">
         <label for="bSearch" style="flex:3 1 200px">Search<input id="bSearch" type="search" placeholder="name, text or tag"></label>
@@ -2434,21 +2472,66 @@ const RB = (() => {
       let plan = this.planPay(p, card, accel);
       if (!plan) return false;
       if (plan.srcs.length) { plan.srcs.forEach((a) => this.tapSource(p, a)); plan = this.planPay(p, card, accel, false); }
+      const pk = p._pwPick && p._pwPick.card === card ? p._pwPick.picks : null; p._pwPick = null;
+      if (pk && this.payPicked(p, plan, pk, card)) return true;
       for (const t of plan.used) p.pool.splice(p.pool.indexOf(t), 1);
       { const pw = plan.np + plan.used.filter((t) => !t.e).length; if (pw) { if (p.powT !== this.turn) { p.powT = this.turn; p.powSpent = 0; } p.powSpent += pw; } }
       const doms = plan.doms;
       const ready = p.runes.filter((r) => !r.exhausted).sort((a, b) => doms.has(a.card.domains[0]) - doms.has(b.card.domains[0]));
       ready.slice(0, plan.ne).forEach((r) => (r.exhausted = true));
-      const matching = p.runes.filter((r) => doms.has(r.card.domains[0])).sort((a, b) => b.exhausted - a.exhausted);
+      const need = doms.size > 1 && !p.agent.human ? this.domNeed(p) : null; // bots recycle the colour their hand needs least
+      const matching = p.runes.filter((r) => doms.has(r.card.domains[0])).sort((a, b) => b.exhausted - a.exhausted || (need ? need(a) - need(b) : 0));
       // Rule 164.2: a rune that is still ready is first exhausted for [1] (floating Energy in the pool until end of turn), then recycled for its Power.
       let fl = 0;
       for (const r of matching.slice(0, plan.np)) { if (!r.exhausted) { p.pool.push({ e: true }); fl++; } p.runes.splice(p.runes.indexOf(r), 1); p.runeDeck.push(r.card); p.runeRecT = this.turn; (this._runeRecQ ||= new Set()).add(p.idx); }
       if (fl) this.log(`${this.pname(p)} exhausts ${fl} rune${fl > 1 ? "s" : ""} before recycling: +${fl} floating Energy this turn`, "play", { p: p.idx });
       return true;
     }
+    // How much a rune's colour is still wanted: Power pips of that domain in hand minus runes of it left (higher = keep).
+    domNeed(p) {
+      const want = {}, have = {};
+      for (const c of p.hand) for (const d of c.domains) want[d] = (want[d] || 0) + (c.power || 0) / Math.max(1, c.domains.length);
+      for (const r of p.runes) { const d = r.card.domains[0]; have[d] = (have[d] || 0) + 1; }
+      return (r) => { const d = r.card.domains[0]; return (want[d] || 0) - (have[d] || 0) * 0.25; };
+    }
+    // The player's choice of where each Power comes from: "float" (Power in the pool) or a rune domain to recycle.
+    payPicked(p, plan, picks, card0) {
+      const pwTok = plan.used.filter((t) => !t.e), total = plan.np + pwTok.length;
+      if (picks.length !== total) return false;
+      const fl = picks.filter((x) => x === "float").length, use = this.useOf(card0), toks = p.pool.filter((t) => pwTok.includes(t) || (!t.e && !plan.used.includes(t) && (t.dom === null || plan.doms.has(t.dom)) && this.tokOk(t, use)));
+      if (fl > toks.length) return false;
+      const byD = {}; for (const d of picks) if (d !== "float") byD[d] = (byD[d] || 0) + 1;
+      for (const d in byD) if (!plan.doms.has(d) || p.runes.filter((r) => r.card.domains[0] === d).length < byD[d]) return false;
+      const ready = p.runes.filter((r) => !r.exhausted);
+      if (ready.length < plan.ne) return false;
+      for (const t of plan.used.filter((t) => t.e)) p.pool.splice(p.pool.indexOf(t), 1);
+      for (const t of [...pwTok, ...toks.filter((t) => !pwTok.includes(t))].slice(0, fl)) p.pool.splice(p.pool.indexOf(t), 1);
+      if (total) { if (p.powT !== this.turn) { p.powT = this.turn; p.powSpent = 0; } p.powSpent += total; }
+      ready.sort((a, b) => (byD[a.card.domains[0]] ? 1 : 0) - (byD[b.card.domains[0]] ? 1 : 0)).slice(0, plan.ne).forEach((r) => (r.exhausted = true));
+      let fe = 0;
+      for (const d in byD) for (const r of p.runes.filter((x) => x.card.domains[0] === d).sort((a, b) => b.exhausted - a.exhausted).slice(0, byD[d])) {
+        if (!r.exhausted) { p.pool.push({ e: true }); fe++; }
+        p.runes.splice(p.runes.indexOf(r), 1); p.runeDeck.push(r.card); p.runeRecT = this.turn; (this._runeRecQ ||= new Set()).add(p.idx);
+      }
+      if (fe) this.log(`${this.pname(p)} exhausts ${fe} rune${fe > 1 ? "s" : ""} before recycling: +${fe} floating Energy this turn`, "play", { p: p.idx });
+      return true;
+    }
+    // A card leaves the zone it is played from: champion zone, hand, or banished-but-playable (Runeblade Anvil, Akali).
+    takePlayed(p, card) {
+      if (card === p.championZone) { p.championZone = null; return; }
+      const i = p.hand.indexOf(card); if (i >= 0) { p.hand.splice(i, 1); return; }
+      const j = (p.banPlay || []).indexOf(card); if (j >= 0) { p.banPlay.splice(j, 1); const k = p.banished.indexOf(card); if (k >= 0) { p.banished.splice(k, 1); if (p._banN != null) p._banN--; } }
+    }
+    // "Banish ... You may play that card until ...": the card is banished (banish triggers see it), not in hand (discard can't take it).
+    // keep(g) says whether it may still be played at an Ending Phase.
+    banishPlayable(p, c, keep) {
+      p.banished.push(c); (p.banPlay ||= []).push(c); c._temp = 1;
+      (this.endFns ||= []).push((g2) => { const q = g2.players[p.idx]; if (!(q.banPlay || []).includes(c)) return false; if (keep(g2)) return true; delete c._temp; q.banPlay.splice(q.banPlay.indexOf(c), 1); return false; });
+    }
     playable(p, timing = "main") {
       const c = [...p.hand];
       if (p.championZone) c.push(p.championZone);
+      if (p.banPlay) c.push(...p.banPlay);
       return c.filter((card) => this.timingOk(p, card, timing) && this.canPay(p, card) && this.addCostOk(p, card));
     }
     // Outside your main phase (in a showdown) only Action/Reaction spells, Quick-Draw gear (rule 819) and Ambush units
@@ -2607,7 +2690,7 @@ const RB = (() => {
       if (!this.canHide(p, card)) return false;
       const spots = this.hideSpots(p), b = spots.find((x) => x.idx === bfIdx) || spots[0];
       this.pay(p, this.hideCost(p));
-      if (card === p.championZone) p.championZone = null; else p.hand.splice(p.hand.indexOf(card), 1);
+      this.takePlayed(p, card);
       if (b.hidden) b.hidden2 = { card, owner: p.idx, turn: this.turn }; else b.hidden = { card, owner: p.idx, turn: this.turn };
       this.log(`${this.pname(p)} hides a face-down card at ${b.card.name} (Hidden)`, "play", { p: p.idx, loc: b.idx });
       for (const u of this.unitsOf(p.idx)) if (u.prof.onHide) u.exhausted = false; // Katarina - Reckless: "When you hide a card, ready me"
@@ -2724,12 +2807,12 @@ const RB = (() => {
           this._killCut = { card, n: killed.length };
           for (const u of killed) { if (ok.gear) { p.gear.splice(p.gear.indexOf(u), 1); p.hand.push(u); this.log(`${this.pname(p)} returns ${u.name} to hand (additional cost)`, "play", { p: p.idx }); continue; } if (ok.buff) await this.spendBuff(u); else this.killU(u); this.log(`${this.pname(p)} ${ok.buff ? "spends the buff of" : "kills"} ${u.card.name} (additional cost of ${card.name})`, "play", { p: p.idx }); }
         }
-        this._pendTgt = target || null; this._playLoc = loc; this.pay(p, card, accel); this._killCut = null; this._akCut = null; this._pendTgt = undefined; this._playLoc = undefined; this._xpCut = null;
+        this._pendTgt = target || null; this._playLoc = loc; if (opts.pwPick) p._pwPick = { card, picks: opts.pwPick }; this.pay(p, card, accel); this._killCut = null; this._akCut = null; this._pendTgt = undefined; this._playLoc = undefined; this._xpCut = null;
         if (card.type === "Gear" && !card.isToken) p.gearPlayT = this.turn; if (loc !== BASE && (card.type === "Unit" || card.type === "Gear")) (p.playHereT ||= {})[loc] = this.turn; // Ornn's Forge / Hunters' Circle
         for (const u of this.unitsOf(p.idx)) if (u.prof.discountUsed && u.prof.discount(this, p, card, u)) u.prof.discountUsed(this, u); // once-per-turn discounts
         if (card.type === "Spell" && p.nextSpellCutT === this.turn) p.nextSpellCutT = null;
         if (killed.length && !profile(card).optKill.gear) await this.killDead();
-        if (card === p.championZone) p.championZone = null; else p.hand.splice(p.hand.indexOf(card), 1);
+        this.takePlayed(p, card);
       }
       if (target && target.uid != null) await this.chosen(p, target);
       if (card.type === "Spell") for (const [b, f] of this.bfHooks("bfOnSpell")) await f(this, b, p, card, target);
@@ -5188,8 +5271,7 @@ if (typeof module !== "undefined") { module.exports = RB; require("./scripts.js"
   const chooseOpenBf = (g) => g.battlefields.filter((b) => b.controller === null && !g.unitsAt(b.idx).length);
   S("Ahri - Confident", { prof: { onReduce: async (g, s, u) => { if (u.loc === s.loc) s.temp += 1; } } });
   S("Akali - Brash", { secondmove: async (g, p) => {
-    const c = p.library.pop(); if (!c) return; p.hand.push(c); c._temp = 1; g.log(`${g.pname(p)} banished ${c.name} from the deck: may play it until the end of their turn`, "play", { p: p.idx });
-    (g.endFns ||= []).push(async (gg) => { if (gg.active !== p.idx) return true; delete c._temp; const i = p.hand.indexOf(c); if (i >= 0) { p.hand.splice(i, 1); p.banished.push(c); } });
+    const c = p.library.pop(); if (!c) return; g.banishPlayable(p, c, (gg) => gg.active !== p.idx); g.log(`${g.pname(p)} banished ${c.name} from the deck: may play it until the end of their turn`, "play", { p: p.idx });
   } });
   S("Akali - Silent", { prof: { untargetable: (g, u) => g.combatLoc !== u.loc } });
   S("Akshan - Mischievous", { play: async (g, p, x) => {
@@ -5806,8 +5888,7 @@ if (typeof module !== "undefined") { module.exports = RB; require("./scripts.js"
   S("Rage Amplifier", { full: true, prof: { gearAura: (g, c) => ({ might: gEmp(g, c) ? 2 : 1 }) }, abilities: [empAb({ energy: 6, power: 1, domains: ["Fury"] }, "6{Fury}")] });
   S("Ravenborn Tome", { full: true, abilities: [{ exhaust: true, text: "{T}: The next spell you play this turn deals 1 Bonus Damage.", val: 0.3, run: async (g, p) => { p.nextBonusT = g.turn; } }] });
   S("Resource Extractor", { full: true, endturn: async (g, p) => { const loc = here(g); if (loc != null && g.battlefields[loc].controller === p.idx) g.gainGold(p, false); } });
-  const anvil = async (g, p) => { const c = p.library.pop(); if (!c) return; p.banished.push(c); g.log(`${g.pname(p)} banished ${c.name} (may play it until the end of their next turn)`, "play", { p: p.idx }); p.banished.splice(p.banished.lastIndexOf(c), 1); p.hand.push(c); c._temp = 1; const t0 = g.turn; // _temp: playable only for now (UI marks it orange)
-    (g.endFns ||= []).push((g2) => { if (g2.active !== p.idx || g2.turn === t0 && g2.active !== p.idx) return true; delete c._temp; const i = p.hand.indexOf(c); if (i >= 0) { p.hand.splice(i, 1); p.banished.push(c); } return false; }); };
+  const anvil = async (g, p) => { const c = p.library.pop(); if (!c) return; g.banishPlayable(p, c, (g2) => g2.active !== p.idx); g.log(`${g.pname(p)} banished ${c.name} (may play it until their next Ending Phase)`, "play", { p: p.idx }); }; // _temp: UI marks it orange
   S("Runeblade Anvil", { full: true, play: anvil, prof: { onLeave: async (g, q) => anvil(g, q) }, abilities: [{ energy: 2, power: 1, domains: ["Fury"], exhaust: true, text: "2{Fury}, {T}: Kill this.", val: 0.5, run: async (g, p, x) => g.killGear(x.card) }] });
   S("Scrutinizing Scope", { full: true, abilities: [{ energy: 1, exhaust: true, text: "1, {T}: An opponent guesses a card type. Reveal the top card: if it has that type, recycle it; otherwise draw it.", val: 0.8,
     run: async (g, p) => { const o = opp(g, p), types = ["Unit", "Spell", "Gear"]; const counts = types.map((t) => p.library.filter((c) => c.type === t).length); const gi = await g.option(o, "Guess the type of the opponent's top card", ["Unit", "Spell", "Gear"], counts.indexOf(Math.max(...counts)));
@@ -6689,6 +6770,9 @@ function prettyText(card) {
 function costGems(c) {
   // Power pips use the official domain icons; a dual-domain card alternates its two domains.
   const ds = c.domains.length ? c.domains : ["Rune"];
+  // Signature cards: each Power can be paid with either of the legend's colours, so every pip shows both halves.
+  if (c.signature && ds.length > 1) return `<span class="e" title="Energy">${c.energy}</span>` + Array.from({ length: c.power }, () =>
+    `<span class="pw dual" title="Power: ${ds.map((d) => DOMPL[d] || d).join(" or ")}">${ds.slice(0, 2).map((d) => `<i class="ri ri-${DOMCOL[d] ? d.toLowerCase() : "rune"}"></i>`).join("")}</span>`).join("");
   return `<span class="e" title="Energy">${c.energy}</span>` + Array.from({ length: c.power }, (_, i) => { const d = ds[i % ds.length];
     return `<span class="pw ri ri-${DOMCOL[d] ? d.toLowerCase() : "rune"}" title="Power: ${DOMPL[d] || d}"></span>`; }).join("");
 }
@@ -7091,10 +7175,44 @@ async function finishPlay(card, target, accel, inSd, loc = RB.BASE, extra = {}) 
     if (!pick) { render(); return; }
     opts.addCost = pick;
   }
+  // Power: when it can come from different rune colours (signature cards) or from Power already in the pool, you choose.
+  if (opts.fromHidden == null && !extra.flow) {
+    const pk = await pickPower(me, card, accel);
+    if (pk === false) { render(); return; }
+    if (pk) opts.pwPick = pk;
+  }
   if (inSd) { ui.sdRes([card, target, opts]); render(); return; }
   if (opts.fromHidden != null) { act(() => G.playHidden(me, opts.fromHidden, target, opts)); return; }
   act(() => G.playCard(me, card, target, accel, loc, opts));
 }
+// Where each Power comes from: "float" (Power in your pool) or the domain of a rune to recycle. null = nothing to choose, false = cancelled.
+async function pickPower(me, card, accel) {
+  const plan = G.planPay(me, card, accel);
+  if (!plan || plan.srcs.length) return null;
+  const total = plan.np + plan.used.filter((t) => !t.e).length;
+  if (!total) return null;
+  const use = G.useOf(card);
+  let fl = me.pool.filter((t) => !t.e && (t.dom === null || plan.doms.has(t.dom)) && G.tokOk(t, use)).length;
+  const cnt = {};
+  for (const r of me.runes) { const d = r.card.domains[0]; if (plan.doms.has(d)) cnt[d] = (cnt[d] || 0) + 1; }
+  const opts = () => [...(fl ? ["float"] : []), ...Object.keys(cnt).filter((d) => cnt[d] > 0)];
+  if (opts().length < 2) return null;
+  const picks = [];
+  for (let i = 0; i < total; i++) {
+    const o = opts();
+    let k = 0;
+    if (o.length > 1) {
+      const lbl = o.map((x) => x === "float" ? `Floating Power <small>(${fl} in pool)</small>` : `<i class="ri ri-${x.toLowerCase()} pi"></i> Recycle a ${DOMPL[x] || x} rune <small>(${cnt[x]} left${me.runes.some((r) => r.card.domains[0] === x && !r.exhausted) ? ", ready ones give 1 floating Energy first" : ""})</small>`);
+      k = await pickOption(`Pay Power${total > 1 ? ` ${i + 1} of ${total}` : ""}: ${esc(card.name)}`, lbl);
+      if (k == null) return false;
+    }
+    const x = o[k]; picks.push(x);
+    if (x === "float") fl--; else cnt[x]--;
+  }
+  return picks;
+}
+// Hand slots: your hand, then banished cards you may still play (Runeblade Anvil, Akali - Brash).
+const handCard = (i) => { const me = G.players[ME]; i = +i; return i < me.hand.length ? me.hand[i] : (me.banPlay || [])[i - me.hand.length]; };
 // Pick one card from a list (or skip). Resolves the card or null.
 function pickFrom(title, text, cards) {
   return new Promise((res) => {
@@ -7356,7 +7474,8 @@ function render() {
   const okSet = new Set(myMain ? G.playable(me) : ui.mode === "showdown" ? G.playable(me, sdT()) : []);
   const champ = me.championZone ? cardFrame(me.championZone, 'data-champ="1"', okSet.has(me.championZone) ? "ok" : "") : "";
   // Cards you may play only until the end of the turn (Runeblade Anvil, Akali): orange with sparkles.
-  const hand = me.hand.map((c, i) => cardFrame(c, `data-hand="${i}"${c._temp ? ' title="Playable only until the end of this turn"' : ""}`, (okSet.has(c) ? "ok" : "") + (c._temp ? " temp" : ""))).join("");
+  const hand = [...me.hand, ...(me.banPlay || [])].map((c, i) => { const ban = i >= me.hand.length;
+    return cardFrame(c, `data-hand="${i}"${ban ? ' title="Banished: you may play it until your next Ending Phase (not in your hand)"' : c._temp ? ' title="Playable only until the end of this turn"' : ""}`, (okSet.has(c) ? "ok" : "") + (c._temp || ban ? " temp" : "") + (ban ? " banp" : "")); }).join("");
   const empty = '<span class="emptyz">empty</span>';
   // Base: units in the middle, gear tucked to the right edge as a small overlapping stack.
   // Deck and trash as piles on the table (right edge of each base); cards fly from / to them (flyFx).
@@ -7408,7 +7527,7 @@ function render() {
     <div class="a-bfs bfs">${G.battlefields.map(bfHtml).join("")}</div>
     <div class="a-mybase zone" data-drop="${RB.BASE}"><span class="zl">Your base</span>${sendBtn(RB.BASE, "base")}${baseIn(G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME), gearTiles(me), me)}</div>
     <div class="a-myhud">${hudHtml(me, true)}</div>
-    <div class="a-hand handwrap"><span class="handlbl">Your hand · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · drag a card onto the table" : ""}</span><div class="hand" aria-label="Your hand" style="--n:${me.hand.length + (me.championZone ? 1 : 0)}">${champ}${hand || '<span class="emptyz">Empty hand</span>'}</div></div>
+    <div class="a-hand handwrap"><span class="handlbl">Your hand · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · drag a card onto the table" : ""}</span><div class="hand" aria-label="Your hand" style="--n:${me.hand.length + (me.banPlay || []).length + (me.championZone ? 1 : 0)}">${champ}${hand || '<span class="emptyz">Empty hand</span>'}</div></div>
     <details class="a-log" ${keep.open || SET.layout === "panorama" ? "open" : ""}><summary>Game log</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}" style="${l.kind === "turn" || l.p < 0 ? "" : `border-left:3px solid var(--p${l.p + 1});padding-left:8px`}">${richText(l.msg)}</div>`).join("")}</div></details>
   </div>`;
   const h = board.querySelector(".hand"); if (h) h.scrollLeft = keep.scroll;
@@ -7678,7 +7797,7 @@ document.addEventListener("click", (e) => {
   if (d.gearview !== undefined) { const [pi, i] = d.gearview.split(":").map(Number); const c = G.players[pi].gear[i]; if (c) cardSheet(c, { mineKind: pi === ME ? "gear" : null }); return; }
   if (d.play !== undefined) { const c = $("sheet")._card; if (c) beginPlay(c, d.play === "1", d.loc !== undefined ? +d.loc : RB.BASE); return; }
   if (ui.mode === "target" && !d.unit) return;
-  if (d.hand !== undefined) { cardSheet(G.players[ME].hand[+d.hand], { fromHand: true }); return; }
+  if (d.hand !== undefined) { cardSheet(handCard(d.hand), { fromHand: true }); return; }
   if (d.champ) { cardSheet(G.players[ME].championZone, { fromHand: true }); return; }
   if (d.champview) { cardSheet(G.players[BOTI].championZone); return; }
   if (d.trash !== undefined) { trashSheet(+d.trash); return; }
@@ -7862,7 +7981,7 @@ document.addEventListener("pointerdown", (e) => {
   if (h.classList.contains("cf")) {
     if (!(myMain || sd)) { if (fanOn() && e.pointerType !== "mouse") { Object.assign(drag, { el: h, card: null, unit: null, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId, browsed: false, touch: true, browseOnly: true }); setHandFocus(handKey(h), true); } return; }
     const me = G.players[ME];
-    Object.assign(drag, { card: h.dataset.champ ? me.championZone : me.hand[+h.dataset.hand], unit: null });
+    Object.assign(drag, { card: h.dataset.champ ? me.championZone : handCard(h.dataset.hand), unit: null });
   } else {
     if (!myMain) return;
     Object.assign(drag, { card: null, unit: unitById(h.dataset.unit) });
@@ -7881,7 +8000,7 @@ addEventListener("pointermove", (e) => {
         if (Math.abs(dx) > 10) drag.browsed = true;
         return;
       }
-      const fe = handEl(hf.key); if (fe && fe !== drag.el) { const me = G.players[ME]; drag.el = fe; drag.card = fe.dataset.champ ? me.championZone : me.hand[+fe.dataset.hand]; }
+      const fe = handEl(hf.key); if (fe && fe !== drag.el) { const me = G.players[ME]; drag.el = fe; drag.card = fe.dataset.champ ? me.championZone : handCard(fe.dataset.hand); }
     } else {
       if (Math.hypot(dx, dy) < (fanOn() ? 6 : 12)) return;
       if (!fanOn() && drag.card && Math.abs(dx) > Math.abs(dy) * 1.3) { dragEnd(); return; } // sideways swipe = scroll the hand
@@ -7977,7 +8096,7 @@ function ctxItemsFor(target) {
   const hand = target.closest(".hand .cf, [data-champ]"), un = target.closest(".unit[data-unit]"), gear = target.closest("[data-equip], [data-gearview]");
   const bf = target.closest("[data-bfcard]"), leg = target.closest("[data-legend]");
   if (hand) {
-    const card = hand.dataset.champ ? me.championZone : me.hand[+hand.dataset.hand];
+    const card = hand.dataset.champ ? me.championZone : handCard(hand.dataset.hand);
     if (!card) return null;
     const ok = sd ? G.playable(me, sdT()).includes(card) : myMain && G.playable(me).includes(card);
     const items = [];
@@ -8196,6 +8315,7 @@ function bRender(full) {
       <div class="bmix"><span>Units <b>${cnt.Unit}</b></span><span>Spells <b>${cnt.Spell}</b></span><span>Gear <b>${cnt.Gear}</b></span><span>Signatures <b>${bSigs(B)}/3</b></span></div>
       <div class="curve" aria-label="Cost curve">${curve.map((v, i) => `<span title="${v} cards costing ${i}${i === 7 ? "+" : ""} Energy"><i style="height:${(v / mx) * 100}%"></i><small>${i}${i === 7 ? "+" : ""}</small></span>`).join("")}</div></div>
     <div class="legal ${errs.length ? "bad" : "ok"}">${errs.length ? "Illegal: " + esc(errs.slice(0, 3).join("; ")) + (errs.length > 3 ? ` (and ${errs.length - 3} more)` : "") : "Deck is legal"}</div>`;
+  bDeckList(tot);
   // grid
   const list = bPool(), shown = list.slice(0, PAGE * bPage);
   $("bGrid").innerHTML = shown.map((c) => {
@@ -8207,6 +8327,60 @@ function bRender(full) {
   $("bMore").textContent = `Show more (${list.length - shown.length})`;
 }
 
+// Deck list on the right (Hearthstone-style). Click a row or drag it out of the panel to remove one copy.
+function bDeckRow(c, v, champ = false) {
+  const u = imgUrl(c), d = c.domains[0];
+  const pw = c.power ? `<span class="dp">${Array.from({ length: c.power }, (_, i) => { const dd = c.domains[i % Math.max(1, c.domains.length)] || "Rune"; return `<i class="ri ri-${DOMCOL[dd] ? dd.toLowerCase() : "rune"}"></i>`; }).join("")}</span>` : "";
+  return `<div class="drow${champ ? " champ" : ""}" ${champ ? "" : `data-bdrow="${esc(c.name)}" role="button" tabindex="0" aria-label="${esc(c.name)}, ${v} in deck. Remove one copy"`} title="${esc(c.name)}${champ ? " (champion)" : ""}" style="--g:${dcol(d)};${u ? `--img:url('${u}')` : ""}">
+    <span class="dc">${c.energy}</span>${pw}<span class="dn">${esc(shortName(c))}</span><b class="dx ${champ ? "star" : ""}">${champ ? "★" : v}</b></div>`;
+}
+function bDeckList(tot) {
+  const rows = Object.entries(B.main).map(([k, v]) => [byName(k), v]).filter((x) => x[0]).sort((a, b) => a[0].energy - b[0].energy || a[0].name.localeCompare(b[0].name));
+  const ch = B.champion && byName(B.champion);
+  $("bDeck").innerHTML = `<div class="dhead"><b>${esc(B.name || "Deck")}</b><span class="${tot >= 40 ? "ok" : ""}">${tot} / 40</span></div>
+    ${ch ? `<div class="dgrp">Champion</div><div class="dl">${bDeckRow(ch, 1, true)}</div>` : ""}
+    <div class="dgrp">Main deck</div><div class="dl">${rows.map(([c, v]) => bDeckRow(c, v)).join("") || '<p class="dhint">Add cards from the pool: click + or drag a card here.</p>'}</div>
+    ${rows.length ? '<p class="dhint">Click a card or drag it out of this list to remove one copy.</p>' : ""}`;
+}
+{ // drag rows out of the deck list (and cards from the pool into it)
+  let D = null;
+  const inDeck = (x, y) => { const r = $("bDeck").getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+  const start = (e, el, name, from) => { if (e.button > 0) return; D = { el, name, from, x: e.clientX, y: e.clientY, id: e.pointerId, on: false }; };
+  $("bDeck").addEventListener("pointerdown", (e) => { const r = e.target.closest("[data-bdrow]"); if (r) start(e, r, r.dataset.bdrow, "deck"); });
+  $("bGrid").addEventListener("pointerdown", (e) => { const c = e.target.closest("[data-bcard]"); if (c && e.pointerType === "mouse") start(e, c, c.dataset.bcard, "pool"); });
+  window.addEventListener("pointermove", (e) => {
+    if (!D || e.pointerId !== D.id) return;
+    const dx = e.clientX - D.x, dy = e.clientY - D.y;
+    if (!D.on) {
+      if (!(e.pointerType === "mouse" ? Math.hypot(dx, dy) > 6 : Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2)) return;
+      D.on = true;
+      const c = byName(D.name); if (!c) { D = null; return; }
+      const g = document.createElement("div"); g.innerHTML = bDeckRow(c, B.main[c.name] || 0); D.g = g.firstElementChild; D.g.classList.add("dghost"); D.g.removeAttribute("data-bdrow"); document.body.appendChild(D.g);
+      if (D.from === "deck") D.el.classList.add("dragging");
+      document.body.style.cursor = "grabbing";
+    }
+    e.preventDefault();
+    D.g.style.transform = `translate(${e.clientX - 120}px, ${e.clientY - 17}px)`;
+    const inside = inDeck(e.clientX, e.clientY);
+    D.g.classList.toggle("out", D.from === "deck" && !inside);
+  }, { passive: false });
+  const end = (e, cancel) => {
+    if (!D || e.pointerId !== D.id) return;
+    const d = D; D = null; document.body.style.cursor = "";
+    if (!d.on) return;
+    d.g.remove(); d.el.classList.remove("dragging");
+    const eat = (x) => { x.stopPropagation(); x.preventDefault(); }; // the drag is not also a click
+    window.addEventListener("click", eat, { capture: true }); setTimeout(() => window.removeEventListener("click", eat, { capture: true }), 0);
+    if (cancel) return;
+    const inside = inDeck(e.clientX, e.clientY), c = byName(d.name);
+    if (d.from === "deck" && !inside) bAdd(c, -1);
+    else if (d.from === "pool" && inside) bAdd(c, 1);
+  };
+  window.addEventListener("pointerup", (e) => end(e, false));
+  window.addEventListener("pointercancel", (e) => end(e, true));
+  $("bDeck").addEventListener("click", (e) => { const r = e.target.closest("[data-bdrow]"); if (r) bAdd(byName(r.dataset.bdrow), -1); });
+  $("bDeck").addEventListener("keydown", (e) => { const r = e.target.closest("[data-bdrow]"); if (r && (e.key === "Enter" || e.key === " " || e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); bAdd(byName(r.dataset.bdrow), -1); } });
+}
 function bToast(t) { const el = $("bStat").querySelector(".legal"); if (el) { el.textContent = t; el.className = "legal bad"; } }
 
 const bCode = (d) => btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -8235,7 +8409,7 @@ function bSave() {
   bToast(`Saved deck “${B.name}”.`);
 }
 
-$("bName").addEventListener("input", () => (B.name = $("bName").value));
+$("bName").addEventListener("input", () => { B.name = $("bName").value; bDeckList(bTotal(B)); });
 $("bLegend").addEventListener("change", () => { bSetLegend(B, $("bLegend").value); bRender(true); });
 $("bChamp").addEventListener("change", () => { B.champion = $("bChamp").value; bRender(false); });
 $("bSaved").addEventListener("change", () => { const d = savedDecks().find((x) => x.name === $("bSaved").value); if (d) { B = bFromJson(d); bRender(true); } });

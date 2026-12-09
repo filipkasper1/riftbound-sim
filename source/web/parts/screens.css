@@ -45,12 +45,14 @@ body.ingame .fsbtn { display: none; }
   /* Setup and other panels: wider */
   [data-screen="setup"], [data-screen="settings"], [data-screen="sim"], [data-screen="data"], [data-screen="rules"] { max-width: 1400px; margin-inline: auto; width: 100%; }
   /* Deck builder: settings + stats on the left, the card pool fills the rest; both scroll on their own */
-  [data-screen="builder"]:not([hidden]) { display: grid; grid-template-columns: minmax(380px, 30%) minmax(0, 1fr); grid-template-rows: minmax(0, max-content) minmax(150px, 1fr) auto;
+  [data-screen="builder"]:not([hidden]) { display: grid; grid-template-columns: minmax(360px, 27%) minmax(0, 1fr) minmax(240px, 280px); grid-template-rows: minmax(0, max-content) minmax(150px, 1fr) auto;
     height: calc(100dvh - 86px); gap: 12px; }
   [data-screen="builder"] .builder-top { grid-column: 1; grid-row: 1; overflow-y: auto; min-height: 0; }
   [data-screen="builder"] #bStat { grid-column: 1; grid-row: 2; overflow-y: auto; align-content: start; }
   [data-screen="builder"] .bpool { grid-column: 2; grid-row: 1 / span 2; overflow-y: auto; align-content: start; min-height: 0; }
   [data-screen="builder"] .bpool > .row:first-child { position: sticky; top: -14px; z-index: 3; background: inherit; padding-block: 4px 8px; margin-top: -4px; }
+  [data-screen="builder"] #bDeck { grid-column: 3; grid-row: 1 / span 2; overflow-y: auto; min-height: 0; align-content: start; }
+  [data-screen="builder"] #bList { display: none; }
   [data-screen="builder"] .bbar { grid-column: 1 / -1; grid-row: 3; position: static; }
   [data-screen="builder"] .cgrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   [data-screen="builder"] .cgrid .cf { --w: 150px; }
@@ -60,3 +62,29 @@ body.ingame .fsbtn { display: none; }
   [data-screen="builder"] .builder-top .row:first-child > label { flex: 1 1 auto !important; min-width: 0; }
 }
 @media (min-width: 1700px) and (min-height: 600px) { [data-screen="builder"] .cgrid { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); } [data-screen="builder"] .cgrid .cf { --w: 176px; } }
+
+/* Deck list (Hearthstone-style): one row per card, cost gem, name over a strip of the art, copies on the right. Drag a row out to remove it. */
+.bdeck { display: grid; gap: 8px; }
+.bdeck .dhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.bdeck .dhead b { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bdeck .dhead span { font-variant-numeric: tabular-nums; color: var(--muted, #9aa3b2); white-space: nowrap; }
+.bdeck .dhead span.ok { color: #6fcf73; }
+.bdeck .dl { display: grid; gap: 3px; }
+.bdeck .dgrp { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted, #9aa3b2); margin-top: 6px; }
+.drow { position: relative; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 0 0 4px; border-radius: 6px; overflow: hidden; color: #fff;
+  background: linear-gradient(90deg, #171b24 38%, rgba(23,27,36,.55) 62%, rgba(23,27,36,.15)), var(--img, none) right 38% / 62% auto no-repeat, #171b24;
+  border-left: 4px solid var(--g); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.drow:hover { filter: brightness(1.15); }
+.drow.champ { cursor: default; }
+.drow.dragging { opacity: .35; }
+.drow .dc { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .85rem;
+  background: radial-gradient(circle at 35% 30%, #5b8ee6, #1f4f9e); border: 1.5px solid #e8d08a; text-shadow: 0 1px 1px #000; }
+.drow .dp { flex: none; display: flex; gap: 1px; margin-left: -3px; }
+.drow .dp .ri { width: 12px; height: 12px; }
+.drow .dn { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+.drow .dx { flex: none; min-width: 28px; height: 100%; display: grid; place-items: center; background: rgba(0,0,0,.72); color: #f2cf6b; font-size: .9rem; }
+.drow .dx.star { color: #f2cf6b; }
+.dghost { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; width: 240px; opacity: .92; transition: box-shadow .1s; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+.dghost.out { outline: 2px solid #e5534b; }
+.dghost.out::after { content: "Remove"; position: absolute; right: 34px; top: 50%; transform: translateY(-50%); font-size: .72rem; font-weight: 700; color: #fff; background: #e5534b; padding: 1px 6px; border-radius: 4px; }
+.bdeck .dhint { font-size: .75rem; color: var(--muted, #9aa3b2); margin: 0; }

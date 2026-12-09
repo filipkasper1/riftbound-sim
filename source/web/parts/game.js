@@ -51,6 +51,9 @@ function prettyText(card) {
 function costGems(c) {
   // Power pips use the official domain icons; a dual-domain card alternates its two domains.
   const ds = c.domains.length ? c.domains : ["Rune"];
+  // Signature cards: each Power can be paid with either of the legend's colours, so every pip shows both halves.
+  if (c.signature && ds.length > 1) return `<span class="e" title="Energy">${c.energy}</span>` + Array.from({ length: c.power }, () =>
+    `<span class="pw dual" title="Power: ${ds.map((d) => DOMPL[d] || d).join(" or ")}">${ds.slice(0, 2).map((d) => `<i class="ri ri-${DOMCOL[d] ? d.toLowerCase() : "rune"}"></i>`).join("")}</span>`).join("");
   return `<span class="e" title="Energy">${c.energy}</span>` + Array.from({ length: c.power }, (_, i) => { const d = ds[i % ds.length];
     return `<span class="pw ri ri-${DOMCOL[d] ? d.toLowerCase() : "rune"}" title="Power: ${DOMPL[d] || d}"></span>`; }).join("");
 }
@@ -453,10 +456,44 @@ async function finishPlay(card, target, accel, inSd, loc = RB.BASE, extra = {}) 
     if (!pick) { render(); return; }
     opts.addCost = pick;
   }
+  // Power: when it can come from different rune colours (signature cards) or from Power already in the pool, you choose.
+  if (opts.fromHidden == null && !extra.flow) {
+    const pk = await pickPower(me, card, accel);
+    if (pk === false) { render(); return; }
+    if (pk) opts.pwPick = pk;
+  }
   if (inSd) { ui.sdRes([card, target, opts]); render(); return; }
   if (opts.fromHidden != null) { act(() => G.playHidden(me, opts.fromHidden, target, opts)); return; }
   act(() => G.playCard(me, card, target, accel, loc, opts));
 }
+// Where each Power comes from: "float" (Power in your pool) or the domain of a rune to recycle. null = nothing to choose, false = cancelled.
+async function pickPower(me, card, accel) {
+  const plan = G.planPay(me, card, accel);
+  if (!plan || plan.srcs.length) return null;
+  const total = plan.np + plan.used.filter((t) => !t.e).length;
+  if (!total) return null;
+  const use = G.useOf(card);
+  let fl = me.pool.filter((t) => !t.e && (t.dom === null || plan.doms.has(t.dom)) && G.tokOk(t, use)).length;
+  const cnt = {};
+  for (const r of me.runes) { const d = r.card.domains[0]; if (plan.doms.has(d)) cnt[d] = (cnt[d] || 0) + 1; }
+  const opts = () => [...(fl ? ["float"] : []), ...Object.keys(cnt).filter((d) => cnt[d] > 0)];
+  if (opts().length < 2) return null;
+  const picks = [];
+  for (let i = 0; i < total; i++) {
+    const o = opts();
+    let k = 0;
+    if (o.length > 1) {
+      const lbl = o.map((x) => x === "float" ? `Floating Power <small>(${fl} in pool)</small>` : `<i class="ri ri-${x.toLowerCase()} pi"></i> Recycle a ${DOMPL[x] || x} rune <small>(${cnt[x]} left${me.runes.some((r) => r.card.domains[0] === x && !r.exhausted) ? ", ready ones give 1 floating Energy first" : ""})</small>`);
+      k = await pickOption(`Pay Power${total > 1 ? ` ${i + 1} of ${total}` : ""}: ${esc(card.name)}`, lbl);
+      if (k == null) return false;
+    }
+    const x = o[k]; picks.push(x);
+    if (x === "float") fl--; else cnt[x]--;
+  }
+  return picks;
+}
+// Hand slots: your hand, then banished cards you may still play (Runeblade Anvil, Akali - Brash).
+const handCard = (i) => { const me = G.players[ME]; i = +i; return i < me.hand.length ? me.hand[i] : (me.banPlay || [])[i - me.hand.length]; };
 // Pick one card from a list (or skip). Resolves the card or null.
 function pickFrom(title, text, cards) {
   return new Promise((res) => {
@@ -718,7 +755,8 @@ function render() {
   const okSet = new Set(myMain ? G.playable(me) : ui.mode === "showdown" ? G.playable(me, sdT()) : []);
   const champ = me.championZone ? cardFrame(me.championZone, 'data-champ="1"', okSet.has(me.championZone) ? "ok" : "") : "";
   // Cards you may play only until the end of the turn (Runeblade Anvil, Akali): orange with sparkles.
-  const hand = me.hand.map((c, i) => cardFrame(c, `data-hand="${i}"${c._temp ? ' title="Playable only until the end of this turn"' : ""}`, (okSet.has(c) ? "ok" : "") + (c._temp ? " temp" : ""))).join("");
+  const hand = [...me.hand, ...(me.banPlay || [])].map((c, i) => { const ban = i >= me.hand.length;
+    return cardFrame(c, `data-hand="${i}"${ban ? ' title="Banished: you may play it until your next Ending Phase (not in your hand)"' : c._temp ? ' title="Playable only until the end of this turn"' : ""}`, (okSet.has(c) ? "ok" : "") + (c._temp || ban ? " temp" : "") + (ban ? " banp" : "")); }).join("");
   const empty = '<span class="emptyz">empty</span>';
   // Base: units in the middle, gear tucked to the right edge as a small overlapping stack.
   // Deck and trash as piles on the table (right edge of each base); cards fly from / to them (flyFx).
@@ -770,7 +808,7 @@ function render() {
     <div class="a-bfs bfs">${G.battlefields.map(bfHtml).join("")}</div>
     <div class="a-mybase zone" data-drop="${RB.BASE}"><span class="zl">Your base</span>${sendBtn(RB.BASE, "base")}${baseIn(G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME), gearTiles(me), me)}</div>
     <div class="a-myhud">${hudHtml(me, true)}</div>
-    <div class="a-hand handwrap"><span class="handlbl">Your hand · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · drag a card onto the table" : ""}</span><div class="hand" aria-label="Your hand" style="--n:${me.hand.length + (me.championZone ? 1 : 0)}">${champ}${hand || '<span class="emptyz">Empty hand</span>'}</div></div>
+    <div class="a-hand handwrap"><span class="handlbl">Your hand · ${me.hand.length}${SET.drag && myMain && okSet.size ? " · drag a card onto the table" : ""}</span><div class="hand" aria-label="Your hand" style="--n:${me.hand.length + (me.banPlay || []).length + (me.championZone ? 1 : 0)}">${champ}${hand || '<span class="emptyz">Empty hand</span>'}</div></div>
     <details class="a-log" ${keep.open || SET.layout === "panorama" ? "open" : ""}><summary>Game log</summary><div class="logbox">${G.lines.map((l) => `<div class="${l.kind}" style="${l.kind === "turn" || l.p < 0 ? "" : `border-left:3px solid var(--p${l.p + 1});padding-left:8px`}">${richText(l.msg)}</div>`).join("")}</div></details>
   </div>`;
   const h = board.querySelector(".hand"); if (h) h.scrollLeft = keep.scroll;
@@ -1040,7 +1078,7 @@ document.addEventListener("click", (e) => {
   if (d.gearview !== undefined) { const [pi, i] = d.gearview.split(":").map(Number); const c = G.players[pi].gear[i]; if (c) cardSheet(c, { mineKind: pi === ME ? "gear" : null }); return; }
   if (d.play !== undefined) { const c = $("sheet")._card; if (c) beginPlay(c, d.play === "1", d.loc !== undefined ? +d.loc : RB.BASE); return; }
   if (ui.mode === "target" && !d.unit) return;
-  if (d.hand !== undefined) { cardSheet(G.players[ME].hand[+d.hand], { fromHand: true }); return; }
+  if (d.hand !== undefined) { cardSheet(handCard(d.hand), { fromHand: true }); return; }
   if (d.champ) { cardSheet(G.players[ME].championZone, { fromHand: true }); return; }
   if (d.champview) { cardSheet(G.players[BOTI].championZone); return; }
   if (d.trash !== undefined) { trashSheet(+d.trash); return; }
@@ -1224,7 +1262,7 @@ document.addEventListener("pointerdown", (e) => {
   if (h.classList.contains("cf")) {
     if (!(myMain || sd)) { if (fanOn() && e.pointerType !== "mouse") { Object.assign(drag, { el: h, card: null, unit: null, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId, browsed: false, touch: true, browseOnly: true }); setHandFocus(handKey(h), true); } return; }
     const me = G.players[ME];
-    Object.assign(drag, { card: h.dataset.champ ? me.championZone : me.hand[+h.dataset.hand], unit: null });
+    Object.assign(drag, { card: h.dataset.champ ? me.championZone : handCard(h.dataset.hand), unit: null });
   } else {
     if (!myMain) return;
     Object.assign(drag, { card: null, unit: unitById(h.dataset.unit) });
@@ -1243,7 +1281,7 @@ addEventListener("pointermove", (e) => {
         if (Math.abs(dx) > 10) drag.browsed = true;
         return;
       }
-      const fe = handEl(hf.key); if (fe && fe !== drag.el) { const me = G.players[ME]; drag.el = fe; drag.card = fe.dataset.champ ? me.championZone : me.hand[+fe.dataset.hand]; }
+      const fe = handEl(hf.key); if (fe && fe !== drag.el) { const me = G.players[ME]; drag.el = fe; drag.card = fe.dataset.champ ? me.championZone : handCard(fe.dataset.hand); }
     } else {
       if (Math.hypot(dx, dy) < (fanOn() ? 6 : 12)) return;
       if (!fanOn() && drag.card && Math.abs(dx) > Math.abs(dy) * 1.3) { dragEnd(); return; } // sideways swipe = scroll the hand
@@ -1339,7 +1377,7 @@ function ctxItemsFor(target) {
   const hand = target.closest(".hand .cf, [data-champ]"), un = target.closest(".unit[data-unit]"), gear = target.closest("[data-equip], [data-gearview]");
   const bf = target.closest("[data-bfcard]"), leg = target.closest("[data-legend]");
   if (hand) {
-    const card = hand.dataset.champ ? me.championZone : me.hand[+hand.dataset.hand];
+    const card = hand.dataset.champ ? me.championZone : handCard(hand.dataset.hand);
     if (!card) return null;
     const ok = sd ? G.playable(me, sdT()).includes(card) : myMain && G.playable(me).includes(card);
     const items = [];
