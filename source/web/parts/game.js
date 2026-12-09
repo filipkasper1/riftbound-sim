@@ -807,12 +807,12 @@ function foeItem() {
   return it || (ui.annItem && !ui.annItem.countered ? ui.annItem : null);
 }
 const isAimed = (x) => { const it = foeItem(); return !!(it && x && it.target === x); };
-const isChainIt = (t) => t && t.uid == null && t.card && t.p != null && (t.kind === "spell" || t.kind === "ability");
+const isChainIt = (t) => t && t.uid == null && t.card && t.p != null && (t.kind === "spell" || t.kind === "ability" || t.kind === "trigger");
 const tgtName = (t) => !t ? "" : isChainIt(t) ? `${t.p === ME ? "your" : "its own"} ${t.kind} ${t.card.name}` : t.card ? `${t.owner === ME ? "your " : t.owner === BOTI ? "its " : ""}${t.card.name}` : t.name || "";
 function aimHtml() {
   const it = foeItem(); if (!it) return "";
   const t = it.target, mine = t && (t.owner === ME || (isChainIt(t) && t.p === ME) || G.players[ME].gear.includes(t));
-  return `<div class="aimpanel"><span class="who">Bot ${it.kind === "spell" ? "casts" : "uses"}</span>${cardFrame(it.card, 'tabindex="-1"')}
+  return `<div class="aimpanel"><span class="who">${it.kind === "trigger" ? "Bot's trigger" : `Bot ${it.kind === "spell" ? "casts" : "uses"}`}</span>${cardFrame(it.card, 'tabindex="-1"')}
     ${t ? `<span class="aimto ${mine ? "mine" : ""}">🎯 ${esc(tgtName(t))}</span>` : ""}</div>`;
 }
 // Arrow from the shown card to its target on the table.
@@ -861,11 +861,11 @@ function renderBar(myMain, okSet) {
       btns = `<button data-act="notarget">Choose for me</button><button data-act="canceltarget">Cancel</button>`;
       break;
     case "showdown":
-      prompt = ui.sdItem ? `Bot ${ui.sdItem.kind === "spell" ? "casts" : "uses"} ${ui.sdItem.card.name}${ui.sdItem.target ? " targeting " + tgtName(ui.sdItem.target) : ""}. Respond with a Reaction or pass.`
+      prompt = ui.sdItem ? `${ui.sdItem.kind === "trigger" ? `${ui.sdItem.p === ME ? "Your" : "Bot's"} ${ui.sdItem.card.name} triggers` : `Bot ${ui.sdItem.kind === "spell" ? "casts" : "uses"} ${ui.sdItem.card.name}`}${ui.sdItem.target ? " targeting " + tgtName(ui.sdItem.target) : ""}. Respond with a Reaction or pass.`
         : `Showdown at ${locName(ui.sdLoc)}! Play an Action or Reaction, or pass.`;
       btns = `<button class="pass" data-act="pass">Pass</button>`;
       break;
-    default: prompt = ui.annItem ? `Bot ${ui.annItem.kind === "spell" ? "casts" : "uses"} ${ui.annItem.card.name}${ui.annItem.target ? " targeting " + tgtName(ui.annItem.target) : ""}.` : G.active === BOTI ? "Bot is thinking…" : "Resolving…";
+    default: prompt = ui.annItem ? `${ui.annItem.kind === "trigger" ? `Bot's ${ui.annItem.card.name} triggers` : `Bot ${ui.annItem.kind === "spell" ? "casts" : "uses"} ${ui.annItem.card.name}`}${ui.annItem.target ? " targeting " + tgtName(ui.annItem.target) : ""}.` : G.active === BOTI ? "Bot is thinking…" : "Resolving…";
   }
   $("prompt").textContent = prompt;
   $("btns").innerHTML = btns;

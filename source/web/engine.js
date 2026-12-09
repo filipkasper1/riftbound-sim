@@ -158,6 +158,7 @@ const RB = (() => {
     [/^predict ?(\d*)$/, (m) => ["predict", m[1] ? +m[1] : 1]],      // rule 436
     [/^gain (\d+) xp$/, (m) => ["xp", +m[1]]],                         // rule 728
   ];
+  const NO_CHAIN_TRIG = new Set(["act", "_fx", "tax"]); // activated abilities have their own window; internal sub-effects
   const HARMFUL = ["damage", "kill", "stun", "bounce", "recall", "debuff", "damage_multi", "move_enemy"];
   // Triggered abilities: sentence opening -> event name. Fired by Game.fire / onMove / score / killDead / empower.
   const TRIGGERS = [["deathknell", /^deathknell/], ["conqhold", /^when i conquer or hold,?/], ["conquer", /^(?:when i conquer|when you conquer|the first time i conquer each turn),?/],
@@ -1452,6 +1453,23 @@ const RB = (() => {
     }
     spawn(owner, card, loc, exhausted = true) { if (this.players[owner].readyTurn === this.turn || this.units.some((x) => x.prof.othersReady || (x.prof.othersReadyMine && x.owner === owner))) exhausted = false; const u = mkUnit(card, owner, loc, exhausted, ++this.uid, this.players[owner]); u.playedTurn = this.turn; this.units.push(u); return u; }
     async resolve(p, effects, trigger, target = null, source = null) {
+      // Rule 383.3: a triggered ability goes on the chain, where both players may respond (Reactions) before it resolves.
+      // Spells and activated abilities have their own window; [Add] abilities (Seals) never use the chain.
+      if (!this._resolving && !NO_CHAIN_TRIG.has(trigger) && (trigger !== "play" || (source && source.uid != null) || (this._card && this._card.type === "Gear"))) {
+        const live = effects.filter((e) => e.trigger === trigger && e.kind !== "add" && (!e.cond || this.condOk(e.cond, p.idx, source)));
+        if (live.length) {
+          const card = (source && source.card) || this._card || null;
+          if (!target && !p.agent.human) { // the bot names its target as the trigger goes on the chain, so the person sees it before answering
+            const e0 = live.find((e) => HARMFUL.includes(e.kind) && !e.here && e.side !== "any");
+            if (e0 && this._restrictLoc == null) { const cs = this.unitsOf(this.opp(p.idx)).filter((u) => !u.untgt && locOkE(e0, u) && !((e0.kind === "recall" || (e0.kind === "move_enemy" && e0.fromBf)) && u.loc === BASE)); const d0 = p.agent.enemyTarget(this, p, e0); target = cs.includes(d0) ? d0 : maxBy(cs, (u) => u.might * 10 + u.card.energy); }
+          }
+          if (card) {
+            const item = { kind: "trigger", card, p: p.idx, target, trig: trigger, effs: live };
+            const sc = this._card; await this.respondWindow(p, item); this._card = sc;
+            if (item.countered) { this.log(`${card.name}: the triggered ability is countered`, "play", { p: p.idx }); return; }
+          }
+        }
+      }
       const actor0 = this._actor; this._actor = p.idx; this._resolving = (this._resolving || 0) + 1;
       try { await this.resolve0(p, effects, trigger, target, source);
         if (source && source.uid != null && !["play", "playbf", "act"].includes(trigger) && (source.equipment || []).some((c) => profile(c).copyText) && effects === source.prof.effects && effects.some((e) => e.trigger === trigger)) await this.resolve0(p, effects, trigger, target, source); // Svellsongur copies the text
@@ -2736,7 +2754,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       const ok = opts.filter(([c, x]) => { const e = hasC(c, x.mode); return e && g.counterTargets(p, e).includes(item); });
       if (!ok.length) return null;
       const ic = item.card, ip = item.kind === "spell" ? profile(ic) : { effects: [] };
-      const effs = item.kind === "spell" ? ip.effects : (item.card && profile(item.card).abilities.flatMap((a) => a.effects)) || [];
+      const effs = item.kind === "spell" ? ip.effects : item.kind === "trigger" ? item.effs || [] : (item.card && profile(item.card).abilities.flatMap((a) => a.effects)) || [];
       const hurts = (item.target && item.target.owner === p.idx) || effs.some((e) => ["damage_all", "damage_all_enemy", "point", "damage_multi"].includes(e.kind));
       if (!hurts && (ic.energy || 0) + (ic.power || 0) < 3) return null;
       const [c, x] = ok.sort((a, b) => (a[0].energy + a[0].power) - (b[0].energy + b[0].power))[0];
