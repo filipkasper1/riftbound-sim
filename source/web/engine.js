@@ -975,6 +975,7 @@ const RB = (() => {
       this.log(`${this.pname(p)} uses ability of ${a.card.name}: ${ab.text}${target ? " → " + target : ""}`, "play", { card: a.card, p: p.idx });
       this._deflected = new Set();
       if (!ab.effects.every((e) => e.kind === "add")) { // [Add] abilities resolve at once; others wait for responses
+        if (!target) target = await this.probeTarget(p, async (g2, p2, map) => { const u2 = a.kind === "unit" ? map.get(a.unit) : null; g2._gearSrc = a.kind === "gear"; if (a.kind !== "unit") g2._card = a.card; await g2.resolve(p2, ab.effects, "act", null, u2 && g2.units.includes(u2) ? u2 : null); });
         const item = { kind: "ability", card: a.card, p: p.idx, target, uncounterable: this.unitsOf(p.idx).some((u) => u.empowered && u.prof.melUncounter) };
         await this.respondWindow(p, item);
         if (item.countered) { await this.cleanup(); return true; }
@@ -995,6 +996,7 @@ const RB = (() => {
     // The chain (rules 330s): a spell or ability waits while the opponent may respond with Reactions. Each response
     // opens its own window, so the last one in resolves first. The window closes when the opponent passes.
     async respondWindow(p, item) {
+      if (this._probe) return; // a probe copy only looks for the first choice
       this.chain.push(item);
       const save = [this._discard, this._legion, this._deflected, this._dest, this._paid, this._restrictLoc, this._shown];
       try {
@@ -1008,6 +1010,7 @@ const RB = (() => {
           await this.pause();
         }
       } finally {
+        if (item.countered && this._lockT && this._lockT.u === item.target) this._lockT = null;
         this.chain.pop();
         [this._discard, this._legion, this._deflected, this._dest, this._paid, this._restrictLoc, this._shown] = save;
       }
@@ -1243,6 +1246,7 @@ const RB = (() => {
           effs = [...effs, ...prof.modes[mi].effects];
         }
         // The spell goes on the chain; the opponent may respond (and counter it) before it resolves.
+        if (!target) target = await this.probeTarget(p, (g2, p2) => g2.resolve(p2, effs, "play", null)); // the bot names its target now, so the person sees it
         const item = { kind: "spell", card, p: p.idx, target, uncounterable: !!prof.uncounterable || this.unitsOf(p.idx).some((u) => u.empowered && u.prof.melUncounter) };
         await this.respondWindow(p, item);
         if (item.countered) {
@@ -1287,9 +1291,28 @@ const RB = (() => {
     // One parsed effect ("damage", "draw", "kill", ...) on a given target, as if printed on the card.
     async fx(p, kind, amount = 0, t = null, extra = {}, source = null) { await this.resolve(p, [{ kind, amount, trigger: "_fx", ...extra }], "_fx", t, source); }
     // A unit chosen by a script: the bot takes def (or the best by score), a person is asked.
+    // The bot's first unit choice for a spell / ability / trigger, found by resolving it on a copy of the game. Used only when a
+    // person plays against the bot: the choice is shown (aim panel and arrow) before they answer, and then it is the one used.
+    async probeTarget(p, run) {
+      if (this._probe || p.agent.human || !this.players[this.opp(p.idx)].agent.human) return null;
+      let g2, map; try { [g2, map] = cloneGame(this, (this.turn * 7919 + (this.lines ? this.lines.length : 0)) >>> 0); } catch (e) { return null; }
+      g2._probe = true;
+      const mk = () => { const a = new GreedyAgent(); a.roll = true; return a; };
+      const p2 = g2.players[p.idx]; p2.agent = mk(); g2.players[g2.opp(p.idx)].agent = mk();
+      const STOP = {}; let got = null;
+      const grab = (q, r) => { if (q === p2 && r && r.uid != null) { got = r; throw STOP; } return r; };
+      const ch = g2.choose.bind(g2), pt = g2.pickTarget.bind(g2);
+      g2.choose = async (q, c, o) => grab(q, await ch(q, c, o));
+      g2.pickTarget = async (q, e, s, c, d) => grab(q, await pt(q, e, s, c, d));
+      try { await run(g2, p2, map); } catch (e) { if (e !== STOP) { if (typeof process !== "undefined" && process.env.PROBEDBG) console.log("probe err", e && e.stack && e.stack.split("\n").slice(0, 3).join(" | ")); return null; } }
+      if (!got) return null;
+      for (const [k, v] of map) if (v === got) { if (!this.units.includes(k)) return null; this._lockT = { pi: p.idx, u: k }; return k; }
+      return null;
+    }
     async choose(p, cands, { def = undefined, score = null, optional = false, label = "choice", source = null } = {}) {
       cands = cands.filter(Boolean);
       if (!cands.length) return null;
+      if (this._lockT && this._lockT.pi === p.idx && !p.agent.human && cands.includes(this._lockT.u)) { def = this._lockT.u; this._lockT = null; } // the target the bot named on the chain
       const r = p.agent.human ? (cands.length === 1 && !optional ? cands[0] : await p.agent.ui.pickUnit(this, p, cands, { kind: label }, source, optional))
         : def !== undefined ? def : score ? maxBy(cands, score) : cands[0];
       await this.chosen(p, r);
@@ -1509,6 +1532,7 @@ const RB = (() => {
             const e0 = live.find((e) => HARMFUL.includes(e.kind) && !e.here && e.side !== "any" && !e.itLoc);
             if (e0 && this._restrictLoc == null) { const cs = this.unitsOf(this.opp(p.idx)).filter((u) => !u.untgt && locOkE(e0, u) && this.tgtOk(p, e0, u, source) && !((e0.kind === "recall" || (e0.kind === "move_enemy" && e0.fromBf)) && u.loc === BASE)); const d0 = p.agent.enemyTarget(this, p, e0); target = cs.includes(d0) ? d0 : maxBy(cs, (u) => u.might * 10 + u.card.energy); }
           }
+          if (!target && card && !p.agent.human) target = await this.probeTarget(p, (g2, p2, map) => { const s2 = source ? map.get(source) : null; g2._card = map.get(card) || card; return g2.resolve(p2, effects, trigger, null, s2 && g2.units.includes(s2) ? s2 : null); });
           if (card) {
             const item = { kind: "trigger", card, p: p.idx, target, trig: trigger, effs: live };
             const sc = this._card; await this.respondWindow(p, item); this._card = sc;
@@ -1756,6 +1780,7 @@ const RB = (() => {
       if (e && e.notSelf && source) { cands = cands.filter((u) => u !== source); if (def === source || (def && !cands.includes(def))) def = cands.length ? maxBy(cands, (u) => u.might * 10 + u.card.energy) : null; }
       if (!cands.length) return null;
       if (!p.agent.human) { // mandatory text (no "may") must choose a legal target when one exists
+        if (this._lockT && this._lockT.pi === p.idx && cands.includes(this._lockT.u)) { const u = this._lockT.u; this._lockT = null; return u; }
         if (def || (e && e.may)) return def;
         const harm = e && HARMFUL.includes(e.kind), foes = cands.filter((u) => u.owner !== p.idx);
         return harm ? (foes.length ? maxBy(foes, (u) => u.might * 10 + u.card.energy) : maxBy(cands, (u) => -(u.might * 10 + u.card.energy))) : maxBy(cands, (u) => (u.owner === p.idx ? 100 : 0) + u.might);
@@ -1873,6 +1898,7 @@ const RB = (() => {
     async discarded(p, c) { p.discT = this.turn; const f = profile(c).onDiscard; if (f) await f(this, p, c); }
     async afterDiscard(p) { for (const u of this.unitsOf(p.idx)) if (u.prof.onAnyDiscard) await u.prof.onAnyDiscard(this, u); } // "When you discard one or more cards"
     async cleanup() {
+      if (!this._resolving && !this.chain.length) this._lockT = null; // a named target only lasts for its own resolution
       // Units that entered without playCard (tokens, free plays): the same "a unit was played" triggers.
       if (!this._inPlayedQ) for (let n = 0; (this._playedQ || []).length && n < 50; n++) {
         const [q, u, nested] = this._playedQ.shift(); if (!this.units.includes(u)) continue;
@@ -2192,7 +2218,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       if ("value" in d) { if (typeof d.value === "function") continue; d.value = cl(d.value); }
       Object.defineProperty(G2, k, d);
     }
-    G2.rng = makeRng(seed); G2.endFns = []; G2.lines = []; G2.logOn = false; G2._resolving = 0; G2._holdC = 0; G2.pendingContest = []; // the rollout starts outside any effect
+    G2.rng = makeRng(seed); G2.endFns = []; G2.lines = []; G2.logOn = false; G2._resolving = 0; G2._holdC = 0; G2.pendingContest = []; G2._lockT = null; G2._probe = false; // the rollout starts outside any effect
     g.players.forEach((p, i) => { const p2 = G2.players[i]; let xp = p.xp;
       Object.defineProperty(p2, "xp", { enumerable: true, configurable: true, get: () => xp, set: (v) => { if (v > xp) p2.xpT = G2.turn; xp = v; } }); });
     const me = G2.players[g.active], op = G2.players[g.opp(g.active)];
