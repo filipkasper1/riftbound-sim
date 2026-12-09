@@ -1332,6 +1332,7 @@ const RB = (() => {
       const u = this.spawn(p.idx, makeCard({ name: nm, type: "Unit", might, supertype: "Token", tags: name ? [nm] : [], text: TOKEN_TEXT[nm] || "" }), loc, !(ready || this.unitsOf(p.idx).some((s) => s.prof.tokensReady)));
       if (kw) u.tokenKw = kw;
       for (const s of this.unitsOf(p.idx)) if (s.prof.onToken && s !== u) s.prof.onToken(this, s, u);
+      (this._playedQ ||= []).push([p, u, this._inPlayedQ]); // rule 185.2.a: a token is played like a card (Vex - Apathetic, "when you play a unit")
       if (nm === "Sand Soldier" && this.legendsOf(p).some((L) => profile(L).sandWM)) this.weaponmaster(p, u); // Azir - Emperor of the Sands
       const z = !this._zil && this.unitsOf(p.idx).find((s) => s.prof.zilean && s.loc !== BASE && s._zT !== this.turn);
       if (z) { z._zT = this.turn; this._zil = true; try { const c2 = this.token(p, might, name, loc, ready, kw); c2.temporary = u.temporary; this.log(`Zilean: extra copy of ${nm}`, "play", { p: p.idx }); } finally { this._zil = false; } } // "When you play a token unit"
@@ -1346,6 +1347,7 @@ const RB = (() => {
         let rdy = opts.ready || prof.enterReady;
         if (!rdy && this.unitsOf(p.idx).some((s) => s.prof.accelAll)) { const ac = { energy: 1, power: 1, domains: card.domains, use: "other" }; if (this.canPay(p, ac) && await this.yes(p, `${card.name}: pay Accelerate so it enters ready?`, true)) { this.pay(p, ac); rdy = true; } } // Rek'Sai - Breacher
         const u = this.spawn(p.idx, card, loc, !rdy);
+        (this._playedQ ||= []).push([p, u, this._inPlayedQ]); // played for free is still played
         this.log(`${this.pname(p)} plays ${card.name} for free${loc !== BASE ? " to " + this.battlefields[loc].card.name : ""}`, "play", { card, p: p.idx, loc });
         const save = this._card; this._card = card;
         await this.resolve(p, prof.effects, "play", null, u);
@@ -1354,7 +1356,7 @@ const RB = (() => {
         return u;
       }
       if (card.type === "Gear") { if (prof.deploy) this.battlefields[loc === BASE ? 0 : loc].gear.push({ card, owner: p.idx }); else p.gear.push(card); this.log(`${this.pname(p)} plays ${card.name} for free`, "play", { card, p: p.idx }); const save = this._card; this._card = card; await this.resolve(p, prof.effects, "play", null); this._card = save; return card; }
-      if (card.type === "Spell") { this.log(`${this.pname(p)} casts ${card.name} for free`, "spell", { card, p: p.idx }); const save = this._card; this._card = card; let effs = prof.effects; if (prof.modes) { const mi = await p.agent.pickMode(this, p, card); effs = [...effs, ...prof.modes[mi].effects]; } await this.resolve(p, effs, "play", opts.target || null); this._card = save; if (!opts.noTrash) p.trash.push(card); return card; }
+      if (card.type === "Spell") { this.log(`${this.pname(p)} casts ${card.name} for free`, "spell", { card, p: p.idx }); p.spells = (p.spells || 0) + 1; const save = this._card; this._card = card; let effs = prof.effects; if (prof.modes) { const mi = await p.agent.pickMode(this, p, card); effs = [...effs, ...prof.modes[mi].effects]; } const d0 = (this.deaths || []).length; await this.resolve(p, effs, "play", opts.target || null); this._card = save; if (!opts.noTrash) p.trash.push(card); await this.cleanup(); if ((this.deaths || []).length > d0) await this.spellKilled(p); return card; } // a spell played by another effect (Fizz) is still your spell
       return null;
     }
     takeControl(p, u, { exhaust = false, recall = false } = {}) { if (!u) return; u.owner = p.idx; u.pl = p; if (exhaust) u.exhausted = true; if (recall) u.loc = BASE; this.log(`${this.pname(p)} takes control of ${u.card.name}`, "play", { p: p.idx }); }
@@ -1738,6 +1740,13 @@ const RB = (() => {
         if (u.equipment) owner.gear.push(...u.equipment); // its equipment stays on the board, unattached, in the base
         this.log(`${u.card.name} dies${inCombat ? " in combat" : ""}`, "death", { p: u.owner });
         (this.deaths ||= []).push(u.owner);
+        if (u.stunned) { // "When you kill a stunned enemy unit, you may exhaust this to draw 1." (Solari Shrine)
+          const q = this.players[this.opp(u.owner)];
+          for (const c of new Set(q.gear)) if (profile(c).killStun) {
+            const used = q.gearExh.get(c) || 0, n = q.gear.filter((x) => x === c).length;
+            if (used < n && await this.yes(q, `${c.name}: a stunned enemy unit died. Exhaust it to draw 1?`, true)) { q.gearExh.set(c, used + 1); this.log(`${this.pname(q)} exhausts ${c.name}: draws 1`, "play", { p: q.idx, card: c }); this.draw(q, 1); }
+          }
+        }
         if (this._beginPh === u.owner) { owner.diedBeginT = this.turn; for (const c of new Set(owner.gear)) if (profile(c).onBeginDeath) await profile(c).onBeginDeath(this, owner, c); }
         for (const s of this.unitsOf(this.opp(u.owner))) if (s.prof.onEnemyDies) await s.prof.onEnemyDies(this, s, u);
         await this.fireLG(this.players[this.opp(u.owner)], "enemydies", { unit: u });
@@ -1760,6 +1769,16 @@ const RB = (() => {
     async discarded(p, c) { p.discT = this.turn; const f = profile(c).onDiscard; if (f) await f(this, p, c); }
     async afterDiscard(p) { for (const u of this.unitsOf(p.idx)) if (u.prof.onAnyDiscard) await u.prof.onAnyDiscard(this, u); } // "When you discard one or more cards"
     async cleanup() {
+      // Units that entered without playCard (tokens, free plays): the same "a unit was played" triggers.
+      if (!this._inPlayedQ) for (let n = 0; (this._playedQ || []).length && n < 50; n++) {
+        const [q, u, nested] = this._playedQ.shift(); if (!this.units.includes(u)) continue;
+        this._inPlayedQ = true;
+        try {
+          for (const v of this.unitsOf(this.opp(q.idx))) if (v.prof.onFoeUnit && this.units.includes(u)) await v.prof.onFoeUnit(this, v, u);
+          if (!nested && this.units.includes(u)) await this.fire(q, "cast_unit", u);
+          if (this.units.includes(u) && u.loc !== BASE && profile(this.battlefields[u.loc].card).bfOnPlay) await profile(this.battlefields[u.loc].card).bfOnPlay(this, this.battlefields[u.loc], q, u.card, u);
+        } finally { this._inPlayedQ = false; }
+      }
       for (const [q, u] of (this._wmQ || []).splice(0)) if (this.units.includes(u)) { const o = this.weaponOptions(q); if (!o.length) continue; // Weaponmaster on a person's Sand Soldier: they choose
         const [c] = await this.pickCards(q, o, { min: 0, max: 1, title: `Weaponmaster: attach an Equipment to ${u.card.name} (Equip cost 1 Power less)?`, def: [] }); this.weaponmaster(q, u, c || false); }
       for (const [q, c] of (this._seenQ || []).splice(0)) if (q.library.includes(c)) await profile(c).seenPlay(this, q, c);

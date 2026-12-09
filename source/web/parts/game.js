@@ -359,7 +359,7 @@ const locName = (loc) => (loc === RB.BASE ? "base" : loc == null || !G.battlefie
 const unitById = (uid) => G.units.find((u) => u.uid === +uid);
 
 function canMoveTo(u, dest) {
-  if (u.owner !== ME || u.exhausted || u.loc === dest) return false;
+  if (u.owner !== ME || u.exhausted || u.noMove || u.loc === dest) return false; // noMove: "can't move this turn" (Vex - Apathetic)
   if (u.loc === RB.BASE || dest === RB.BASE) return true;
   return u.ganking; // battlefield to battlefield needs Ganking (also from Empowered / Level)
 }
@@ -596,7 +596,7 @@ const ICON = {
 };
 
 function unitHtml(u, myMain, tgt) {
-  const sel = ui.sel.has(u.uid), movable = myMain && u.owner === ME && !u.exhausted;
+  const sel = ui.sel.has(u.uid), movable = myMain && u.owner === ME && !u.exhausted && !u.noMove;
   let anim = "", style = "";
   if (!reduced && live(fx.enter.get(u.uid), 550)) { anim = "enter"; style = delay(fx.enter.get(u.uid)); }
   else if (!reduced && live(fx.moved.get(u.uid), 500)) { anim = "moved"; style = delay(fx.moved.get(u.uid)); }
@@ -1058,6 +1058,7 @@ document.addEventListener("click", (e) => {
       finishPlay(p.card, u, p.accel, p.back === "showdown", p.loc, p.extra);
       return;
     }
+    if (ui.mode === "main" && G.active === ME && !ui.busy && u.owner === ME && !u.exhausted && u.noMove && !ui.sel.has(u.uid)) { note(`${u.card.name} can't move this turn.`); return; }
     if (ui.mode === "main" && G.active === ME && !ui.busy && u.owner === ME && !u.exhausted) {
       if (ui.sel.has(u.uid)) ui.sel.delete(u.uid); else ui.sel.add(u.uid);
       render(); return;
@@ -1354,7 +1355,7 @@ function ctxItemsFor(target) {
     const st = empowerState(u);
     if (st && u.owner === ME) items.push({ label: `Empower · ${empCostHtml(u)}`, disabled: !st.ok, sub: st.ok ? empText(u) : st.why, fn: () => act(() => G.empower(me, u)) });
     if (u.owner === ME) items.push(...abilityItems((a) => a.unit === u));
-    if (u.owner === ME && myMain && !u.exhausted) items.push({ label: ui.sel.has(u.uid) ? "Deselect" : "Select to move", fn: () => { if (ui.sel.has(u.uid)) ui.sel.delete(u.uid); else ui.sel.add(u.uid); render(); } });
+    if (u.owner === ME && myMain && !u.exhausted && !u.noMove) items.push({ label: ui.sel.has(u.uid) ? "Deselect" : "Select to move", fn: () => { if (ui.sel.has(u.uid)) ui.sel.delete(u.uid); else ui.sel.add(u.uid); render(); } });
     if (u.owner === ME && myMain && !u.exhausted) {
       // Direct moves: base <-> battlefield, and battlefield -> battlefield with Ganking.
       const dests = [RB.BASE, ...G.battlefields.map((b) => b.idx)].filter((d) => canMoveTo(u, d));
