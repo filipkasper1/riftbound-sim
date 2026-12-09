@@ -320,3 +320,6 @@
 @keyframes aimPulse { 50% { box-shadow: 0 0 0 2px #fff, 0 0 0 7px #ff5a48, 0 0 30px #ff5a48; } }
 body.land .aimpanel { top: 4px; left: calc(50% - 25px); } body.land .aimpanel .cf { --w: 84px; } body.land .aimpanel .aimto { font-size: .72rem; }
 @media (prefers-reduced-motion: reduce) { .aimsvg path:first-of-type, .unit.aimed .body { animation: none; } }
+.buildtag { font-size: .7rem; opacity: .55; margin: 2px 0 0; }
+.updbar { position: fixed; z-index: 90; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); padding: 10px 18px; border-radius: 99px;
+  background: linear-gradient(180deg, #f7e09a, #c99a2e); color: #241a00; font-weight: 700; border: 1px solid #fff3c4; box-shadow: 0 6px 20px rgba(0,0,0,.5); }

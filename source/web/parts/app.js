@@ -348,3 +348,17 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#rotFs")) FS.toggle();
   if (e.target.closest("#rotX")) { store.set("rb-rothint", "0"); rotHint(); }
 });
+
+// Home-screen app / long-open tab: check for a newer version on the site and offer a reload.
+async function checkUpdate() {
+  if (!/github\.io$/.test(location.hostname)) return;
+  try {
+    const t = await (await fetch(location.href.split("#")[0], { cache: "no-store" })).text();
+    const m = t.match(/data-build="([^"]+)"/), cur = $("buildTag")?.dataset.build;
+    if (m && cur && m[1] !== cur && !document.getElementById("updBar")) {
+      document.body.insertAdjacentHTML("beforeend", `<button id="updBar" class="updbar" onclick="location.reload()">New version available · tap to reload</button>`);
+    }
+  } catch {}
+}
+addEventListener("load", () => setTimeout(checkUpdate, 2000));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });

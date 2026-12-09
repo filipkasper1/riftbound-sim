@@ -34,6 +34,8 @@ enc = lambda d: {p.stem: "data:audio/mpeg;base64," + base64.b64encode(p.read_byt
 sfx = ({"hextech": enc(sfx_dir), **{d.name: enc(d) for d in sorted(sfx_dir.iterdir()) if d.is_dir()}}) if sfx_dir.exists() else {}
 js = js.replace("__SFXDATA__", json.dumps(sfx, separators=(",", ":")))
 js = js.replace("__POOL__", json.dumps(pool, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
-html = head + read("body.html") + "\n<script>\n" + (here / "engine.js").read_text() + "\n</script>\n<script>\n" + (here / "scripts.js").read_text() + "\n</script>\n" + js
+import datetime
+BUILD = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+html = head + read("body.html").replace("__BUILD__", BUILD) + "\n<script>\n" + (here / "engine.js").read_text() + "\n</script>\n<script>\n" + (here / "scripts.js").read_text() + "\n</script>\n" + js
 (here / "riftbound.html").write_text(html)
 print("built", here / "riftbound.html", len(html.encode()), "bytes")
