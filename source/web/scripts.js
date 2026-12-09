@@ -1460,7 +1460,7 @@
     if (atBf(u)) await g.moveBy(p, u, BASE); else { let d = await p.agent.moveDest(g, p, u); if (d == null || d === BASE) { const b = await battlefieldOpt(g, p, "To which battlefield?"); d = b && b.idx; } if (d != null) await g.moveBy(p, u, d); } },
     { energy: 2, val: (g, p) => (!p.agent.human && g.mine(p, BASE).some((u) => u.exhausted && u.might >= 2 && p.agent.moveDest(g, p, u) != null) ? 1.5 : g.mine(p).some((u) => atBf(u) && u.exhausted && u.damage > 0 && g.foes(p, u.loc).length) ? 0.8 : 0), canUse: (g, p) => g.mine(p).some((v) => !v.noMove) }) ] });
   S("Zed - Master of Shadows", { full: true, banish: async (g, p, x) => { if (!g.legEmp(p, LG(x, p))) g.setLegEmp(p, LG(x, p), true); }, abilities: [
-    LA("[Action] Disempower me, {T}: Discard 1, then draw 1.", async (g, p, x) => { g.setLegEmp(p, LG(x, p), false); await discard(g, p, 1); g.draw(p, 1); }, { timing: "action", val: 0.5, canUse: (g, p, a) => g.legEmp(p, a.card) && p.hand.length > 0 }) ] });
+    LA("[Action] Disempower me, {T}: Discard 1, then draw 1.", async (g, p, x) => { g.setLegEmp(p, LG(x, p), false); await discard(g, p, 1); g.draw(p, 1); }, { timing: "action", val: 0.5, canUse: (g, p, a) => g.legEmp(p, a.card) }) ] });
   S("Ziggs - Hexplosives Expert", { full: true, abilities: [LA(":rb_energy_1:{Rainbow}, {T}: Play a Bomb gear token to a battlefield.", async (g, p) => { const b = await battlefieldOpt(g, p, "Bomb: which battlefield?", g.battlefields, g.battlefields.findIndex((bb) => g.foes(p, bb.idx).length > 0) >= 0 ? g.battlefields.findIndex((bb) => g.foes(p, bb.idx).length > 0) : 0); if (b) bomb(g, p, b.idx); },
     { energy: 1, power: 1, val: 1.5 }) ] });
 
