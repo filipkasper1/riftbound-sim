@@ -944,7 +944,7 @@ function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}
     if (ok) actions += `<button class="primary" data-ability="${a.key}">${abHtml(a.ab.text)}</button>`;
     else info += `${info ? " · " : ""}Ability: ${abilityWhy(a)}`;
   }
-  openSheet(`<div class="bigcard">${card.type === "Battlefield" ? bfCardHtml(card, 'style="width:min(420px,92vw)"') : cardFrame(card, 'tabindex="-1"', "big")}</div>
+  openSheet(`<div class="bigcard">${card.type === "Battlefield" ? `<div style="width:min(420px,92vw)">${bfCardHtml(card)}</div>` : cardFrame(card, 'tabindex="-1"', "big")}</div>
     <div class="note">${TYPEPL[card.type] || card.type}${card.isChampion ? " · champion" : ""}${card.signature ? " · signature" : ""}${card.domains.length ? " · " + card.domains.map((d) => DOMPL[d] || d).join(", ") : ""}${card.tags.length ? " · " + esc(card.tags.join(", ")) : ""}</div>
     ${t.unsup.length ? `<div class="warn">Engine skips: ${esc(t.unsup.join("; "))}</div>` : ""}
     ${info ? `<div class="note">${info}</div>` : ""}${unit ? affectsHtml(unit) : ""}

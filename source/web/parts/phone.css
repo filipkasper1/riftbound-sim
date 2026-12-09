@@ -112,7 +112,7 @@ body.land .runerow .emptyz { font-size: .62rem; }
 body.land .sheet:has(> .bigcard) { max-width: 760px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-content: start; }
 body.land .sheet > .bigcard { grid-column: 1; grid-row: 1 / span 20; padding: 0; align-self: start; }
 body.land .sheet > .bigcard .cf { --w: min(230px, calc((92dvh - 34px) / 1.396)); }
-body.land .sheet > .bigcard .bfcard { width: min(300px, 40vw) !important; }
+body.land .sheet > .bigcard > div:has(.bfcard) { width: min(300px, 40vw) !important; }
 body.land .sheet:has(> .bigcard) > :not(.bigcard) { grid-column: 2; }
 body.land .sheet:has(> .bigcard) .btns { flex-direction: column; align-items: stretch; }
 body.land .sheet:has(> .bigcard) .btns button { min-height: 42px; }

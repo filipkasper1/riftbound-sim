@@ -841,7 +841,8 @@ label, .flabel { color: var(--muted); letter-spacing: .02em; }
 .panel::before { inset: -5px; border: 24px solid transparent; border-image: var(--img-frame) 84 / 24px stretch; background: none; }
 
 /* Battlefield cards get the generated slot frame. */
-.bfcard::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: var(--img-bfframe) center / 100% 100% no-repeat; }
+.bfcard::after { display: none; } /* user 2026-12-09: no ornate frame on battlefield cards */
+.bfcard { overflow: hidden; border-radius: 8px; }
 .bfcard { box-shadow: 0 6px 16px rgba(0,0,0,.6); }
 
 /* Card backs: deck piles and the bot's hand. */
@@ -1290,7 +1291,7 @@ body.land .runerow .emptyz { font-size: .62rem; }
 body.land .sheet:has(> .bigcard) { max-width: 760px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-content: start; }
 body.land .sheet > .bigcard { grid-column: 1; grid-row: 1 / span 20; padding: 0; align-self: start; }
 body.land .sheet > .bigcard .cf { --w: min(230px, calc((92dvh - 34px) / 1.396)); }
-body.land .sheet > .bigcard .bfcard { width: min(300px, 40vw) !important; }
+body.land .sheet > .bigcard > div:has(.bfcard) { width: min(300px, 40vw) !important; }
 body.land .sheet:has(> .bigcard) > :not(.bigcard) { grid-column: 2; }
 body.land .sheet:has(> .bigcard) .btns { flex-direction: column; align-items: stretch; }
 body.land .sheet:has(> .bigcard) .btns button { min-height: 42px; }
@@ -1316,7 +1317,7 @@ body.land.ingame .sheet .btns button { min-height: 40px; }
       <div class="eyebrow">Fan-made simulator · 1v1 duel</div>
       <h1 class="logo">Riftbound</h1>
       <p class="tagline">Play real cards against a bot, build decks and test them over hundreds of games.</p>
-      <p class="buildtag" id="buildTag" data-build="2026-12-09 13:04 UTC">Version 2026-12-09 13:04 UTC</p>
+      <p class="buildtag" id="buildTag" data-build="2026-12-09 13:11 UTC">Version 2026-12-09 13:11 UTC</p>
     </div>
     <nav class="menugrid" aria-label="Main menu">
       <button class="mtile big" data-go="setup"><span class="mi-ic">⚔</span><b>Play vs bot</b><small>New game with your chosen deck and difficulty</small></button>
@@ -7456,7 +7457,7 @@ function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}
     if (ok) actions += `<button class="primary" data-ability="${a.key}">${abHtml(a.ab.text)}</button>`;
     else info += `${info ? " · " : ""}Ability: ${abilityWhy(a)}`;
   }
-  openSheet(`<div class="bigcard">${card.type === "Battlefield" ? bfCardHtml(card, 'style="width:min(420px,92vw)"') : cardFrame(card, 'tabindex="-1"', "big")}</div>
+  openSheet(`<div class="bigcard">${card.type === "Battlefield" ? `<div style="width:min(420px,92vw)">${bfCardHtml(card)}</div>` : cardFrame(card, 'tabindex="-1"', "big")}</div>
     <div class="note">${TYPEPL[card.type] || card.type}${card.isChampion ? " · champion" : ""}${card.signature ? " · signature" : ""}${card.domains.length ? " · " + card.domains.map((d) => DOMPL[d] || d).join(", ") : ""}${card.tags.length ? " · " + esc(card.tags.join(", ")) : ""}</div>
     ${t.unsup.length ? `<div class="warn">Engine skips: ${esc(t.unsup.join("; "))}</div>` : ""}
     ${info ? `<div class="note">${info}</div>` : ""}${unit ? affectsHtml(unit) : ""}

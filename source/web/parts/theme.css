@@ -133,7 +133,8 @@ label, .flabel { color: var(--muted); letter-spacing: .02em; }
 .panel::before { inset: -5px; border: 24px solid transparent; border-image: var(--img-frame) 84 / 24px stretch; background: none; }
 
 /* Battlefield cards get the generated slot frame. */
-.bfcard::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: var(--img-bfframe) center / 100% 100% no-repeat; }
+.bfcard::after { display: none; } /* user 2026-12-09: no ornate frame on battlefield cards */
+.bfcard { overflow: hidden; border-radius: 8px; }
 .bfcard { box-shadow: 0 6px 16px rgba(0,0,0,.6); }
 
 /* Card backs: deck piles and the bot's hand. */
