@@ -187,7 +187,7 @@ const RB = (() => {
   // "a unit" / "units" with no friendly/enemy/your/their: units of either player may be chosen ("Deal 3 to a unit").
   const anySide = (q) => /\b(?:a|an|target|another|up to \w+|any number of|\w+) units?\b/.test(q) && !/\ball\b/.test(q) && !/\b(?:friendly|enemy|enemies|your|you control|opponent|opponents|their|my|ally|allies|allied)\b/.test(q);
   // Where the chosen unit must be: "a unit at a battlefield" / "a unit in your base" (not "all units at ...").
-  const whereT = (q) => /\ball\b|\beach\b/.test(q) ? {} : /\bunits? (?:\w+ )?(?:at a battlefield|at battlefields)\b/.test(q) ? { atBf: true } : /\bunits? (?:\w+ )?in (?:a|your|their|its owner's) base\b/.test(q) ? { inBase: true } : {};
+  const whereT = (q) => /\ball\b|\beach\b/.test(q) ? {} : /\bat a battlefield i moved to or from\b/.test(q) ? { atBf: true, movedTF: true } : /\bunits? at its location\b/.test(q) ? { itLoc: true } : /\bunits? (?:\w+ )?(?:at a battlefield|at battlefields)\b/.test(q) ? { atBf: true } : /\bunits? (?:\w+ )?in (?:a|your|their|its owner's) base\b/.test(q) ? { inBase: true } : {};
   const notSelf = (q) => ({ ...whereT(q), ...(anySide(q) ? { side: "any" } : {}), ...(/\b(?:another|other)\b/.test(q) ? { notSelf: true } : {}), ...(/^(?:ready|give|buff|stun|kill|move|recall) it\b/.test(q) ? { it: true } : {}) }); // "it" = the unit the previous effect chose or made
   function readEffects(s, trigger, flags = {}) {
     const here = /\bhere\b/.test(s);
@@ -453,11 +453,11 @@ const RB = (() => {
       // "I cost N less" (optionally only with Legion).
       const cl = s.match(/^(@legion )?i cost (\d+) energy less$/);
       if (cl) { p.costLess = { energy: +cl[2], legion: !!cl[1] }; continue; }
-      let trigger = "play";
+      let trigger = "play", may = false;
       // Legion: only if you've played another card this turn.
       const legion = s.startsWith("@legion");
       if (legion) s = s.slice(7).trim();
-      s = s.replace(/^you may (?!pay|spend|play|choose)/, "");
+      if (/^you may (?!pay|spend|play|choose)/.test(s)) { may = true; s = s.replace(/^you may (?!pay|spend|play|choose)/, ""); } // "you may": optional; without it the text must be carried out
       // "When/If you play me to a battlefield": only when played to a battlefield (not the base).
       const bf = s.match(/^(?:when|if) you play me to a battlefield,?\s*/);
       if (bf) { trigger = "playbf"; s = s.slice(bf[0].length); }
@@ -476,7 +476,7 @@ const RB = (() => {
       let cond = null;
       const ci = s.match(/^if (.+?), (.+)$/);
       if (ci && readCond(ci[1])) { cond = readCond(ci[1]); s = ci[2]; }
-      s = s.replace(/^you may (?!pay|spend|play|choose)/, "");
+      if (/^you may (?!pay|spend|play|choose)/.test(s)) { may = true; s = s.replace(/^you may (?!pay|spend|play|choose)/, ""); } // "you may": optional; without it the text must be carried out
       // "You may pay X to Y" / "You may pay X. If you do, Y": an optional payment while the ability resolves.
       const mp = s.match(/^you may pay ((?:\d+ energy|\{\w+\}|\s)+?)(?:\s+to\s+(.+))?$/);
       if (mp) {
@@ -492,7 +492,7 @@ const RB = (() => {
         const hit = PATTERNS.find(([rx]) => rx.test(q));
         const r = hit && hit[1](q.match(hit[0]));
         if (!r || r[0] === "?") { effs.length = 0; break; }
-        effs.push({ kind: r[0], amount: r[1], trigger, ...r[2], ...notSelf(q), ...(here ? { here: true } : {}), ...(legion ? { legion: true } : {}), ...(paid ? { paid: true } : {}), ...(cond ? { cond } : {}) });
+        effs.push({ kind: r[0], amount: r[1], trigger, ...r[2], ...notSelf(q), ...(here ? { here: true } : {}), ...(legion ? { legion: true } : {}), ...(paid ? { paid: true } : {}), ...(cond ? { cond } : {}), ...(may ? { may: true } : {}) });
       }
       const found = effs.length > 0;
       if (found) p.effects.push(...effs);
@@ -1455,13 +1455,14 @@ const RB = (() => {
     async resolve(p, effects, trigger, target = null, source = null) {
       // Rule 383.3: a triggered ability goes on the chain, where both players may respond (Reactions) before it resolves.
       // Spells and activated abilities have their own window; [Add] abilities (Seals) never use the chain.
+      if (!this._resolving && !["play", "playbf", "act"].includes(trigger)) this._deflected = new Set(); // a new triggered ability pays its own Deflect
       if (!this._resolving && !NO_CHAIN_TRIG.has(trigger) && (trigger !== "play" || (source && source.uid != null) || (this._card && this._card.type === "Gear"))) {
         const live = effects.filter((e) => e.trigger === trigger && e.kind !== "add" && (!e.cond || this.condOk(e.cond, p.idx, source)));
         if (live.length) {
           const card = (source && source.card) || this._card || null;
           if (!target && !p.agent.human) { // the bot names its target as the trigger goes on the chain, so the person sees it before answering
-            const e0 = live.find((e) => HARMFUL.includes(e.kind) && !e.here && e.side !== "any");
-            if (e0 && this._restrictLoc == null) { const cs = this.unitsOf(this.opp(p.idx)).filter((u) => !u.untgt && locOkE(e0, u) && !((e0.kind === "recall" || (e0.kind === "move_enemy" && e0.fromBf)) && u.loc === BASE)); const d0 = p.agent.enemyTarget(this, p, e0); target = cs.includes(d0) ? d0 : maxBy(cs, (u) => u.might * 10 + u.card.energy); }
+            const e0 = live.find((e) => HARMFUL.includes(e.kind) && !e.here && e.side !== "any" && !e.itLoc);
+            if (e0 && this._restrictLoc == null) { const cs = this.unitsOf(this.opp(p.idx)).filter((u) => !u.untgt && locOkE(e0, u) && this.tgtOk(p, e0, u, source) && !((e0.kind === "recall" || (e0.kind === "move_enemy" && e0.fromBf)) && u.loc === BASE)); const d0 = p.agent.enemyTarget(this, p, e0); target = cs.includes(d0) ? d0 : maxBy(cs, (u) => u.might * 10 + u.card.energy); }
           }
           if (card) {
             const item = { kind: "trigger", card, p: p.idx, target, trig: trigger, effs: live };
@@ -1495,7 +1496,7 @@ const RB = (() => {
         const harmful = HARMFUL.includes(e.kind);
         const anyS = e.side === "any";
         let t = target && this.units.includes(target) && (anyS || (target.owner !== p.idx) === harmful) && !(e.notSelf && target === source) ? target : null;
-        if (t && !locOkE(e, t)) t = null; // "a unit at a battlefield" never takes a unit in base (and the reverse)
+        if (t && (!locOkE(e, t) || !this.tgtOk(p, e, t, source))) t = null; // "a unit at a battlefield" never takes a unit in base (and the reverse)
         if (e.kind === "damage" && dmgPicked) t = null;
         if (e.it && this._itU && this.units.includes(this._itU)) t = this._itU;
         if (e.kind === "damage") dmgPicked = true;
@@ -1517,12 +1518,13 @@ const RB = (() => {
           if (!t) continue;
         }
         if (harmful && !t) {
-          const noDefl = ["play", "playbf", "act"].includes(trigger) && !this.canPay(p, { energy: 0, power: 1, domains: [] });
+          const noDefl = !this.canPay(p, { energy: 0, power: 1, domains: [] });
           const cs = (anyS ? this.units : this.unitsOf(o)).filter((u) => !(u.owner !== p.idx && noDefl && u.deflect) && !(u.owner !== p.idx && u.untgt) && !((e.kind === "recall" || (e.kind === "move_enemy" && e.fromBf)) && u.loc === BASE) && !(["recall", "move_enemy"].includes(e.kind) && u.prof.noEnemyMove) && !(e.kind === "move_enemy" && u.noMove)); // "to its base": a unit at a battlefield
-          const d0 = p.agent.enemyTarget(this, p, e); t = await this.pickTarget(p, e, source, cs, cs.includes(d0) ? d0 : maxBy(cs, (u) => u.might * 10 + u.card.energy));
+          const d0 = p.agent.enemyTarget(this, p, e), foes = cs.filter((u) => u.owner !== p.idx && this.tgtOk(p, e, u, source));
+          t = await this.pickTarget(p, e, source, cs, foes.includes(d0) ? d0 : maxBy(foes, (u) => u.might * 10 + u.card.energy)); // a bot never aims harm at its own units by default
         }
         // Deflect (rule 812): an opponent's spell or ability that chooses this unit costs 1 more Power of any domain.
-        if (t && harmful && t.owner !== p.idx && t.deflect && !(t.loc !== BASE && profile(this.battlefields[t.loc].card).bfNoDeflect) && ["play", "playbf", "act"].includes(trigger) && !(this._deflected || new Set()).has(t)) {
+        if (t && harmful && t.owner !== p.idx && t.deflect && !(t.loc !== BASE && profile(this.battlefields[t.loc].card).bfNoDeflect) && !(this._deflected || new Set()).has(t)) { // any spell or ability, triggered ones included
           const extra = { name: "Deflect", energy: 0, power: 1, domains: [] };
           if (this.canPay(p, extra)) { this.pay(p, extra); (this._deflected ||= new Set()).add(t); this.log(`${this.pname(p)} pays 1 Power for Deflect (${t.card.name})`, "play", { p: p.idx }); }
           else {
@@ -1616,7 +1618,8 @@ const RB = (() => {
           }
           case "move_enemy": { // "Move an enemy unit": to its base or to a battlefield (the mover chooses)
             if (!t) break;
-            const dest = await p.agent.enemyDest(this, p, t);
+            let dest = await p.agent.enemyDest(this, p, t);
+            if ((dest == null || dest === t.loc) && !e.may) dest = this.forcedDest(t, p, true);
             if (dest != null && dest !== t.loc) { await this.moveBy(this.players[t.owner], t, dest); await this.enemyMoved(p, t); }
             break;
           }
@@ -1632,7 +1635,8 @@ const RB = (() => {
           case "move_friend": {
             const u = t && t.owner === p.idx ? t : null;
             if (!u) break;
-            const dest = this._dest != null && this._dest !== u.loc ? this._dest : await p.agent.moveDest(this, p, u);
+            let dest = this._dest != null && this._dest !== u.loc ? this._dest : await p.agent.moveDest(this, p, u);
+            if ((dest == null || dest === u.loc) && !e.may) dest = this.forcedDest(u, p, false);
             if (dest != null && dest !== u.loc) await this.moveBy(p, u, dest);
             break;
           }
@@ -1684,12 +1688,34 @@ const RB = (() => {
       }
     }
     // Who an effect chooses when the play did not name a target: the bot's pick, or the person is asked.
+    // Can this effect (controlled by p) choose unit u? Location words in the text, and Deflect (rule 809): an enemy unit with
+    // Deflect can be chosen by your spells and abilities (triggered ones too) only if you can pay 1 more Power.
+    tgtOk(p, e, u, source) {
+      if (!u) return false;
+      if (e && e.movedTF && !(source && u.loc !== BASE && (u.loc === source.loc || u.loc === source._from))) return false; // "at a battlefield I moved to or from"
+      if (e && e.itLoc && !(this._itU && this.units.includes(this._itU) && u.loc === this._itU.loc)) return false; // "at its location"
+      if (u.owner !== p.idx && u.deflect && !(this._deflected || new Set()).has(u) && !(u.loc !== BASE && profile(this.battlefields[u.loc].card).bfNoDeflect)
+        && !this.canPay(p, { energy: 0, power: 1, domains: [] })) return false;
+      return true;
+    }
+    // A mandatory move with no preferred destination: still goes somewhere legal (base first for an enemy at a battlefield).
+    forcedDest(u, p, enemy) {
+      const noBase = u.prof.noBase || this.units.some((m) => m.prof.noBaseAll) || (u.loc !== BASE && profile(this.battlefields[u.loc].card).bfNoBase);
+      const bfs = this.battlefields.filter((b) => b.idx !== u.loc).sort((a, b) => (enemy ? this.unitsOf(p.idx, b.idx).length - this.unitsOf(p.idx, a.idx).length : this.unitsAt(a.idx).filter((x) => x.owner !== p.idx).length - this.unitsAt(b.idx).filter((x) => x.owner !== p.idx).length));
+      if (u.loc !== BASE && !noBase && (enemy || !bfs.length)) return BASE;
+      return bfs.length ? bfs[0].idx : u.loc !== BASE && !noBase ? BASE : null;
+    }
     async pickTarget(p, e, source, cands, def) {
+      if (e) { const n0 = cands.length; cands = cands.filter((u) => this.tgtOk(p, e, u, source)); if (cands.length !== n0 && def && !cands.includes(def)) def = cands.length ? maxBy(cands, (u) => u.might * 10 + u.card.energy) : null; }
       if (e && (e.atBf || e.inBase)) { cands = cands.filter((u) => locOkE(e, u)); if (def && !cands.includes(def)) def = cands.length ? maxBy(cands, (u) => u.might * 10 + u.card.energy) : null; }
       if (e && e.notSelf && source) { cands = cands.filter((u) => u !== source); if (def === source || (def && !cands.includes(def))) def = cands.length ? maxBy(cands, (u) => u.might * 10 + u.card.energy) : null; }
       if (!cands.length) return null;
-      if (!p.agent.human) return def;
-      const r = cands.length === 1 ? cands[0] : await p.agent.ui.pickUnit(this, p, cands, e, source, false);
+      if (!p.agent.human) { // mandatory text (no "may") must choose a legal target when one exists
+        if (def || (e && e.may)) return def;
+        const harm = e && HARMFUL.includes(e.kind), foes = cands.filter((u) => u.owner !== p.idx);
+        return harm ? (foes.length ? maxBy(foes, (u) => u.might * 10 + u.card.energy) : maxBy(cands, (u) => -(u.might * 10 + u.card.energy))) : maxBy(cands, (u) => (u.owner === p.idx ? 100 : 0) + u.might);
+      }
+      const r = cands.length === 1 && !(e && e.may) ? cands[0] : await p.agent.ui.pickUnit(this, p, cands, e, source, !!(e && e.may));
       return r;
     }
     condOk(c, pi, u = null) {
@@ -2165,6 +2191,8 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
         if (!en.length) v = 3; else { const [a, d] = simulate(mine, en); if (a > 0 && d === 0) v = 4; }
         if (v > bv) { bv = v; best = b.idx; }
       }
+      // "Move a friendly unit" can also send it home: pull a unit out of a fight it would lose.
+      if (best == null && u.loc !== BASE && !u.prof.noBase) { const en = g.unitsAt(u.loc).filter((x) => x.owner !== p.idx); if (en.length && simulate(g.unitsOf(p.idx, u.loc), en)[0] === 0) return BASE; }
       return best;
     }
     enemyTarget(g, p, e) {

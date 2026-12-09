@@ -189,9 +189,11 @@ const humanUi = {
     const what = effs.map((e) => EFF_PL[e.kind] || e.kind).join(", ");
     return askYesNo(`${source ? esc(source.card.name) + ": a" : "A"}dditional payment`, `Pay ${costTxt(cost)}? Effect: ${esc(what)}.`, "Yes, pay", "No", true);
   },
-  // Where a unit moved by an effect goes. enemy: its base or a battlefield; friendly: a battlefield.
+  // Where a unit moved by an effect goes: its base or another battlefield (friendly and enemy alike).
   async moveDest(g, p, u, enemy) {
-    const opts = [...(enemy && u.loc !== RB.BASE ? [RB.BASE] : []), ...g.battlefields.filter((b) => b.idx !== u.loc).map((b) => b.idx)];
+    // "Move a friendly unit" / "Move an enemy unit": its base or another battlefield (unless it can't go to base).
+    const noBase = u.prof.noBase || g.units.some((m) => m.prof.noBaseAll) || (u.loc !== RB.BASE && RB.profile(g.battlefields[u.loc].card).bfNoBase);
+    const opts = [...(u.loc !== RB.BASE && !noBase ? [RB.BASE] : []), ...g.battlefields.filter((b) => b.idx !== u.loc).map((b) => b.idx)];
     if (!opts.length) return null;
     const lab = (l) => l === RB.BASE ? "To base" : `${esc(g.battlefields[l].card.name)}${g.battlefields[l].controller === ME ? " (yours)" : g.battlefields[l].controller === BOTI ? " (bot's)" : ""}`;
     const i = await pickOption(`Where to move ${esc(u.card.name)}${enemy ? " (enemy)" : ""}?`, opts.map(lab), true);
@@ -421,10 +423,11 @@ async function finishPlay(card, target, accel, inSd, loc = RB.BASE, extra = {}) 
   // "Move a friendly unit": choose the battlefield it goes to.
   const pe = [...prof.effects, ...(prof.modes && extra.mode != null ? prof.modes[extra.mode].effects : [])];
   if (pe.some((e) => e.kind === "move_friend" && e.trigger === "play") && target && !inSd) {
-    const dests = G.battlefields.filter((b) => b.idx !== target.loc);
-    const i = await pickOption(`Where to move ${esc(target.card.name)}?`, dests.map((b) => `${esc(b.card.name)}${b.controller === ME ? " (yours)" : b.controller === BOTI ? " (bot's, combat)" : ""}`));
+    const noBase = target.prof.noBase || G.units.some((m) => m.prof.noBaseAll) || (target.loc !== RB.BASE && RB.profile(G.battlefields[target.loc].card).bfNoBase);
+    const dests = [...(target.loc !== RB.BASE && !noBase ? [RB.BASE] : []), ...G.battlefields.filter((b) => b.idx !== target.loc).map((b) => b.idx)];
+    const i = await pickOption(`Where to move ${esc(target.card.name)}?`, dests.map((d) => d === RB.BASE ? "To base" : `${esc(G.battlefields[d].card.name)}${G.battlefields[d].controller === ME ? " (yours)" : G.battlefields[d].controller === BOTI ? " (bot's, combat)" : ""}`));
     if (i == null) { render(); return; }
-    opts.dest = dests[i].idx;
+    opts.dest = dests[i];
   }
   // Optional additional cost ("You may pay … as an additional cost"): the "if you paid" effects need it.
   if (prof.optCost && extra.fromHidden == null && !extra.flow && G.canOptCost(me, card)) {
@@ -491,7 +494,8 @@ function useAbility(key) {
   if (!a || !abilityOk(a)) return;
   const kind = G.abilityTargetKind(key, me), inSd = ui.mode === "showdown";
   const where = G.abilityTargetLoc(key, me);
-  const cands = kind ? G.units.filter((u) => (kind === "enemy" ? u.owner !== ME : u.owner === ME) && (!inSd || u.loc === ui.sdLoc || kind === "friendly") && !(a.ab.sacrifice && u === a.unit)
+  const ac = G.abilityCost(a), defl = G.canPay(me, { ...ac, power: (ac.power || 0) + 1 }); // Deflect (rule 809): 1 more Power to choose it
+  const cands = kind ? G.units.filter((u) => (kind === "enemy" ? u.owner !== ME && !u.untgt && (defl || !u.deflect) : u.owner === ME) && (!inSd || u.loc === ui.sdLoc || kind === "friendly") && !(a.ab.sacrifice && u === a.unit)
     && !(where === "bf" && u.loc === RB.BASE) && !(where === "base" && u.loc !== RB.BASE)) : [];
   if (cands.length) { ui.pending = { card: a.card, ability: key, cands, back: ui.mode }; ui.mode = "target"; render(); return; }
   doAbility(key, null, inSd);
