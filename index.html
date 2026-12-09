@@ -1380,7 +1380,7 @@ body.land.ingame .sheet .btns button { min-height: 40px; }
       <div class="eyebrow">Fan-made simulator · 1v1 duel</div>
       <h1 class="logo">Riftbound</h1>
       <p class="tagline">Play real cards against a bot, build decks and test them over hundreds of games.</p>
-      <p class="buildtag" id="buildTag" data-build="2026-12-09 14:39 UTC">Version 2026-12-09 14:39 UTC</p>
+      <p class="buildtag" id="buildTag" data-build="2026-12-09 15:54 UTC">Version 2026-12-09 15:54 UTC</p>
     </div>
     <nav class="menugrid" aria-label="Main menu">
       <button class="mtile big" data-go="setup"><span class="mi-ic">⚔</span><b>Play vs bot</b><small>New game with your chosen deck and difficulty</small></button>
@@ -2516,8 +2516,9 @@ const RB = (() => {
       if (ab.canUse && !ab.canUse(this, p, a)) return false;
       if (ab.exhaust && (a.kind === "unit" ? a.unit.exhausted : a.kind === "gear" ? this.readyGear(p, a.card) <= 0 : a.kind === "xlegend" ? (p.xLegExh || new Set()).has(a.card) : p.legendExh)) return false;
       if (ab.xp > p.xp || !this.canPay(p, this.abilityCost(a))) return false;
-      if (ab.effects.some((e) => HARMFUL.includes(e.kind)) && !this.unitsOf(this.opp(p.idx)).length) return false;
-      if (ab.effects.some((e) => e.kind === "ready_unit") && !this.unitsOf(p.idx).some((u) => u.exhausted && u !== a.unit)) return false;
+      // Rule 55: an ability does what it can. It is only pointless (blocked) when every part needs a target that isn't there.
+      const noFoe = !this.unitsOf(this.opp(p.idx)).length, noTired = !this.unitsOf(p.idx).some((u) => u.exhausted && u !== a.unit);
+      if (ab.effects.length && ab.effects.every((e) => (HARMFUL.includes(e.kind) && noFoe) || (e.kind === "ready_unit" && noTired))) return false;
       return true;
     }
     usableAbilities(p, timing = "main") { return this.abilitiesOf(p).filter((a) => this.canActivate(p, a, timing)); }
@@ -3443,19 +3444,20 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       p.scored.add(bf.idx);
       const hunt = this.unitsOf(p.idx, bf.idx).reduce((a, u) => a + u.prof.hunt, 0); // Hunt X: gain X XP when I conquer or hold
       if (hunt) { p.xp += hunt; this.log(`${this.pname(p)} gains ${hunt} XP (Hunt, total ${p.xp})`, "score", { p: p.idx }); }
+      let blocked = false; // rule 473.2.a: a blocked final point is still a Conquer (conquer abilities trigger)
       if (how === "conquer" && p.points + 1 >= this.winPts()) {
         const allOthers = this.battlefields.every((b) => b.idx === bf.idx || p.scored.has(b.idx));
         if (!allOthers) {
           this.stats.blocked[p.idx]++;
           this.log(`${this.pname(p)} conquers ${bf.card.name}, but the final point is blocked: draws a card`, "score");
-          this.draw(p); return;
+          this.draw(p); blocked = true;
         }
       }
-      p.points++;
+      if (!blocked) p.points++;
       if (how === "hold") p.holdPts = (p.holdPtsT === this.turn ? p.holdPts || 0 : 0) + 1, p.holdPtsT = this.turn;
-      this.stats[how === "conquer" ? "conquers" : "holds"][p.idx]++;
+      if (!blocked) this.stats[how === "conquer" ? "conquers" : "holds"][p.idx]++;
       if (how === "conquer") for (const c of [...p.trash]) { const f = profile(c).onConquerTrash; if (f) await f(this, p, c); }
-      this.log(`${this.pname(p)} ${how === "conquer" ? "conquers" : "holds"} ${bf.card.name} → ${p.points} pts`, "score", { p: p.idx, loc: bf.idx });
+      if (!blocked) this.log(`${this.pname(p)} ${how === "conquer" ? "conquers" : "holds"} ${bf.card.name} → ${p.points} pts`, "score", { p: p.idx, loc: bf.idx });
       if (how === "conquer") { p.conqTurn = (p.conqTurn || 0) + 1; if (p.conqT !== this.turn) { p.conqT = this.turn; p.conqSet = new Set(); } p.conqSet.add(bf.idx); }
       if (how === "hold" && p.returnOnHold && p.returnOnHold.length) for (const c of p.returnOnHold.splice(0)) { const i = p.banished.indexOf(c); if (i >= 0) { p.banished.splice(i, 1); p.hand.push(c); } }
       const reps = (how === "hold" && this.unitsOf(p.idx, bf.idx).some((u) => u.prof.doubleHold)) || (how === "conquer" && this.unitsOf(p.idx, bf.idx).some((u) => u.prof.doubleConquer)) ? 2 : 1; // "Your hold effects for holding here trigger an additional time"
@@ -3658,8 +3660,9 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       for (const bf of this.battlefields) if (bf.controller === p.idx) await this.score(p, bf, "hold");
       await this.cleanup();
       this._beginPh = null;
-      this.channel(p, CHANNEL_PER_TURN + (this.turn === 2 ? 1 : 0));
+      this.channel(p, CHANNEL_PER_TURN + (p.idx !== this.first && p.turnsTaken === 1 ? 1 : 0)); // rule 487.7: the player going second channels 1 extra rune on their first turn
       if (!p.gear.some((c) => profile(c).skipDraw)) this.draw(p); // Endless Riches: "Skip your Draw Phase"
+      this.players.forEach((x) => (x.pool = [])); // rule 316.3: rune pools empty as the Main Phase begins
       await this.fire(p, "mainstart"); await this.cleanup(); // "At the start of your Main Phase"
       if (p.pendingAdd && p.pendingAdd.length) p.pool.push(...p.pendingAdd.splice(0)); // "[Add] … at the start of your next Main Phase"
       for (const f of (this.mainFns || []).filter((x) => x.p === p.idx).splice(0)) { this.mainFns.splice(this.mainFns.indexOf(f), 1); await f.fn(this); }
