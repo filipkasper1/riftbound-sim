@@ -1260,7 +1260,12 @@ const RB = (() => {
     // A unit died to a spell p played: cards in p's trash that may then be played from there (Immortal Phoenix).
     async spellKilled(p) {
       for (const c of [...new Set(p.trash)]) {
-        const sk = profile(c).spellKill; if (!sk || !p.trash.includes(c) || !this.canPay(p, sk.cost)) continue;
+        const sk = profile(c).spellKill; if (!sk || !p.trash.includes(c)) continue;
+        if (!this.canPay(p, sk.cost)) { // it triggers, but there is nothing to pay with: say so instead of staying silent
+          this.log(`${c.name} triggers in ${this.pname(p)}'s trash, but ${this.pname(p)} can't pay ${sk.label}`, "spell", { p: p.idx, card: c });
+          if (p.agent.human && p.agent.ui.tell) await p.agent.ui.tell(this, p, `${c.name} triggers`, `A unit died to your spell, but you can't pay ${sk.label} now (ready runes for Energy, a Fury rune to recycle for Power), so it stays in your trash.`);
+          continue;
+        }
         if (!await this.yes(p, `${c.name}: pay ${sk.label} to play it from your trash?`, true)) continue;
         this.pay(p, sk.cost); p.trash.splice(p.trash.indexOf(c), 1);
         this.log(`${this.pname(p)} plays ${c.name} from the trash`, "play", { p: p.idx, card: c });

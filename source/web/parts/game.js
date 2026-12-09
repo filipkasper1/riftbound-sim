@@ -218,6 +218,7 @@ const humanUi = {
   },
   // Card scripts: an option, a yes/no, or cards picked from a list.
   async pickOpt(g, p, title, labels) { const i = await pickOption(esc(title), labels.map(esc), true); return i == null ? 0 : i; },
+  tell(g, p, title, text) { return new Promise((res) => { openSheet(`<h3>${esc(title)}</h3><p class="note">${esc(text)}</p><div class="btns"><button class="primary" id="tellOk">OK</button></div>`, true); $("tellOk").onclick = () => { closeSheet(); res(); }; }); },
   yesNo(g, p, title) { return askYesNo(esc(title), "", "Yes", "No", true); },
   pickCards(g, p, cards, { min = 0, max = 1, title = "Choose cards" } = {}) {
     return new Promise((res) => {

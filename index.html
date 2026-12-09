@@ -2800,7 +2800,12 @@ const RB = (() => {
     // A unit died to a spell p played: cards in p's trash that may then be played from there (Immortal Phoenix).
     async spellKilled(p) {
       for (const c of [...new Set(p.trash)]) {
-        const sk = profile(c).spellKill; if (!sk || !p.trash.includes(c) || !this.canPay(p, sk.cost)) continue;
+        const sk = profile(c).spellKill; if (!sk || !p.trash.includes(c)) continue;
+        if (!this.canPay(p, sk.cost)) { // it triggers, but there is nothing to pay with: say so instead of staying silent
+          this.log(`${c.name} triggers in ${this.pname(p)}'s trash, but ${this.pname(p)} can't pay ${sk.label}`, "spell", { p: p.idx, card: c });
+          if (p.agent.human && p.agent.ui.tell) await p.agent.ui.tell(this, p, `${c.name} triggers`, `A unit died to your spell, but you can't pay ${sk.label} now (ready runes for Energy, a Fury rune to recycle for Power), so it stays in your trash.`);
+          continue;
+        }
         if (!await this.yes(p, `${c.name}: pay ${sk.label} to play it from your trash?`, true)) continue;
         this.pay(p, sk.cost); p.trash.splice(p.trash.indexOf(c), 1);
         this.log(`${this.pname(p)} plays ${c.name} from the trash`, "play", { p: p.idx, card: c });
@@ -6670,6 +6675,7 @@ const humanUi = {
   },
   // Card scripts: an option, a yes/no, or cards picked from a list.
   async pickOpt(g, p, title, labels) { const i = await pickOption(esc(title), labels.map(esc), true); return i == null ? 0 : i; },
+  tell(g, p, title, text) { return new Promise((res) => { openSheet(`<h3>${esc(title)}</h3><p class="note">${esc(text)}</p><div class="btns"><button class="primary" id="tellOk">OK</button></div>`, true); $("tellOk").onclick = () => { closeSheet(); res(); }; }); },
   yesNo(g, p, title) { return askYesNo(esc(title), "", "Yes", "No", true); },
   pickCards(g, p, cards, { min = 0, max = 1, title = "Choose cards" } = {}) {
     return new Promise((res) => {
