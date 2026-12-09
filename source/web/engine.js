@@ -185,7 +185,9 @@ const RB = (() => {
   // "another" / "other" (e.g. "buff another friendly unit") never chooses the card the ability comes from.
   // "a unit" / "units" with no friendly/enemy/your/their: units of either player may be chosen ("Deal 3 to a unit").
   const anySide = (q) => /\b(?:a|an|target|another|up to \w+|any number of|\w+) units?\b/.test(q) && !/\ball\b/.test(q) && !/\b(?:friendly|enemy|enemies|your|you control|opponent|opponents|their|my|ally|allies|allied)\b/.test(q);
-  const notSelf = (q) => ({ ...(anySide(q) ? { side: "any" } : {}), ...(/\b(?:another|other)\b/.test(q) ? { notSelf: true } : {}), ...(/^(?:ready|give|buff|stun|kill|move|recall) it\b/.test(q) ? { it: true } : {}) }); // "it" = the unit the previous effect chose or made
+  // Where the chosen unit must be: "a unit at a battlefield" / "a unit in your base" (not "all units at ...").
+  const whereT = (q) => /\ball\b|\beach\b/.test(q) ? {} : /\bunits? (?:\w+ )?(?:at a battlefield|at battlefields)\b/.test(q) ? { atBf: true } : /\bunits? (?:\w+ )?in (?:a|your|their|its owner's) base\b/.test(q) ? { inBase: true } : {};
+  const notSelf = (q) => ({ ...whereT(q), ...(anySide(q) ? { side: "any" } : {}), ...(/\b(?:another|other)\b/.test(q) ? { notSelf: true } : {}), ...(/^(?:ready|give|buff|stun|kill|move|recall) it\b/.test(q) ? { it: true } : {}) }); // "it" = the unit the previous effect chose or made
   function readEffects(s, trigger, flags = {}) {
     const here = /\bhere\b/.test(s);
     if (here) s = s.replace(/\s*\bhere\b/, "").trim();
@@ -1464,6 +1466,7 @@ const RB = (() => {
         const harmful = HARMFUL.includes(e.kind);
         const anyS = e.side === "any";
         let t = target && this.units.includes(target) && (anyS || (target.owner !== p.idx) === harmful) && !(e.notSelf && target === source) ? target : null;
+        if (t && !locOkE(e, t)) t = null; // "a unit at a battlefield" never takes a unit in base (and the reverse)
         if (e.kind === "damage" && dmgPicked) t = null;
         if (e.it && this._itU && this.units.includes(this._itU)) t = this._itU;
         if (e.kind === "damage") dmgPicked = true;
@@ -1653,6 +1656,7 @@ const RB = (() => {
     }
     // Who an effect chooses when the play did not name a target: the bot's pick, or the person is asked.
     async pickTarget(p, e, source, cands, def) {
+      if (e && (e.atBf || e.inBase)) { cands = cands.filter((u) => locOkE(e, u)); if (def && !cands.includes(def)) def = cands.length ? maxBy(cands, (u) => u.might * 10 + u.card.energy) : null; }
       if (e && e.notSelf && source) { cands = cands.filter((u) => u !== source); if (def === source || (def && !cands.includes(def))) def = cands.length ? maxBy(cands, (u) => u.might * 10 + u.card.energy) : null; }
       if (!cands.length) return null;
       if (!p.agent.human) return def;
@@ -2796,12 +2800,25 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       if (card.type === "Gear") return prof.quickdraw && prof.equip != null ? "friendly" : null; // other gear goes to the base; Equip is separate (818)
       return effectsTarget(prof.effects.filter((e) => e.trigger === "play" && !(e.paid && !this._uiPaid)), card.type === "Unit");
     }
+    // Location a card's (or ability's) chosen unit must be at: "bf", "base" or null.
+    targetLoc(card, mode = null) {
+      const prof = profile(card), l = effsLoc([...prof.effects.filter((e) => e.trigger === "play"), ...(prof.modes && mode != null && prof.modes[mode] ? prof.modes[mode].effects : [])]);
+      if (l || !prof.scripted) return l;
+      // Scripted cards: read it from the text, for the phrase that matches who may be chosen.
+      const kind = this.targetKind(card, mode), t = normText(card.text || "");
+      const m = t.match(/\b(friendly|enemy|a|an|another)\s(?:[\w-]+\s)?unit (at a battlefield|in your base)\b/);
+      if (!m || (kind === "friendly" && !/friendly/.test(m[0])) || (kind === "enemy" && /friendly/.test(m[0]))) return null;
+      return m[2] === "in your base" ? "base" : "bf";
+    }
+    abilityTargetLoc(key, p) { const a = this.abilitiesOf(p).find((x) => x.key === key); return a ? effsLoc(a.ab.effects) : null; }
     abilityTargetKind(key, p) {
       const a = this.abilitiesOf(p).find((x) => x.key === key);
       return a ? effectsTarget(a.ab.effects, false) : null;
     }
   }
 
+  const locOkE = (e, u) => !(e && ((e.atBf && u.loc === BASE) || (e.inBase && u.loc !== BASE)));
+  function effsLoc(effs) { const e = effs.find((x) => x.atBf || x.inBase); return e ? (e.atBf ? "bf" : "base") : null; }
   function effectsTarget(effs, isUnit) {
     const ks = effs.map((e) => e.kind);
     const sc = effs.find((e) => e.kind === "script" && e.tgt);

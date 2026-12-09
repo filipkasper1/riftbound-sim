@@ -372,7 +372,9 @@ function targetCandidates(card, loc = null, kind = G.targetKind(card)) {
   if (!kind) return [];
   // Deflect (rule 812): an enemy unit with Deflect can be chosen only if you can also pay 1 more Power.
   const defl = G.canPay(G.players[ME], { energy: card.energy || 0, power: (card.power || 0) + 1, domains: card.domains || [] });
-  return G.units.filter((u) => (kind === "any" ? u.owner === ME || ((defl || !u.deflect) && !u.untgt) : kind === "enemy" ? u.owner !== ME && (defl || !u.deflect) && !u.untgt : u.owner === ME) && (loc === null || u.loc === loc));
+  const where = G.targetLoc(card); // "a unit at a battlefield" / "a unit in your base"
+  return G.units.filter((u) => (kind === "any" ? u.owner === ME || ((defl || !u.deflect) && !u.untgt) : kind === "enemy" ? u.owner !== ME && (defl || !u.deflect) && !u.untgt : u.owner === ME) && (loc === null || u.loc === loc)
+    && !(where === "bf" && u.loc === RB.BASE) && !(where === "base" && u.loc !== RB.BASE));
 }
 async function beginPlay(card, accel, loc = RB.BASE, extra = {}) {
   closeSheet();
@@ -488,7 +490,9 @@ function useAbility(key) {
   const me = G.players[ME], a = G.abilitiesOf(me).find((x) => x.key === key);
   if (!a || !abilityOk(a)) return;
   const kind = G.abilityTargetKind(key, me), inSd = ui.mode === "showdown";
-  const cands = kind ? G.units.filter((u) => (kind === "enemy" ? u.owner !== ME : u.owner === ME) && (!inSd || u.loc === ui.sdLoc || kind === "friendly") && !(a.ab.sacrifice && u === a.unit)) : [];
+  const where = G.abilityTargetLoc(key, me);
+  const cands = kind ? G.units.filter((u) => (kind === "enemy" ? u.owner !== ME : u.owner === ME) && (!inSd || u.loc === ui.sdLoc || kind === "friendly") && !(a.ab.sacrifice && u === a.unit)
+    && !(where === "bf" && u.loc === RB.BASE) && !(where === "base" && u.loc !== RB.BASE)) : [];
   if (cands.length) { ui.pending = { card: a.card, ability: key, cands, back: ui.mode }; ui.mode = "target"; render(); return; }
   doAbility(key, null, inSd);
 }
