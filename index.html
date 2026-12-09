@@ -1380,7 +1380,7 @@ body.land.ingame .sheet .btns button { min-height: 40px; }
       <div class="eyebrow">Fan-made simulator · 1v1 duel</div>
       <h1 class="logo">Riftbound</h1>
       <p class="tagline">Play real cards against a bot, build decks and test them over hundreds of games.</p>
-      <p class="buildtag" id="buildTag" data-build="2026-12-09 14:33 UTC">Version 2026-12-09 14:33 UTC</p>
+      <p class="buildtag" id="buildTag" data-build="2026-12-09 14:39 UTC">Version 2026-12-09 14:39 UTC</p>
     </div>
     <nav class="menugrid" aria-label="Main menu">
       <button class="mtile big" data-go="setup"><span class="mi-ic">⚔</span><b>Play vs bot</b><small>New game with your chosen deck and difficulty</small></button>
@@ -1761,7 +1761,7 @@ const RB = (() => {
     [/recall (?:a|an|target) (?:enemy )?unit/, () => ["recall", 0]],
     [/^move (?:a|an|target) (?:enemy )?unit(?: at a battlefield| from a battlefield)? to (?:its|their) base$/, () => ["recall", 0]],
     // "Move an enemy unit": the mover picks where it goes (its base or a battlefield).
-    [/^move (?:a|an) enemy unit(?: from a battlefield)?$/, () => ["move_enemy", 0]],
+    [/^move (?:a|an) enemy unit( from a battlefield)?$/, (m) => ["move_enemy", 0, { fromBf: !!m[1] }]], // without "from a battlefield" a unit in base can be moved too
     [/^move up to (two|three|\d+) friendly units to (?:its |their )?base$/, (m) => ["recall_friend", n(m[1])]],
     [/^predict ?(\d*)$/, (m) => ["predict", m[1] ? +m[1] : 1]],      // rule 436
     [/^gain (\d+) xp$/, (m) => ["xp", +m[1]]],                         // rule 728
@@ -2813,13 +2813,15 @@ const RB = (() => {
           const ctrl = this.players[item.p]; // a spell whose control was taken resolves for the new controller, with new choices
           const sb = p.nextBonusT === this.turn ? 1 : 0; if (sb) p.nextBonusT = null; this._spellBonus = sb;
           const d0 = (this.deaths || []).length;
-          try { for (let i = 0; i < reps; i++) await this.resolve(ctrl, effs, "play", ctrl === p ? target : null); } finally { this._spellBonus = 0; }
+          this._holdC = (this._holdC || 0) + 1;
+          try { for (let i = 0; i < reps; i++) await this.resolve(ctrl, effs, "play", ctrl === p ? target : null); } finally { this._spellBonus = 0; this._holdC--; }
           this._dest = null;
           if (flow && this.extraFlow) this.extraFlow.delete(card);
           if (flow || this._banishSelf) p.banished.push(card); else p.trash.push(card);
           this._banishSelf = false;
           await this.cleanup();
           if ((this.deaths || []).length > d0) await this.spellKilled(ctrl); // "When you kill a unit with a spell" (Immortal Phoenix)
+          await this.flushContest();
         }
       }
       // "When you play a spell / unit / card": triggered abilities of your other cards.
@@ -3061,6 +3063,14 @@ const RB = (() => {
       try { await this.resolve0(p, effects, trigger, target, source);
         if (source && source.uid != null && !["play", "playbf", "act"].includes(trigger) && (source.equipment || []).some((c) => profile(c).copyText) && effects === source.prof.effects && effects.some((e) => e.trigger === trigger)) await this.resolve0(p, effects, trigger, target, source); // Svellsongur copies the text
       } finally { this._actor = actor0; this._resolving--; }
+      if (!this._resolving && !this._holdC) await this.flushContest(); // an effect resolves fully (all its moves) before any combat / showdown starts
+    }
+    // Battlefields that became contested while an effect or a showdown was resolving.
+    async flushContest() {
+      while (this.pendingContest && this.pendingContest.length && this.showdownLoc == null && this.combatLoc == null && !this._resolving && !this._holdC) {
+        const [pi, d] = this.pendingContest.shift();
+        if (this.unitsAt(d).some((u) => u.owner === pi)) await this.contest(this.players[pi], d);
+      }
     }
     async resolve0(p, effects, trigger, target = null, source = null) {
       const o = this.opp(p.idx);
@@ -3097,7 +3107,7 @@ const RB = (() => {
         }
         if (harmful && !t) {
           const noDefl = ["play", "playbf", "act"].includes(trigger) && !this.canPay(p, { energy: 0, power: 1, domains: [] });
-          const cs = (anyS ? this.units : this.unitsOf(o)).filter((u) => !(u.owner !== p.idx && noDefl && u.deflect) && !(u.owner !== p.idx && u.untgt) && !(["recall", "move_enemy"].includes(e.kind) && (u.loc === BASE || u.prof.noEnemyMove))); // "to its base": a unit at a battlefield
+          const cs = (anyS ? this.units : this.unitsOf(o)).filter((u) => !(u.owner !== p.idx && noDefl && u.deflect) && !(u.owner !== p.idx && u.untgt) && !((e.kind === "recall" || (e.kind === "move_enemy" && e.fromBf)) && u.loc === BASE) && !(["recall", "move_enemy"].includes(e.kind) && u.prof.noEnemyMove) && !(e.kind === "move_enemy" && u.noMove)); // "to its base": a unit at a battlefield
           const d0 = p.agent.enemyTarget(this, p, e); t = await this.pickTarget(p, e, source, cs, cs.includes(d0) ? d0 : maxBy(cs, (u) => u.might * 10 + u.card.energy));
         }
         // Deflect (rule 812): an opponent's spell or ability that chooses this unit costs 1 more Power of any domain.
@@ -3492,7 +3502,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
     // showdown and control (rule 316.8). While a showdown is already open the combat waits until it ends.
     async contest(p, dest) {
       const bf = this.battlefields[dest];
-      if (this.showdownLoc != null) { (this.pendingContest ||= []).push([p.idx, dest]); return; }
+      if (this.showdownLoc != null || this.combatLoc != null || this._resolving || this._holdC) { const q = (this.pendingContest ||= []); if (!q.some((x) => x[0] === p.idx && x[1] === dest)) q.push([p.idx, dest]); return; }
       if (this.unitsAt(dest).some((u) => u.owner !== p.idx)) await this.combat(p.idx, dest);
       else if (bf.controller !== p.idx) {
         this.attacker = p.idx;
@@ -3500,10 +3510,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
         if (this.unitsAt(dest).some((u) => u.owner === p.idx)) await this.claim(p, bf);
       }
       // Battlefields that became contested during that showdown.
-      while (this.pendingContest && this.pendingContest.length && this.showdownLoc == null) {
-        const [pi, d] = this.pendingContest.shift();
-        if (this.unitsAt(d).some((u) => u.owner === pi)) await this.contest(this.players[pi], d);
-      }
+      await this.flushContest();
     }
     async claim(p, bf) {
       if (bf.controller !== p.idx) { bf.controller = p.idx; await this.score(p, bf, "conquer"); }
@@ -3701,7 +3708,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
       if ("value" in d) { if (typeof d.value === "function") continue; d.value = cl(d.value); }
       Object.defineProperty(G2, k, d);
     }
-    G2.rng = makeRng(seed); G2.endFns = []; G2.lines = []; G2.logOn = false;
+    G2.rng = makeRng(seed); G2.endFns = []; G2.lines = []; G2.logOn = false; G2._resolving = 0; G2._holdC = 0; G2.pendingContest = []; // the rollout starts outside any effect
     g.players.forEach((p, i) => { const p2 = G2.players[i]; let xp = p.xp;
       Object.defineProperty(p2, "xp", { enumerable: true, configurable: true, get: () => xp, set: (v) => { if (v > xp) p2.xpT = G2.turn; xp = v; } }); });
     const me = G2.players[g.active], op = G2.players[g.opp(g.active)];
