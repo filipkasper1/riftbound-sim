@@ -22,7 +22,7 @@ head = f"""<meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="{fonts}">
 <style>
-{read("base.css")}{read("game.css")}{read("ui.css")}{art_css}{read("theme.css")}{icon_css}{read("phone.css")}</style>
+{read("base.css")}{read("game.css")}{read("ui.css")}{art_css}{read("theme.css")}{icon_css}{read("screens.css")}{read("phone.css")}</style>
 """
 js = read("app.js") + read("sfx.js") + read("game.js") + read("builder.js") + read("data.js")
 tdecks = json.loads((root / "data" / "tournament_decks.json").read_text())  # data/tournament_decks.txt -> convert_tournament.py

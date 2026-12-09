@@ -3,6 +3,7 @@
     <button class="back" data-go="menu" aria-label="Back to menu">‹ Menu</button>
     <h1 id="screenTitle"></h1>
   </header>
+  <button class="fsbtn" id="fsBtn" type="button" hidden aria-label="Full screen" title="Full screen (F)">⛶ <span>Full screen</span></button>
 
   <!-- ============ MENU ============ -->
   <div data-screen="menu" class="menu">
@@ -82,7 +83,7 @@
       <div class="row" id="bRuneRow"></div>
     </section>
     <section class="panel bstat" id="bStat" aria-live="polite"></section>
-    <section class="panel">
+    <section class="panel bpool" id="bPool">
       <div class="row">
         <label for="bSearch" style="flex:3 1 200px">Search<input id="bSearch" type="search" placeholder="name, text or tag"></label>
         <label for="bType" style="flex:1 1 120px">Type<select id="bType"><option value="">All</option><option value="Unit">Units</option><option value="Spell">Spells</option><option value="Gear">Gear</option></select></label>

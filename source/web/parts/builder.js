@@ -87,7 +87,7 @@ function bRender(full) {
     $("bLegend").innerHTML = RB.legendsWithChampions(pool).map((l) => `<option ${l.name === B.legend ? "selected" : ""}>${esc(l.name)}</option>`).join("");
     $("bChamp").innerHTML = bChampions(leg).map((c) => `<option ${c.name === B.champion ? "selected" : ""}>${esc(c.name)}</option>`).join("");
     const bfs = allCards().filter((c) => c.type === "Battlefield" && !c.banned).sort((a, b) => a.name.localeCompare(b.name));
-    $("bBfRow").innerHTML = [0, 1, 2].map((i) => `<label style="flex:1 1 160px">Battlefield ${i + 1}<select data-bf="${i}">${bfs.map((c) => `<option ${c.name === B.battlefields[i] ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>`).join("");
+    bBfSlots();
     bPage = 1;
   }
   // Neeko - Blending In: 3 more legends chosen at deck building
@@ -165,7 +165,39 @@ $("bRuneRow").addEventListener("input", (e) => {
   if (e.target.id !== "bRuneSplit") return;
   const rk = Object.keys(B.runes); B.runes[rk[0]] = +e.target.value; B.runes[rk[1]] = 12 - e.target.value; bRender(false);
 });
-$("bBfRow").addEventListener("change", (e) => { const i = e.target.dataset.bf; if (i !== undefined) { B.battlefields[+i] = e.target.value; bRender(false); } });
+// Battlefields: each slot shows the chosen card; the picker lists every battlefield and previews the one under the pointer.
+function bBfSlots() {
+  $("bBfRow").innerHTML = [0, 1, 2].map((i) => { const c = byName(B.battlefields[i]);
+    return `<div class="bfslot"><span class="bfslbl">Battlefield ${i + 1}</span><button type="button" class="bfslotbtn" data-bfslot="${i}" aria-label="Battlefield ${i + 1}: ${esc(B.battlefields[i] || "none")}. Change">
+      ${c ? bfCardHtml(c, 'tabindex="-1"') : '<span class="emptyz">choose</span>'}<span class="bfsn">${esc(B.battlefields[i] || "Choose a battlefield")}<small>Change ▾</small></span></button></div>`; }).join("");
+}
+let bfPtr = "mouse";
+function bBfPicker(slot) {
+  const bfs = allCards().filter((c) => c.type === "Battlefield" && !c.banned).sort((a, b) => a.name.localeCompare(b.name));
+  let shown = B.battlefields[slot] || bfs[0].name, q = "";
+  const others = B.battlefields.filter((_, j) => j !== slot);
+  const prev = () => { const c = byName(shown); $("bfPrev").innerHTML = c ? `${bfCardHtml(c, 'tabindex="-1"')}<b>${esc(c.name)}</b><p class="note">${prettyText(c).html}</p>
+      <button class="primary" id="bfChoose" ${others.includes(c.name) ? "disabled" : ""}>${others.includes(c.name) ? "Already in this deck" : "Choose " + esc(c.name)}</button>` : "";
+    $("bfChoose")?.addEventListener("click", () => pick(c.name));
+    $("sheet").querySelectorAll("[data-bfo]").forEach((b) => b.classList.toggle("on", b.dataset.bfo === shown)); };
+  const list = () => { const f = bfs.filter((c) => !q || c.name.toLowerCase().includes(q) || (c.text || "").toLowerCase().includes(q));
+    $("bfList").innerHTML = f.map((c) => `<button type="button" data-bfo="${esc(c.name)}" class="${others.includes(c.name) ? "used" : ""}">${esc(c.name)}${others.includes(c.name) ? " <small>in deck</small>" : c.name === B.battlefields[slot] ? " <small>current</small>" : ""}</button>`).join("") || '<p class="note">No battlefield matches.</p>'; prev(); };
+  const pick = (name) => { if (others.includes(name)) return; B.battlefields[slot] = name; closeSheet(); bBfSlots(); bRender(false); };
+  openSheet(`<h3>Battlefield ${slot + 1}</h3><div class="bfpk"><div class="bfpkl"><input type="search" id="bfQ" placeholder="Search name or text" aria-label="Search battlefields"><div class="bfpklist" id="bfList"></div></div><div class="bfprev" id="bfPrev"></div></div>
+    <div class="btns"><button data-act="close">Close</button></div>`);
+  $("sheet").classList.add("wide");
+  list();
+  const L = $("bfList");
+  L.addEventListener("pointerover", (e) => { const b = e.target.closest("[data-bfo]"); if (b && e.pointerType === "mouse" && b.dataset.bfo !== shown) { shown = b.dataset.bfo; prev(); } });
+  L.addEventListener("focusin", (e) => { const b = e.target.closest("[data-bfo]"); if (b && b.matches(":focus-visible") && b.dataset.bfo !== shown) { shown = b.dataset.bfo; prev(); } });
+  L.addEventListener("pointerdown", (e) => { bfPtr = e.pointerType; });
+  L.addEventListener("click", (e) => { const b = e.target.closest("[data-bfo]"); if (!b) return;
+    if ((bfPtr === "touch" || matchMedia("(hover: none)").matches) && shown !== b.dataset.bfo) { shown = b.dataset.bfo; prev(); return; } // touch: first tap shows the card, the next one (or Choose) picks it
+    shown = b.dataset.bfo; prev(); pick(b.dataset.bfo); });
+  $("bfQ").addEventListener("input", (e) => { q = e.target.value.trim().toLowerCase(); list(); });
+  if (matchMedia("(pointer: fine)").matches) $("bfQ").focus();
+}
+$("bBfRow").addEventListener("click", (e) => { const b = e.target.closest("[data-bfslot]"); if (b) bBfPicker(+b.dataset.bfslot); });
 $("bList").addEventListener("click", bListSheet);
 $("bCode").addEventListener("click", bCodeSheet);
 $("bSave").addEventListener("click", bSave);

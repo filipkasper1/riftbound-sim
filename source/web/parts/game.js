@@ -876,7 +876,7 @@ function note(t) { if (G) { G.lines.push({ turn: G.turn, p: -1, msg: t, kind: ""
 
 // ------------------------------------------------------------------ sheets
 // lock: a question the game is waiting for; it can't be dismissed by tapping outside.
-function openSheet(html, lock = false) { $("sheet").innerHTML = html; $("sheetBg").hidden = false; if (lock) $("sheetBg").dataset.lock = "1"; else delete $("sheetBg").dataset.lock; }
+function openSheet(html, lock = false) { $("sheet").classList.remove("wide"); $("sheet").innerHTML = html; $("sheetBg").hidden = false; if (lock) $("sheetBg").dataset.lock = "1"; else delete $("sheetBg").dataset.lock; }
 function closeSheet() { $("sheetBg").hidden = true; $("sheet")._card = null; delete $("sheetBg").dataset.viewing; delete $("sheetBg").dataset.lock; }
 $("sheetBg").addEventListener("click", (e) => { if (e.target === $("sheetBg") && !$("sheetBg").dataset.lock && ui.mode !== "mulligan" && G?.phase !== "over") closeSheet(); });
 

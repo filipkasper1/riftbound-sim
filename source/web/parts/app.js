@@ -88,6 +88,7 @@ const FS = {
 };
 function fsChanged() {
   const b = document.getElementById("fsToggle"); if (b) b.textContent = FS.is() ? "Exit full screen" : "Full screen";
+  const fb = document.getElementById("fsBtn"); if (fb) { fb.hidden = !FS.ok(); fb.querySelector("span").textContent = FS.is() ? "Exit full screen" : "Full screen"; }
   document.body.classList.toggle("fullscreen", FS.is());
 }
 let resizeT = null;
@@ -362,3 +363,6 @@ async function checkUpdate() {
 }
 addEventListener("load", () => setTimeout(checkUpdate, 2000));
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
+
+document.getElementById("fsBtn")?.addEventListener("click", () => FS.toggle());
+fsChanged();
