@@ -348,7 +348,7 @@ const RB = (() => {
     }
     for (const kw of KEYWORDS) {
       const rx = new RegExp(`\\b${kw}\\b`);
-      if (rx.test(t)) { p[kw] = true; t = t.replace(rx, " "); }
+      if (rx.test(t)) { t = t.replace(rx, " "); if (kw !== "temporary" || /(^|\/)\s*\[Temporary\]\s*(\/|$)/i.test(card.text || "")) p[kw] = true; } // [Temporary] only as the card's own keyword, not "give me [Temporary]" / "units with [Temporary]"
     }
     let m = t.match(/\bassault\s*(\d*)/);
     if (m) { p.assault = m[1] ? +m[1] : 1; t = t.replace(m[0], " "); }
