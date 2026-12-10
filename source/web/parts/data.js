@@ -56,6 +56,8 @@ function renderDiff() { document.querySelectorAll("[data-diff]").forEach((b) => 
 document.querySelectorAll("[data-diff]").forEach((b) => b.addEventListener("click", () => { SET.diff = b.dataset.diff; store.set("rb-diff", SET.diff); renderDiff(); }));
 renderDiff();
 $("startGame").addEventListener("click", startMatch);
+$("netPlay").addEventListener("click", () => netSheet());
+{ const m = location.hash.match(/^#join=([a-z0-9]+)/i); if (m) { history.replaceState(null, "", location.pathname + location.search); setTimeout(() => { go("setup"); netSheet(m[1].toLowerCase()); }, 300); } } // a host's invite link
 $("run").addEventListener("click", runSim);
 $("replay").addEventListener("click", replay);
 

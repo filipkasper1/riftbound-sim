@@ -80,7 +80,7 @@ function cardFrame(c, attrs = "", cls = "") {
 }
 
 // ------------------------------------------------------------------ play state
-const ME = 0, BOTI = 1;
+let ME = 0, BOTI = 1, FOE = "Bot", FOEL = "bot"; // online: ME is your seat, FOE the other person's name
 const ui = { mode: "idle", sel: new Set(), pending: null, mullPick: new Set(), mullRes: null, turnRes: null, turnRej: null, sdRes: null, sdLoc: null, busy: false };
 // Visual effects: what changed since the last render, with start times so re-renders keep animations continuous.
 const fx = { prev: new Map(), enter: new Map(), moved: new Map(), hit: new Map(), float: new Map(), ghosts: [], clash: null, spot: null, banner: null,
@@ -198,7 +198,7 @@ const humanUi = {
     const noBase = u.prof.noBase || g.units.some((m) => m.prof.noBaseAll) || (u.loc !== RB.BASE && RB.profile(g.battlefields[u.loc].card).bfNoBase);
     const opts = [...(u.loc !== RB.BASE && !noBase ? [RB.BASE] : []), ...g.battlefields.filter((b) => b.idx !== u.loc).map((b) => b.idx)];
     if (!opts.length) return null;
-    const lab = (l) => l === RB.BASE ? "To base" : `${esc(g.battlefields[l].card.name)}${g.battlefields[l].controller === ME ? " (yours)" : g.battlefields[l].controller === BOTI ? " (bot's)" : ""}`;
+    const lab = (l) => l === RB.BASE ? "To base" : `${esc(g.battlefields[l].card.name)}${g.battlefields[l].controller === ME ? " (yours)" : g.battlefields[l].controller === BOTI ? ` (${FOEL}'s)` : ""}`;
     const i = await pickOption(`Where to move ${esc(u.card.name)}${enemy ? " (enemy)" : ""}?`, opts.map(lab), true);
     return i == null ? null : opts[i];
   },
@@ -336,6 +336,7 @@ function pickFirst() {
 }
 function startGame(mo = {}) {
   if (!playDecks) return;
+  netClose();
   closeSheet();
   const f = $("firstSel").value;
   const g = new RB.LiveGame(playDecks[0], playDecks[1], new RB.HumanAgent(humanUi), new RB.AGENTS[SET.diff](), {
@@ -348,6 +349,8 @@ function startGame(mo = {}) {
 }
 
 // Run a person's action. A GameOver raised inside it rejects the turn promise so the game loop ends.
+// A person's main-phase action, by name: online it is also sent to the other browser (before it runs, so card positions match).
+function actN(m, a) { return act(() => { if (NETG) NETG.core.sendAct(m, a); return G[m](G.players[ME], ...a); }); }
 async function act(fn) {
   if (ui.busy) return;
   ui.busy = true; render();
@@ -428,7 +431,7 @@ async function finishPlay(card, target, accel, inSd, loc = RB.BASE, extra = {}) 
   if (pe.some((e) => e.kind === "move_friend" && e.trigger === "play") && target && !inSd) {
     const noBase = target.prof.noBase || G.units.some((m) => m.prof.noBaseAll) || (target.loc !== RB.BASE && RB.profile(G.battlefields[target.loc].card).bfNoBase);
     const dests = [...(target.loc !== RB.BASE && !noBase ? [RB.BASE] : []), ...G.battlefields.filter((b) => b.idx !== target.loc).map((b) => b.idx)];
-    const i = await pickOption(`Where to move ${esc(target.card.name)}?`, dests.map((d) => d === RB.BASE ? "To base" : `${esc(G.battlefields[d].card.name)}${G.battlefields[d].controller === ME ? " (yours)" : G.battlefields[d].controller === BOTI ? " (bot's, combat)" : ""}`));
+    const i = await pickOption(`Where to move ${esc(target.card.name)}?`, dests.map((d) => d === RB.BASE ? "To base" : `${esc(G.battlefields[d].card.name)}${G.battlefields[d].controller === ME ? " (yours)" : G.battlefields[d].controller === BOTI ? " (${FOEL}'s, combat)" : ""}`));
     if (i == null) { render(); return; }
     opts.dest = dests[i];
   }
@@ -463,8 +466,8 @@ async function finishPlay(card, target, accel, inSd, loc = RB.BASE, extra = {}) 
     if (pk) opts.pwPick = pk;
   }
   if (inSd) { ui.sdRes([card, target, opts]); render(); return; }
-  if (opts.fromHidden != null) { act(() => G.playHidden(me, opts.fromHidden, target, opts)); return; }
-  act(() => G.playCard(me, card, target, accel, loc, opts));
+  if (opts.fromHidden != null) { actN("playHidden", [opts.fromHidden, target, opts]); return; }
+  actN("playCard", [card, target, accel, loc, opts]);
 }
 // Where each Power comes from: "float" (Power in your pool) or the domain of a rune to recycle. null = nothing to choose, false = cancelled.
 async function pickPower(me, card, accel) {
@@ -539,7 +542,7 @@ function useAbility(key) {
 }
 function doAbility(key, target, inSd) {
   if (inSd && ui.sdRes) { ui.sdRes([null, target, { ability: key }]); render(); return; }
-  act(() => G.activate(G.players[ME], key, target));
+  actN("activate", [key, target]);
 }
 // Trash. Spells with Flow (rule 829) can be played from here for their flow cost, then they are banished.
 function flowOk(c) {
@@ -558,7 +561,7 @@ function trashSheet(pi) {
 // Banishment (rule 433): face-up cards out of the game.
 function banishSheet(pi) {
   const b = G.players[pi].banished;
-  openSheet(`<h3>${pi === ME ? "Your" : "Bot's"} banished cards · ${b.length}</h3>${b.length ? `<div class="mull">${[...b].reverse().map((c) => `<div class="trashit">${cardFrame(c, 'tabindex="-1"')}</div>`).join("")}</div>` : '<p class="note">No banished cards.</p>'}<div class="btns"><button class="primary" data-act="close">Close</button></div>`);
+  openSheet(`<h3>${pi === ME ? "Your" : (FOE + "'s")} banished cards · ${b.length}</h3>${b.length ? `<div class="mull">${[...b].reverse().map((c) => `<div class="trashit">${cardFrame(c, 'tabindex="-1"')}</div>`).join("")}</div>` : '<p class="note">No banished cards.</p>'}<div class="btns"><button class="primary" data-act="close">Close</button></div>`);
 }
 // ---- Hidden (rules 421, 811)
 function hiddenOk(b) {
@@ -576,12 +579,12 @@ function deployHtml(bf) {
 function hiddenHtml(bf) {
   if (!bf.hidden) return "";
   const mine = bf.hidden.owner === ME;
-  return `<button class="hidcard ${mine && hiddenOk(bf) ? "ok" : ""}" data-hidden="${bf.idx}" title="${mine ? esc(bf.hidden.card.name) : "Bot's face-down card"}">🂠 ${mine ? esc(shortName(bf.hidden.card)) : "face-down"}</button>`;
+  return `<button class="hidcard ${mine && hiddenOk(bf) ? "ok" : ""}" data-hidden="${bf.idx}" title="${mine ? esc(bf.hidden.card.name) : FOE + "'s face-down card"}">🂠 ${mine ? esc(shortName(bf.hidden.card)) : "face-down"}</button>`;
 }
 function hiddenSheet(idx) {
   const b = G.battlefields[idx];
   if (!b || !b.hidden) return;
-  if (b.hidden.owner !== ME) { openSheet(`<h3>Face-down card</h3><p class="note">The bot hid a card here (Hidden). It can play it for 0 as a Reaction, targeting things at this battlefield. It is discarded if the bot loses control of ${esc(b.card.name)}.</p><div class="btns"><button class="primary" data-act="close">Close</button></div>`); return; }
+  if (b.hidden.owner !== ME) { openSheet(`<h3>Face-down card</h3><p class="note">${FOEL === 'bot' ? 'The bot' : FOE} hid a card here (Hidden). It can play it for 0 as a Reaction, targeting things at this battlefield. It is discarded if ${FOEL === 'bot' ? 'the bot' : FOE} loses control of ${esc(b.card.name)}.</p><div class="btns"><button class="primary" data-act="close">Close</button></div>`); return; }
   const ok = hiddenOk(b);
   openSheet(`<div class="bigcard">${cardFrame(b.hidden.card, 'tabindex="-1"', "big")}</div>
     <div class="note">Hidden at ${esc(b.card.name)}. Playing it from Hidden costs 0 and works like a Reaction; targets must be at this battlefield.${ok ? "" : " Now: " + hiddenWhy(b) + "."}</div>
@@ -694,11 +697,11 @@ function hudHtml(p, isMe) {
   const leg = p.deck.legend;
   const extra = isMe
     ? `<span>Hand <b>${p.hand.length}</b></span><span>Deck <b>${p.library.length}</b></span><button class="hudbtn${isMe && G.flowPlayable(p, ui.mode === "showdown" ? sdT() : "main").length && (ui.mode === "showdown" || (ui.mode === "main" && G.active === ME)) ? " ok" : ""}" data-trash="${p.idx}" title="Show trash">Trash <b>${p.trash.length}</b></button><button class="hudbtn" data-banish="${p.idx}" title="Show banished cards">Banished <b>${p.banished.length}</b></button>${p.xp ? `<span>XP <b>${p.xp}</b></span>` : ""}<span>Turn <b>${G.turn}</b></span>`
-    : `<span class="cardback" title="Cards in the bot's hand">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span><b>${p.hand.length}</b>
-       <span>Deck <b>${p.library.length}</b></span><button class="hudbtn" data-trash="${p.idx}" title="Show the bot's trash">Trash <b>${p.trash.length}</b></button><button class="hudbtn" data-banish="${p.idx}" title="Show the bot's banished cards">Banished <b>${p.banished.length}</b></button>${p.championZone ? `<button class="chip" data-champview="1">Champion: ${esc(shortName(p.championZone))}</button>` : ""}`;
+    : `<span class="cardback" title="Cards in ${FOEL === 'bot' ? 'the bot' : FOE}'s hand">${Array.from({ length: Math.min(p.hand.length, 10) }, () => "<i></i>").join("")}</span><b>${p.hand.length}</b>
+       <span>Deck <b>${p.library.length}</b></span><button class="hudbtn" data-trash="${p.idx}" title="Show ${FOEL === 'bot' ? 'the bot' : FOE}'s trash">Trash <b>${p.trash.length}</b></button><button class="hudbtn" data-banish="${p.idx}" title="Show ${FOEL === 'bot' ? 'the bot' : FOE}'s banished cards">Banished <b>${p.banished.length}</b></button>${p.championZone ? `<button class="chip" data-champview="1">Champion: ${esc(shortName(p.championZone))}</button>` : ""}`;
   return `<div class="hud ${isMe ? "me" : "bot"} ${G.active === pi && G.phase !== "over" ? "active" : ""}">
     <span class="avwrap ${p.legendExh ? "lex" : ""}${legTap(p)} ${isMe && legAbOk(p) ? "lok" : ""}" style="${legSt}"><button class="avatar" style="${artBg(leg)}; border:none; padding:0" data-legend="${pi}" aria-label="Legend ${esc(leg.name)}${p.legendExh ? ", exhausted" : ""}${G.legEmp(p, leg) ? ", empowered" : ""}">${glyph(leg)}<span>${ini(leg)}</span>${scan(leg, "crop")}</button>${G.legEmp(p, leg) ? '<i class="lemp" title="Legend Empowered">⚡</i>' : ""}</span>
-    <div style="min-width:0"><div class="nm">${isMe ? "You" : "Bot"}<small>${esc(shortName(leg))}</small></div><div class="track" aria-label="${p.points} of ${RB.VICTORY_SCORE} points">${track}</div></div>
+    <div style="min-width:0"><div class="nm">${isMe ? "You" : FOE}<small>${esc(shortName(leg))}</small></div><div class="track" aria-label="${p.points} of ${RB.VICTORY_SCORE} points">${track}</div></div>
     <div class="bigpts">${p.points}<small>/ ${RB.VICTORY_SCORE} PTS</small></div>
     <div class="hudrow">${extra}</div>
     <div class="runerow"><span class="energy" title="Ready runes"><b>${ready}</b>/${p.runes.length}<small>runes</small></span><span class="runes">${runesHtml(p)}</span>${p.pool.length ? `<span class="pool" title="Rune pool (Add): emptied at end of turn">+${p.pool.filter((t) => t.e).length}E ${p.pool.filter((t) => !t.e).length ? "+" + p.pool.filter((t) => !t.e).length + "M" : ""}</span>` : ""}</div></div>`;
@@ -748,7 +751,7 @@ function render() {
       ${G.showdownLoc === bf.idx ? '<span class="sdtag">SHOWDOWN</span>' : ""}
       <div class="half top" data-drop="${bf.idx}">${here.filter((u) => u.owner === BOTI).map(U).join("")}${ghostsAt(bf.idx, BOTI)}</div>
       <div class="bfstrip" data-bfcard="${bf.idx}" role="button" tabindex="0" aria-label="Battlefield ${esc(bf.card.name)}">${bfCardHtml(bf.card, 'tabindex="-1"')}
-        <span class="bfinfo"><b>${esc(bf.card.name)}</b><span class="ctl2 k-${ctl === "none" ? "niczyje" : ctl === "yours" ? "twoje" : "bota"}">${ctl === "none" ? "Uncontrolled" : ctl === "yours" ? "Yours" : "Bot's"}</span><small>${prettyText(bf.card).html}</small></span></div>
+        <span class="bfinfo"><b>${esc(bf.card.name)}</b><span class="ctl2 k-${ctl === "none" ? "niczyje" : ctl === "yours" ? "twoje" : "bota"}">${ctl === "none" ? "Uncontrolled" : ctl === "yours" ? "Yours" : (FOE + "'s")}</span><small>${prettyText(bf.card).html}</small></span></div>
       <div class="half" data-drop="${bf.idx}">${here.filter((u) => u.owner === ME).map(U).join("")}${ghostsAt(bf.idx, ME)}</div>
       ${hiddenHtml(bf)}${deployHtml(bf)}${sendBtn(bf.idx)}${clash}</div>`;
   };
@@ -760,7 +763,7 @@ function render() {
   const empty = '<span class="emptyz">empty</span>';
   // Base: units in the middle, gear tucked to the right edge as a small overlapping stack.
   // Deck and trash as piles on the table (right edge of each base); cards fly from / to them (flyFx).
-  const piles = (pl) => { const n = pl.library.length, t = pl.trash.length, top = pl.trash[t - 1], who = pl.idx === ME ? "Your" : "Bot's";
+  const piles = (pl) => { const n = pl.library.length, t = pl.trash.length, top = pl.trash[t - 1], who = pl.idx === ME ? "Your" : (FOE + "'s");
     return `<div class="zp"><button class="tpile deck" id="pile-deck-${pl.idx}" title="${who} deck: ${n} cards" aria-label="${who} deck, ${n} cards">${n ? '<i></i>'.repeat(Math.min(4, Math.ceil(n / 10))) : ""}<b>${n}</b><small>Deck</small></button>
       <button class="tpile trash${t ? "" : " empty"}${pl.idx === ME && t && G.flowPlayable(pl, ui.mode === "showdown" ? sdT() : "main").length && (ui.mode === "showdown" || (ui.mode === "main" && G.active === ME)) ? " ok" : ""}" id="pile-trash-${pl.idx}" data-trash="${pl.idx}" title="${who} trash: ${t} cards" aria-label="${who} trash, ${t} cards">${top ? `<span class="tp-top" style="${artBg(top)}"><em>${esc(shortName(top))}</em></span>` : ""}<b>${t}</b><small>Trash</small></button></div>`; };
   const baseIn = (units, gear, pl) => `${units || gear ? `<div class="zu">${units}</div>${gear ? `<div class="zg">${gear}</div>` : ""}` : `<div class="zu">${empty}</div>`}${pl ? piles(pl) : ""}`;
@@ -781,8 +784,8 @@ function render() {
       return `<div class="mat ${mine ? "me" : "bot"} ${G.active === pi && G.phase !== "over" ? "active" : ""}">
         <div class="m-score" aria-label="${p.points} of ${RB.VICTORY_SCORE} points">${pts}</div>
         <div class="slot m-bf bf ${ctl} ${G.showdownLoc === bf.idx ? "sd" : ""}">
-          <span class="sl">Battlefield · ${mine ? "yours" : "bot's"}</span>
-          ${bfCardHtml(bf.card, `data-bfcard="${bf.idx}"`, `<span class="ctl">${bf.controller === null ? "Uncontrolled" : bf.controller === ME ? "Yours" : "Bot's"}</span>`)}
+          <span class="sl">Battlefield · ${mine ? "yours" : (FOEL + "'s")}</span>
+          ${bfCardHtml(bf.card, `data-bfcard="${bf.idx}"`, `<span class="ctl">${bf.controller === null ? "Uncontrolled" : bf.controller === ME ? "Yours" : (FOE + "'s")}</span>`)}
           <div class="bfu"><div class="half top" data-drop="${bf.idx}">${here.filter((u) => u.owner === BOTI).map(U).join("")}${ghostsAt(bf.idx, BOTI)}</div>
             <div class="half" data-drop="${bf.idx}">${here.filter((u) => u.owner === ME).map(U).join("")}${ghostsAt(bf.idx, ME)}</div></div>
           ${sendBtn(bf.idx)}${G.showdownLoc === bf.idx ? '<span class="sdtag">SHOWDOWN</span>' : ""}${clash}</div>
@@ -804,7 +807,7 @@ function render() {
   {
   board.innerHTML = `<div class="arena">
     <div class="a-bothud">${hudHtml(bot, false)}</div>
-    <div class="a-botbase zone"><span class="zl">Bot's base</span>${baseIn(G.unitsOf(BOTI, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, BOTI), gearTiles(bot), bot)}</div>
+    <div class="a-botbase zone"><span class="zl">${FOE}'s base</span>${baseIn(G.unitsOf(BOTI, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, BOTI), gearTiles(bot), bot)}</div>
     <div class="a-bfs bfs">${G.battlefields.map(bfHtml).join("")}</div>
     <div class="a-mybase zone" data-drop="${RB.BASE}"><span class="zl">Your base</span>${sendBtn(RB.BASE, "base")}${baseIn(G.unitsOf(ME, RB.BASE).map(U).join("") + ghostsAt(RB.BASE, ME), gearTiles(me), me)}</div>
     <div class="a-myhud">${hudHtml(me, true)}</div>
@@ -854,7 +857,7 @@ const tgtName = (t) => !t ? "" : isChainIt(t) ? `${t.p === ME ? "your" : "its ow
 function aimHtml() {
   const it = foeItem(); if (!it) return "";
   const t = it.target, mine = t && (t.owner === ME || (isChainIt(t) && t.p === ME) || G.players[ME].gear.includes(t));
-  return `<div class="aimpanel"><span class="who">${it.kind === "trigger" ? "Bot's trigger" : `Bot ${it.kind === "spell" ? "casts" : "uses"}`}</span>${cardFrame(it.card, 'tabindex="-1"')}
+  return `<div class="aimpanel"><span class="who">${it.kind === "trigger" ? FOE + "'s trigger" : `${FOE} ${it.kind === "spell" ? "casts" : "uses"}`}</span>${cardFrame(it.card, 'tabindex="-1"')}
     ${t ? `<span class="aimto ${mine ? "mine" : ""}">🎯 ${esc(tgtName(t))}</span>` : ""}</div>`;
 }
 // Arrow from the shown card to its target on the table.
@@ -878,9 +881,9 @@ function drawAim() {
 function renderOverlays() {
   let html = "";
   if (fx.banner && live(fx.banner.t0, 1500) && !reduced && G.phase !== "over")
-    html += `<div class="banner ${fx.banner.me ? "" : "bot"}" style="${delay(fx.banner.t0)}"><div>${fx.banner.me ? "Your turn" : "Bot's turn"}</div></div>`;
+    html += `<div class="banner ${fx.banner.me ? "" : "bot"}" style="${delay(fx.banner.t0)}"><div>${fx.banner.me ? "Your turn" : FOE + "'s turn"}</div></div>`;
   if (fx.spot && live(fx.spot.t0, 1900) && !foeItem())
-    html += `<div class="spot" style="${reduced ? "" : delay(fx.spot.t0)}"><span class="who">Bot plays</span>${cardFrame(fx.spot.card, 'tabindex="-1"')}</div>`;
+    html += `<div class="spot" style="${reduced ? "" : delay(fx.spot.t0)}"><span class="who">${FOE} plays</span>${cardFrame(fx.spot.card, 'tabindex="-1"')}</div>`;
   html += aimHtml();
   $("fxlayer").innerHTML = html;
   drawAim();
@@ -903,11 +906,11 @@ function renderBar(myMain, okSet) {
       btns = `<button data-act="notarget">Choose for me</button><button data-act="canceltarget">Cancel</button>`;
       break;
     case "showdown":
-      prompt = ui.sdItem ? `${ui.sdItem.kind === "trigger" ? `${ui.sdItem.p === ME ? "Your" : "Bot's"} ${ui.sdItem.card.name} triggers` : `Bot ${ui.sdItem.kind === "spell" ? "casts" : "uses"} ${ui.sdItem.card.name}`}${ui.sdItem.target ? " targeting " + tgtName(ui.sdItem.target) : ""}. Respond with a Reaction or pass.`
+      prompt = ui.sdItem ? `${ui.sdItem.kind === "trigger" ? `${ui.sdItem.p === ME ? "Your" : (FOE + "'s")} ${ui.sdItem.card.name} triggers` : `${FOE} ${ui.sdItem.kind === "spell" ? "casts" : "uses"} ${ui.sdItem.card.name}`}${ui.sdItem.target ? " targeting " + tgtName(ui.sdItem.target) : ""}. Respond with a Reaction or pass.`
         : `Showdown at ${locName(ui.sdLoc)}! Play an Action or Reaction, or pass.`;
       btns = `<button class="pass" data-act="pass">Pass</button>`;
       break;
-    default: prompt = ui.annItem ? `${ui.annItem.kind === "trigger" ? `Bot's ${ui.annItem.card.name} triggers` : `Bot ${ui.annItem.kind === "spell" ? "casts" : "uses"} ${ui.annItem.card.name}`}${ui.annItem.target ? " targeting " + tgtName(ui.annItem.target) : ""}.` : G.active === BOTI ? "Bot is thinking…" : "Resolving…";
+    default: prompt = ui.annItem ? `${ui.annItem.kind === "trigger" ? `${FOE}'s ${ui.annItem.card.name} triggers` : `${FOE} ${ui.annItem.kind === "spell" ? "casts" : "uses"} ${ui.annItem.card.name}`}${ui.annItem.target ? " targeting " + tgtName(ui.annItem.target) : ""}.` : G.active === BOTI ? (NETG ? FOE + " is playing…" : "Bot is thinking…") : "Resolving…";
   }
   $("prompt").textContent = prompt;
   $("btns").innerHTML = btns;
@@ -973,14 +976,14 @@ function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}
   if (fromHand && G && G.canHide(G.players[ME], card) && ui.mode === "main" && !ui.busy)
     for (const b of G.hideSpots(G.players[ME])) actions += `<button data-hide="${b.idx}">Hide at ${esc(b.card.name)} · 1 Power</button>`;
   if (unit) {
-    info = `${unit.owner === ME ? "Your" : "Bot's"} unit in: ${esc(locName(unit.loc))} · Might now ${unit.might}${unit.damage ? ` · damage ${unit.damage}` : ""}${unit.exhausted ? " · exhausted" : " · ready"}${unit.buffed ? " · buffed" : ""}${unit.empowered ? " · Empowered" : ""}${unit.stunned ? " · stunned" : ""}`;
+    info = `${unit.owner === ME ? "Your" : (FOE + "'s")} unit in: ${esc(locName(unit.loc))} · Might now ${unit.might}${unit.damage ? ` · damage ${unit.damage}` : ""}${unit.exhausted ? " · exhausted" : " · ready"}${unit.buffed ? " · buffed" : ""}${unit.empowered ? " · Empowered" : ""}${unit.stunned ? " · stunned" : ""}`;
     const st = empowerState(unit);
     if (st) actions += st.ok ? `<button class="primary" data-empower="${unit.uid}">Empower · ${empCostHtml(unit)}</button>` : "";
     if (unit.owner === ME) for (const a of G.abilitiesOf(G.players[ME]).filter((a) => a.unit === unit || (a.kind === "xlegend" && a.card === unit.neekoLeg))) if (abilityOk(a)) actions += `<button data-ability="${a.key}">${a.kind === "xlegend" ? "Ability: " + esc(a.card.name) : abHtml(a.ab.text)}</button>`;
     if (unit.neekoLeg) info += ` · Neeko legend: ${esc(unit.neekoLeg.name)}`;
     if (st && !st.ok && unit.owner === ME) info += ` · Empower: ${st.why}`;
   }
-  if (card.type === "Legend" && G) { const q = G.players.find((x) => G.legendsOf(x).includes(card)); if (q) info += `${info ? " · " : ""}${q.idx === ME ? "Your" : "Bot's"} legend: ${G.legReady(q, card) ? "ready" : "exhausted"}${G.legEmp(q, card) ? " · Empowered" : ""}`; }
+  if (card.type === "Legend" && G) { const q = G.players.find((x) => G.legendsOf(x).includes(card)); if (q) info += `${info ? " · " : ""}${q.idx === ME ? "Your" : (FOE + "'s")} legend: ${G.legReady(q, card) ? "ready" : "exhausted"}${G.legEmp(q, card) ? " · Empowered" : ""}`; }
   if (mineKind && G) for (const a of G.abilitiesOf(G.players[ME]).filter((a) => a.kind === mineKind && a.card === card)) {
     const ok = abilityOk(a);
     if (ok) actions += `<button class="primary" data-ability="${a.key}">${abHtml(a.ab.text)}</button>`;
@@ -996,8 +999,8 @@ function cardSheet(card, { fromHand = false, unit = null, mineKind = null } = {}
 
 function openMulligan() {
   const me = G.players[ME];
-  const mt = matchOn() ? `<p class="note">Game ${MATCH.game} of best of 3 · You ${MATCH.wins[0]} : ${MATCH.wins[1]} Bot</p>` : "";
-  openSheet(`<h3>Starting hand</h3>${mt}<div class="firstbanner ${G.first === ME ? "me" : "bot"}">${G.first === ME ? "You go first" : "Bot goes first · you go second"}</div><p class="note">Tap up to ${RB.MULLIGAN_MAX} cards you want to replace. They go to the bottom of your deck.</p>
+  const mt = matchOn() ? `<p class="note">Game ${MATCH.game} of best of 3 · You ${MATCH.wins[0]} : ${MATCH.wins[1]} ${FOE}</p>` : "";
+  openSheet(`<h3>Starting hand</h3>${mt}<div class="firstbanner ${G.first === ME ? "me" : "bot"}">${G.first === ME ? "You go first" : FOE + " goes first · you go second"}</div><p class="note">Tap up to ${RB.MULLIGAN_MAX} cards you want to replace. They go to the bottom of your deck.</p>
     <div class="mull">${me.hand.map((c, i) => cardFrame(c, `data-mull="${i}"`, ui.mullPick.has(i) ? "picked" : "")).join("")}</div>
     <div class="btns"><button class="primary" data-act="mullok">${ui.mullPick.size ? `Replace ${ui.mullPick.size}` : "Keep hand"}</button></div>`);
 }
@@ -1005,7 +1008,7 @@ function openMulligan() {
 function openGameMenu() {
   openSheet(`<h3>Game menu</h3>
     <div class="btns"><button class="primary" data-act="close">Back to the game</button></div>
-    <div class="note">${matchOn() ? `Game ${MATCH.game} of best of 3 (match ${MATCH.wins[0]} : ${MATCH.wins[1]}) · ` : ""}Turn ${G.turn} · You ${G.players[ME].points} : ${G.players[BOTI].points} Bot · bot: ${DIFFPL[G.players[BOTI].agent.constructor.name] || ""}</div>
+    <div class="note">${matchOn() ? `Game ${MATCH.game} of best of 3 (match ${MATCH.wins[0]} : ${MATCH.wins[1]}) · ` : ""}Turn ${G.turn} · You ${G.players[ME].points} : ${G.players[BOTI].points} ${FOE} · bot: ${DIFFPL[G.players[BOTI].agent.constructor.name] || ""}</div>
     <div class="btns"><button data-act="showlog">Game log</button><button data-go="rules">How to play</button><button data-act="sfx">Sound: ${SFX.S.on ? "on" : "off"}</button>${FS.ok() ? `<button data-act="fs">${FS.is() ? "Exit full screen" : "Full screen"} (F)</button>` : ""}</div>
     <div class="btns"><button data-act="tomenu">Main menu</button>${G.phase !== "over" ? '<button data-act="concede" style="color:#ff9b8c">Concede</button>' : ""}</div>`);
 }
@@ -1016,7 +1019,7 @@ function openOver() {
   if (MATCH && G._matchCounted) return openMatchOver(w);
   const title = G.error ? "Engine error" : w === null ? "Draw" : w === ME ? "Victory!" : "Defeat";
   if (!G._overSnd) { G._overSnd = 1; SFX.play(w === ME ? "win" : "lose"); }
-  openSheet(`<div class="over ${w === ME ? "" : "lose"}"><h2>${title}</h2><p class="bigpts" style="font-size:1.4rem">You ${G.players[ME].points} : ${G.players[BOTI].points} Bot</p>
+  openSheet(`<div class="over ${w === ME ? "" : "lose"}"><h2>${title}</h2><p class="bigpts" style="font-size:1.4rem">You ${G.players[ME].points} : ${G.players[BOTI].points} ${FOE}</p>
     <p class="note">${G.turn} turns · ${esc(G.endReason)}</p>
     <div class="btns" style="width:100%"><button data-act="newgame">Change decks</button><button data-act="view">View table</button><button class="primary" data-act="rematch">Rematch</button></div></div>`);
 }
@@ -1027,8 +1030,8 @@ function openMatchOver(w) {
   const fin = M.done, mw = M.wins[0] > M.wins[1];
   const games = M.results.map((r, i) => `<li>Game ${i + 1}: ${esc(M.used[0][i] || "")} / ${esc(M.used[1][i] || "")} → ${r === ME ? "you won" : r === BOTI ? "bot won" : "draw"}</li>`).join("");
   openSheet(`<div class="over ${(fin ? mw : w === ME) ? "" : "lose"}"><h2>${fin ? (mw ? "Match won!" : "Match lost") : title}</h2>
-    <p class="bigpts" style="font-size:1.4rem">Match: You ${M.wins[0]} : ${M.wins[1]} Bot</p>
-    <p class="note">This game: You ${G.players[ME].points} : ${G.players[BOTI].points} Bot · ${G.turn} turns · ${esc(G.endReason)}</p><ul class="note matchlist">${games}</ul>
+    <p class="bigpts" style="font-size:1.4rem">Match: You ${M.wins[0]} : ${M.wins[1]} ${FOE}</p>
+    <p class="note">This game: You ${G.players[ME].points} : ${G.players[BOTI].points} ${FOE} · ${G.turn} turns · ${esc(G.endReason)}</p><ul class="note matchlist">${games}</ul>
     <div class="btns" style="width:100%"><button data-act="newgame">Change decks</button><button data-act="view">View table</button>${fin ? '<button class="primary" data-act="newmatch">New match</button>' : '<button class="primary" data-act="nextgame">Next game</button>'}</div></div>`);
 }
 
@@ -1046,14 +1049,14 @@ document.addEventListener("click", (e) => {
       case "clearsel": ui.sel.clear(); render(); break;
       case "pass": if (ui.sdRes) ui.sdRes(null); render(); break;
       case "canceltarget": ui.mode = ui.pending.back; ui.pending = null; render(); break;
-      case "notarget": { const p = ui.pending; ui.mode = p.back; ui.pending = null; if (p.equip) { act(() => G.equip(G.players[ME], p.card)); break; } if (p.ability) { doAbility(p.ability, null, p.back === "showdown"); break; } finishPlay(p.card, null, p.accel, p.back === "showdown", p.loc, p.extra); break; }
+      case "notarget": { const p = ui.pending; ui.mode = p.back; ui.pending = null; if (p.equip) { actN("equip", [p.card]); break; } if (p.ability) { doAbility(p.ability, null, p.back === "showdown"); break; } finishPlay(p.card, null, p.accel, p.back === "showdown", p.loc, p.extra); break; }
       case "mullok": { const me = G.players[ME]; const back = [...ui.mullPick].map((i) => me.hand[i]); closeSheet(); ui.mode = "busy"; const r = ui.mullRes; ui.mullRes = null; r(back); break; }
       case "newgame": closeSheet(); G = null; go("setup"); break;
       case "gamemenu": openGameMenu(); break;
       case "sfx": SFX.setOn(!SFX.S.on); openGameMenu(); break;
       case "fs": FS.toggle(); setTimeout(openGameMenu, 250); break;
       case "tomenu": closeSheet(); go("menu"); break;
-      case "concede": if (G && G.phase !== "over") { G.winner = BOTI; G.endReason = "Concession"; G.phase = "over"; G.lines.push({ turn: G.turn, p: ME, msg: "You concede the game", kind: "score" }); closeSheet(); render(); } break;
+      case "concede": if (G && G.phase !== "over") { if (NETG && NETG.conn) try { NETG.conn.send(JSON.stringify({ k: "concede" })); } catch (e) {} G.winner = BOTI; G.endReason = "Concession"; G.phase = "over"; G.lines.push({ turn: G.turn, p: ME, msg: "You concede the game", kind: "score" }); closeSheet(); render(); } break;
       case "rematch": startGame(); break;
       case "nextgame": closeSheet(); nextMatchGame(); break;
       case "newmatch": closeSheet(); startMatch(); break;
@@ -1069,12 +1072,12 @@ document.addEventListener("click", (e) => {
     if (c) { ui.pending = { card: c, equip: true, cands: G.unitsOf(ME), back: ui.mode }; ui.mode = "target"; render(); }
     return;
   }
-  if (d.hide !== undefined) { const c = $("sheet")._card; closeSheet(); if (c) act(() => G.hide(G.players[ME], c, +d.hide)); return; }
+  if (d.hide !== undefined) { const c = $("sheet")._card; closeSheet(); if (c) actN("hide", [c, +d.hide]); return; }
   if (d.hidden !== undefined) { hiddenSheet(+d.hidden); return; }
   if (d.dgear !== undefined) { const [bi, i] = d.dgear.split(":").map(Number); const dg = G.battlefields[bi].gear[i]; if (dg) cardSheet(dg.card, { mineKind: dg.owner === ME ? "gear" : null }); return; }
   if (d.playhidden !== undefined) { closeSheet(); playFromHidden(+d.playhidden); return; }
   if (d.ability !== undefined) { closeSheet(); useAbility(d.ability); return; }
-  if (d.empower !== undefined) { const u = unitById(d.empower); closeSheet(); if (u) act(() => G.empower(G.players[ME], u)); return; }
+  if (d.empower !== undefined) { const u = unitById(d.empower); closeSheet(); if (u) actN("empower", [u]); return; }
   if (d.gearview !== undefined) { const [pi, i] = d.gearview.split(":").map(Number); const c = G.players[pi].gear[i]; if (c) cardSheet(c, { mineKind: pi === ME ? "gear" : null }); return; }
   if (d.play !== undefined) { const c = $("sheet")._card; if (c) beginPlay(c, d.play === "1", d.loc !== undefined ? +d.loc : RB.BASE); return; }
   if (ui.mode === "target" && !d.unit) return;
@@ -1090,7 +1093,7 @@ document.addEventListener("click", (e) => {
   if (d.send !== undefined) {
     const dest = +d.send, units = [...ui.sel].map(unitById).filter((u) => u && canMoveTo(u, dest));
     ui.sel.clear();
-    act(() => G.moveLive(G.players[ME], units, dest));
+    actN("moveLive", [units, dest]);
     return;
   }
   if (d.unit) {
@@ -1099,7 +1102,7 @@ document.addEventListener("click", (e) => {
     if (ui.mode === "target") {
       if (!ui.pending.cands.includes(u)) return;
       const p = ui.pending; ui.mode = p.back; ui.pending = null;
-      if (p.equip) { act(() => G.equip(G.players[ME], p.card, u)); return; }
+      if (p.equip) { actN("equip", [p.card, u]); return; }
       if (p.ability) { doAbility(p.ability, u, p.back === "showdown"); return; }
       finishPlay(p.card, u, p.accel, p.back === "showdown", p.loc, p.extra);
       return;
@@ -1335,7 +1338,7 @@ addEventListener("pointerup", (e) => {
     return;
   }
   ui.sel.clear();
-  act(() => G.moveLive(me, t.units, t.dest));
+  actN("moveLive", [t.units, t.dest]);
 });
 addEventListener("pointercancel", (e) => { if (drag.el && e.pointerId === drag.pid) dragEnd(); });
 document.addEventListener("click", (e) => { if (suppressClick) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -1350,7 +1353,7 @@ function empCostHtml(u) {
 }
 function empowerState(u) {
   if (!G || !u.prof.empower) return null;
-  if (u.owner !== ME) return { ok: false, why: "bot's unit" };
+  if (u.owner !== ME) return { ok: false, why: `${FOEL}'s unit` };
   if (u.empowered) return { ok: false, why: "already Empowered" };
   if (!(ui.mode === "main" && G.active === ME && !ui.busy)) return { ok: false, why: "only in your main phase" };
   if (u.prof.empower.exhaust && u.exhausted) return { ok: false, why: "the unit must be ready" };
@@ -1389,7 +1392,7 @@ function ctxItemsFor(target) {
     }
     if (RB.profile(card).hidden) {
       const can = myMain && G.canHide(me, card), spots = G.hideSpots(me);
-      if (can) for (const b of spots) items.push({ label: `Hide at ${esc(b.card.name)}`, sub: "Hidden · 1 Power of any domain", fn: () => act(() => G.hide(me, card, b.idx)) });
+      if (can) for (const b of spots) items.push({ label: `Hide at ${esc(b.card.name)}`, sub: "Hidden · 1 Power of any domain", fn: () => actN("hide", [card, b.idx]) });
       else items.push({ label: "Hide (Hidden)", disabled: true, sub: !myMain ? "only in your turn" : !spots.length ? "no battlefield of yours without a face-down card" : "needs 1 Power", fn: () => {} });
     }
     items.push({ label: "Show card", fn: () => cardSheet(card, { fromHand: true }) });
@@ -1399,16 +1402,16 @@ function ctxItemsFor(target) {
     const u = unitById(un.dataset.unit); if (!u) return null;
     const items = [];
     const st = empowerState(u);
-    if (st && u.owner === ME) items.push({ label: `Empower · ${empCostHtml(u)}`, disabled: !st.ok, sub: st.ok ? empText(u) : st.why, fn: () => act(() => G.empower(me, u)) });
+    if (st && u.owner === ME) items.push({ label: `Empower · ${empCostHtml(u)}`, disabled: !st.ok, sub: st.ok ? empText(u) : st.why, fn: () => actN("empower", [u]) });
     if (u.owner === ME) items.push(...abilityItems((a) => a.unit === u));
     if (u.owner === ME && myMain && !u.exhausted && !u.noMove) items.push({ label: ui.sel.has(u.uid) ? "Deselect" : "Select to move", fn: () => { if (ui.sel.has(u.uid)) ui.sel.delete(u.uid); else ui.sel.add(u.uid); render(); } });
     if (u.owner === ME && myMain && !u.exhausted) {
       // Direct moves: base <-> battlefield, and battlefield -> battlefield with Ganking.
       const dests = [RB.BASE, ...G.battlefields.map((b) => b.idx)].filter((d) => canMoveTo(u, d));
-      for (const d of dests) items.push({ label: d === RB.BASE ? "Move to base" : `Move to ${esc(G.battlefields[d].card.name)}${u.loc !== RB.BASE ? " (Ganking)" : ""}`, fn: () => { ui.sel.clear(); act(() => G.moveLive(G.players[ME], [u], d)); } });
+      for (const d of dests) items.push({ label: d === RB.BASE ? "Move to base" : `Move to ${esc(G.battlefields[d].card.name)}${u.loc !== RB.BASE ? " (Ganking)" : ""}`, fn: () => { ui.sel.clear(); actN("moveLive", [[u], d]); } });
       if (u.loc !== RB.BASE && !u.ganking) items.push({ label: "Move to another battlefield", disabled: true, sub: "needs Ganking", fn: () => {} });
     }
-    for (const gc of u.owner === ME ? me.gear : []) if (myMain && G.canEquip(me, gc)) items.push({ label: `Attach ${esc(gc.name)}`, fn: () => act(() => G.equip(me, gc, u)) });
+    for (const gc of u.owner === ME ? me.gear : []) if (myMain && G.canEquip(me, gc)) items.push({ label: `Attach ${esc(gc.name)}`, fn: () => actN("equip", [gc, u]) });
     items.push({ label: "Show card", fn: () => cardSheet(u.card, { unit: u }) });
     return [esc(shortName(u.card)) + (u.empowered ? " ⚡" : ""), items];
   }

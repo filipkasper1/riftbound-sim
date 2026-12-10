@@ -33,6 +33,8 @@ doc = f"""<!doctype html>
 """
 (site / "index.html").write_text(doc)
 (site / ".nojekyll").write_text("")
+import shutil
+shutil.copy(root / "data" / "vendor" / "peerjs.min.js", site / "peerjs.min.js")  # online play (PeerJS 1.5.4, MIT); the page falls back to a CDN
 (site / "manifest.webmanifest").write_text(json.dumps({
     "name": "Riftbound Simulator", "short_name": "Riftbound", "description": "Fan-made Riftbound card game simulator",
     "start_url": "./", "scope": "./", "display": "fullscreen", "orientation": "landscape",
