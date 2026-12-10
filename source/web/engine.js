@@ -233,7 +233,7 @@ const RB = (() => {
   // Card scripts (web/scripts.js): hand-written behaviour for card texts the parser can't read.
   // spec: { play, <trigger>: async (g, p, x) => ..., tgt: "enemy"|"friendly"|"any", val, abilities: [...], prof: {...}, full }
   const SCRIPTS = {};
-  const script = (name, spec) => { (Array.isArray(name) ? name : [name]).forEach((n) => (SCRIPTS[n] = spec)); };
+  const script = (name, spec) => { (Array.isArray(name) ? name : [name]).forEach((n) => (SCRIPTS[n] = spec)); profObj = new WeakMap(); };
   // Equipment Might bonuses printed in the card's [+N] box (dotgg mightBonus), keyed by card name.
   const EQUIP_BONUS = {"B.F. Sword": 3, "Blade of the Exile": 3, "Blade of the Ruined King": 4, "Blighted Battleaxe": 4, "Boneshiver": 2, "Boots of Swiftness": 2, "Brutalizer": 1, "Cull": 1, "Doran's Blade": 2, "Doran's Ring": 1, "Doran's Shield": 1, "Edge of Night": 2, "Experimental Hexplate": 1, "Forgefire Cape": 3, "Guardian Angel": 1, "Hand Hammer": 1, "Hexdrinker": 1, "Hextech Gauntlets": 3, "Hunter's Machete": 2, "Jagged Cutlass": 2, "Last Rites": 2, "Long Sword": 2, "Pendulum Blade": 1, "Protector's Shield": 1, "Rabadon's Deathcrown": 3, "Sacred Shears": 1, "Shepherd's Heirloom": 2, "Shurelya's Requiem": 2, "Skyfall of Areion": 2, "Soul Sword": 1, "Spinning Axe": 3, "Sterak's Gage": 3, "The Zero Drive": 2, "Trinity Force": 2, "Warmog's Armor": 1, "World Atlas": 2, "Svellsongur": 0};
   const RB_LEGENDS = { list: [] }; // legend cards of the loaded pool (for Neeko when a deck names none)
@@ -257,7 +257,16 @@ const RB = (() => {
   const KEYWORDS = ["accelerate", "tank", "ganking", "deflect", "hidden", "temporary", "action", "reaction"];
   const profCache = new Map();
 
+  // Bonus memo for synchronous, read-only evaluation (move planner, damage order): nothing changes while it is set.
+  let BMEMO = null;
+  const withBMemo = (f) => { if (BMEMO) return f(); BMEMO = new Map(); try { return f(); } finally { BMEMO = null; } };
+  let profObj = new WeakMap(); // card object -> { text, name, type, prof }: skips building the long string key (hot path)
   function profile(card) {
+    const oc = profObj.get(card);
+    if (oc && oc.t === card.text && oc.n === card.name && oc.y === card.type) return oc.p;
+    const r = profile0(card); profObj.set(card, { t: card.text, n: card.name, y: card.type, p: r }); return r;
+  }
+  function profile0(card) {
     const key = card.type + "|" + card.text + (SCRIPTS[card.baseName] || SCRIPTS[card.name] || (card.type === "Gear" && (EQUIP_BONUS[card.baseName] ?? EQUIP_BONUS[card.name]) != null) ? "|" + card.name : "");
     if (profCache.has(key)) return profCache.get(key);
     const p = { accelerate: false, assault: 0, shield: 0, tank: false, ganking: false, deflect: false, hidden: false,
@@ -640,29 +649,31 @@ const RB = (() => {
         this._mp = m; this._mpk = key; this._mpb = base; return m; },
       get emp() { return this.empowered ? this.prof.emp : null; },
       // Active status bonuses: Empowered (rule 828) and every [Level N] line the owner has the XP for (rule 728).
-      get bonuses() { return this.bonusList().map((x) => x.d); },
+      get bonuses() { if (BMEMO) { let b = BMEMO.get(this); if (!b) { b = this.bonusList(true); BMEMO.set(this, b); } return b; } return this.bonusList(true); }, // hot path: the modifiers only, no labels
       // Every static modifier on this unit with the card it comes from (used by the "What affects this card" view).
-      bonusList() {
-        const out = [], P = (d, card, why) => { if (d) out.push({ d, card: card || null, why }); };
-        for (const l of this.prof.lvl) if (this.pl && this.pl.xp >= l.n) P(l, this.card, `Level ${l.n}`);
+      bonusList(fast = false) {
+        const out = [], P = fast ? (d) => { if (d) out.push(d); } : (d, card, why) => { if (d) out.push({ d, card: card || null, why }); };
+        const pr = this.prof;
+        for (const l of pr.lvl) if (this.pl && this.pl.xp >= l.n) P(l, this.card, fast ? "" : `Level ${l.n}`);
         if (this.emp) P(this.emp, this.card, "Empowered"); P(this.tk, null, "granted this turn"); if (this.tokenKw) P(this.tokenKw, this.card, "token keywords");
         const g0 = this.pl && this.pl.game;
-        if (g0 && this.prof.dyn) P(this.prof.dyn(g0, this), this.card, "own ability"); // scripted "I have +N Might / [Assault] equal to ..."
-        if (g0) { const ow = g0.players[this.owner]; for (const c of new Set(ow.gear)) { const f = profile(c).gearAura; if (f) P(f(g0, c, this, null), c, "gear"); }
+        if (g0 && pr.dyn) P(pr.dyn(g0, this), this.card, "own ability"); // scripted "I have +N Might / [Assault] equal to ..."
+        if (g0) { const ow = g0.players[this.owner]; if (ow.gear.length) for (const c of new Set(ow.gear)) { const f = profile(c).gearAura; if (f) P(f(g0, c, this, null), c, "gear"); }
           if (this.loc !== BASE) for (const dg of g0.battlefields[this.loc].gear) if (dg.owner === this.owner && profile(dg.card).gearAura) P(profile(dg.card).gearAura(g0, dg.card, this, this.loc), dg.card, "gear here"); }
         if (g0) for (const L of g0.legendsOf(g0.players[this.owner])) if (profile(L).legAura) P(profile(L).legAura(g0, L, this), L, "legend"); // legend static abilities
         if (g0 && this.loc !== BASE && profile(g0.battlefields[this.loc].card).bfAura) P(profile(g0.battlefields[this.loc].card).bfAura(g0, g0.battlefields[this.loc], this), g0.battlefields[this.loc].card, "battlefield");
-        if (g0) for (const src of g0.units) if (src.owner !== this.owner && src.prof.foeAura) P(src.prof.foeAura(g0, src, this), src.card, "enemy unit"); // auras on enemy units
-        if (g0) for (const src of g0.units) if (src.owner === this.owner && src.prof.auraFn) P(src.prof.auraFn(g0, src, this), src.card, src === this ? "own ability" : "friendly unit"); // scripted auras
+        const sp = g0 ? g0.units.map((u) => u.prof) : []; // each unit's profile once (the getter merges equipment)
+        if (g0) g0.units.forEach((src, i) => { if (src.owner !== this.owner && sp[i].foeAura) P(sp[i].foeAura(g0, src, this), src.card, "enemy unit"); }); // auras on enemy units
+        if (g0) g0.units.forEach((src, i) => { if (src.owner === this.owner && sp[i].auraFn) P(sp[i].auraFn(g0, src, this), src.card, src === this ? "own ability" : "friendly unit"); }); // scripted auras
         const g = this.pl && this.pl.game;
-        if (g) for (const cb of this.prof.condBonus) if (g.condOk(cb.cond, this.owner, this)) P({ might: cb.might }, this.card, "own condition");
+        if (g) for (const cb of pr.condBonus) if (g.condOk(cb.cond, this.owner, this)) P({ might: cb.might }, this.card, "own condition");
         if (g && this.loc !== BASE) for (const dg of g.battlefields[this.loc].gear) if (dg.owner === this.owner) for (const a of profile(dg.card).auras) P({ might: a.might, ...a.kws }, dg.card, "gear here");
-        if (g) for (const src of g.units) if (src.owner === this.owner && src.prof.auras.length) for (const a of src.prof.auras) {
+        if (g) for (let i = 0; i < g.units.length; i++) { const src = g.units[i]; if (src.owner === this.owner && sp[i].auras.length) for (const a of sp[i].auras) {
           if (a.who === "allother" && src === this) continue;
           if (a.here && src.loc !== this.loc) continue;
           if (a.who === "tag" && !uTags(this).some((x) => x.toLowerCase() === a.tag || x.toLowerCase() + "s" === a.tag)) continue;
           P({ might: a.might, ...a.kws }, src.card, src === this ? "own ability" : "friendly unit");
-        }
+        } }
         return out;
       },
       bsum(k) { return this.bonuses.reduce((a, x) => a + (x[k] || 0), 0); },
@@ -1854,7 +1865,7 @@ const RB = (() => {
     }
     async killDead(inCombat = false) {
       let any = false;
-      for (const u of this.units.filter((x) => x.damage >= Math.max(1, x.might))) {
+      for (const u of withBMemo(() => this.units.filter((x) => x.damage >= Math.max(1, x.might)))) {
         if (u.prof.wouldDie && await u.prof.wouldDie(this, u)) continue;
         { const ow = this.players[u.owner], z = ow.gear.find((c) => profile(c).zhonya); if (z && !u.card.isToken) { ow.gear.splice(ow.gear.indexOf(z), 1); ow.trash.push(z); u.damage = 0; u.exhausted = true; u.loc = BASE; this.log(`Zhonya's Hourglass dies instead of ${u.card.name}; it returns to base exhausted`, "death", { p: u.owner }); continue; } } // Zhonya's Hourglass
         { let saved = false; for (const L of this.legendsOf(owner0(this, u))) if (profile(L).legSave && await profile(L).legSave(this, owner0(this, u), L, u)) { saved = true; break; } if (saved) continue; } // Sett - The Boss
@@ -2096,7 +2107,7 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
     // Combat damage: lethal damage to one unit before the next (in the chosen order); what is left over goes to the last one.
     static assign(total, targets, g = null, noTank = false, chosen = null) {
       const order = chosen && chosen.length ? [...chosen, ...targets.filter((u) => !chosen.includes(u))]
-        : [...targets].sort((a, b) => (Game.dmgTier(a, noTank) - Game.dmgTier(b, noTank)) || (a.lethal - b.lethal));
+        : withBMemo(() => [...targets].sort((a, b) => (Game.dmgTier(a, noTank) - Game.dmgTier(b, noTank)) || (a.lethal - b.lethal)));
       order.forEach((u, i) => {
         if (total <= 0) return;
         const amt = i === order.length - 1 ? total : Math.min(total, u.lethal);
@@ -2511,7 +2522,8 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
         + (P.runes.length - O.runes.length) * W.er + ctl * W.ec;
     }
     // Board value after our best moves this turn and the opponent's reply (see bestPlan), optionally without unit `gone`.
-    planScore(g, p, gone = null) {
+    planScore(g, p, gone = null) { return withBMemo(() => this.planScore0(g, p, gone)); }
+    planScore0(g, p, gone = null) {
       const i = gone ? g.units.indexOf(gone) : -1;
       if (i >= 0) g.units.splice(i, 1);
       try { this.bestPlan(g, p, true); return this._planScore || 0; } finally { if (i >= 0) g.units.splice(i, 0, gone); }
@@ -2671,7 +2683,8 @@ for (const [h, c] of (this._attachQ || []).splice(0)) if (this.units.includes(h)
         yield [us, d];
       }
     }
-    bestPlan(g, p, score = false) {
+    bestPlan(g, p, score = false) { return withBMemo(() => this.bestPlan0(g, p, score)); }
+    bestPlan0(g, p, score = false) {
       const me = p.idx, op = g.opp(me), T = this.TT;
       const Ru = g.unitsOf(me).filter((u) => !u.exhausted && !u.noMove && (u.loc === BASE || u.ganking));
       this._planScore = null;
